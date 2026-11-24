@@ -1,0 +1,70 @@
+/* O AVISO DO MODO DE TESTE (ui/avisoModoTeste.ts): uma faixa no ALTO da tela, centralizada no espaço livre entre a pilha de barras (esquerda) e a coluna do chat (direita),
+   para não cobrir nenhuma das duas. Só aparece no modo local (sem servidor). O ✕ esconde (até recarregar a página). */
+#aviso-modo-teste {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    z-index: 40; /* (acima do tabuleiro e das barras; abaixo das janelas de ficha e das caixas de confirmar) */
+    transform: translateX(calc(-50% - var(--largura-chat) / 2)); /* (o centro do espaço à esquerda da coluna do chat) */
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(620px, calc(100vw - var(--recuo-chat) - 300px));
+    padding: 7px 8px 7px 10px;
+    color: #f3e6bf;
+    font-size: 12px;
+    line-height: 1.35;
+    background: rgba(48, 40, 18, 0.72); /* (um pouco TRANSPARENTE: o mapa aparece por trás, desfocado para o texto continuar legível) */
+    backdrop-filter: blur(3px);
+    border: 1px solid rgba(138, 111, 34, 0.8);
+    border-radius: 10px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.aviso-modo-teste-selo {
+    flex: none;
+    padding: 3px 8px;
+    color: #2a2208;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    background: #ffd54f;
+    border-radius: 6px;
+}
+.aviso-modo-teste-texto {
+    min-width: 0;
+}
+#aviso-modo-teste-fechar {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    color: #c9b77a;
+    font: inherit;
+    font-size: 12px;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+#aviso-modo-teste-fechar:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.12);
+}
+/* Janela estreita (o chat vira uma faixa embaixo, ou a tela é pequena): a faixa ocupa a largura toda do alto, com folga dos lados. */
+@media (max-width: 900px) {
+    #aviso-modo-teste {
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-width: none;
+        transform: none;
+    }
+}
+/* Com a BOLSONA (tela cheia) aberta o aviso some: ela cobre a tela quase toda e o aviso ficaria por cima do cabeçalho dela (pesquisa e abas). Volta ao fechar. */
+body:has(#bolsa.expandida) #aviso-modo-teste {
+    display: none;
+}

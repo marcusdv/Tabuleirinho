@@ -952,7 +952,29 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         renderizarAbas();
         atualizarTela();
         atualizarAssistente();
-        if (previa.hidden) campoTexto.focus(); // (na leitura, trocar de página não volta ao campo de texto)
+        if (previa.hidden) campoTexto.focus({ preventScroll: true }); // (na leitura, trocar de página não volta ao campo de texto)
+        // A página nova começa do TOPO, na edição E na leitura (são duas áreas com rolagem própria: antes só o campo voltava ao topo, e a leitura herdava a rolagem
+        // da página anterior), e a barra de rolagem do jogo é refeita para a página nova.
+        voltarAoTopo();
+    }
+
+    /** O TOPO de TODAS as áreas que rolam na janela: o texto (edição E leitura, duas áreas com rolagem própria), a camada de cores e o PAINEL LATERAL (variáveis,
+     *  recursos e rolagens, e o assistente dentro dele); e a barra de rolagem do jogo refeita. */
+    const lateral = pegar("editor-ficha-lateral");
+    const assistente = pegar("editor-ficha-assistente");
+    function voltarAoTopo(): void {
+        campoTexto.scrollTop = 0;
+        previa.scrollTop = 0;
+        camadaCores.scrollTop = 0;
+        lateral.scrollTop = 0;
+        assistente.scrollTop = 0;
+        agendarBarraDeRolagem();
+    }
+
+    /** ABRIR uma ficha (pedido do dono, 24/11/2026): ela sempre começa na PÁGINA 1 e no TOPO da rolagem, mesmo se já estava aberta em outra página (o rascunho de cada página não se perde). */
+    function voltarAoInicio(): void {
+        if (abaAtual !== 0) selecionarAba(0);
+        voltarAoTopo();
     }
 
     function novaAba(): void {
@@ -1716,6 +1738,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
             // A MESMA ficha já aberta (por outro token, ou de novo pela bolsa): só traz a janela e troca o token, se veio um (carregar de novo poderia descartar o que a pessoa escreveu e ainda não salvou).
             if (base && !janela.hidden && base.id === ficha.id) {
                 if (token) definirTokenDaAbertura(token);
+                voltarAoInicio(); // (página 1 e topo, também quando já estava aberta)
                 // O duplo clique num documento chama `abrir` DUAS vezes (o 2º clique devolve o foco ao documento da bolsa e abre de novo): a 2ª chamada não pode tirar o cursor do campo de uma ficha
                 // VAZIA (a recém-criada: é para escrever). Ficha com texto: o foco vai para a janela, como sempre.
                 if (!semFoco && !janela.contains(document.activeElement)) {
@@ -1725,7 +1748,8 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
                 return;
             }
             definirTokenDaAbertura(token ?? null);
-            carregar(ficha);
+            carregar(ficha); // (já na página 1)
+            voltarAoTopo(); // (antes de escolher o modo: `mostrarPrevia` devolve a rolagem que encontrar, e a da ficha anterior não pode passar para esta)
             mostrarAviso("");
             janela.hidden = false;
             aplicarTamanhoGuardado(); // (o tamanho que a pessoa escolheu da última vez; sem escolha vale o padrão do CSS)

@@ -167,12 +167,7 @@
     width: auto;
     padding: 0 4px;
 }
-/* O resultado de uma rolagem do chat sendo arrastado por cima da caixa: ela se destaca (soltar adiciona alguém, ou muda o valor de quem estiver embaixo). */
-#iniciativa.soltando > .conteudo,
-#iniciativa.soltando > .cabecalho {
-    outline: 2px dashed #ffd54f;
-    outline-offset: 2px;
-}
+/* (O resultado de uma rolagem do chat arrastado por cima da caixa liga a classe `soltando` no #iniciativa, mas ela NÃO desenha borda nenhuma: a borda tracejada foi tirada a pedido do dono, 24/11/2026.) */
 #menu-iniciativa {
     position: fixed;
     z-index: 45;

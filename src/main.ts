@@ -26,6 +26,7 @@
 // navegadores só desenharão.
 // =====================================================================
 
+import { mostrarAvisoModoTeste } from "./ui/avisoModoTeste";
 import { Application } from "pixi.js";
 import {
     adicionarMensagem,
@@ -130,6 +131,8 @@ import {
     SENSIBILIDADE_ZOOM_RODA,
     TEMPO_AVISO_MAPA_MS,
     TEMPO_DESFAZER_MS,
+    COR_GRUPO_JOGADORES_TESTE,
+    NOME_GRUPO_JOGADORES_TESTE,
 } from "./config";
 import { distanciaEmCasas } from "./desenhos";
 import { preverGrade } from "./coordenadas";
@@ -2971,50 +2974,38 @@ async function iniciar(): Promise<void> {
     // começando se familiarizar com o texto das fichas (`src/exemplos.ts`). No modo LOCAL isto vale toda vez que a página abre (o modo local não guarda nada); online é o SERVIDOR que
     // as cria, uma vez (`servidor/servidor.ts`). Ficam de fora dos testes automáticos (o navegador deles se diz automatizado: eles contam fichas e tokens e esperam a mesa vazia).
     if (!modoOnline() && !navigator.webdriver) {
-        void import("./exemplos").then(
-            ({
-                ABAS_THORIN,
-                IMAGEM_GOBLIN,
-                NOME_CLERIGA,
-                NOME_DADOS,
-                NOME_GOBLIN,
-                NOME_THORIN,
-                TEXTO_CLERIGA,
-                TEXTO_DADOS,
-                TEXTO_GOBLIN,
-            }) => {
+        mostrarAvisoModoTeste(); // a faixa "Modo teste" no alto da tela: esta mesa é só para conhecer o site; para jogar, o próprio servidor
+        // (junto vêm os PERSONAGENS E MONSTROS DO MODO DE TESTE, `src/exemplosTeste.ts`: a Clériga, o Guerreiro e a Ladina de nível 3, no grupo "Jogadores", e o Lobo e o Ogro, com tokens desenhados)
+        void Promise.all([import("./exemplos"), import("./exemplosTeste")]).then(
+            ([
+                { IMAGEM_GOBLIN, NOME_GOBLIN, TEXTO_GOBLIN },
+                { FICHAS_DE_TESTE },
+            ]) => {
                 const ficha = criarFicha();
                 if (!ficha) return;
                 ficha.nome = NOME_GOBLIN;
                 ficha.abas[0].texto = TEXTO_GOBLIN;
                 const token = criarToken(0x2f5d2a, 1, NOME_GOBLIN, IMAGEM_GOBLIN, 0xffffff, ficha.id); // (nasce na bolsa, com a ficha atribuída e o HP lendo PV)
                 if (token) tokens.adicionar(token);
-                // A ficha de JOGADOR (tem recursos) e o token dela: a barra de vida mostra o PV da ficha, ao vivo. Duas páginas: a ficha e os itens mágicos.
-                const fichaJogador = criarFicha();
-                if (fichaJogador) {
-                    fichaJogador.nome = NOME_THORIN;
-                    fichaJogador.abas = ABAS_THORIN.map((a) => ({ ...a }));
-                    const tokenJogador = criarToken(0x2a4a7a, 1, NOME_THORIN, null, 0xffd54f, fichaJogador.id);
-                    if (tokenJogador) tokens.adicionar(tokenJogador);
+                // (o Thorin, a Clériga Aurora e o Teste de Dados de `exemplos.ts` NÃO entram no modo de teste, pedido do dono, 24/11/2026: os personagens de teste abaixo os substituem; o servidor continua criando-os)
+                // OS PERSONAGENS E MONSTROS DE TESTE: cada um com a sua ficha (com páginas) e o seu token desenhado, já ligado à ficha. Os personagens de JOGADOR (`jogador: true`)
+                // entram no grupo "Jogadores" (a ficha e o token), criado aqui.
+                const grupoJogadores = montarGrupo(NOME_GRUPO_JOGADORES_TESTE, COR_GRUPO_JOGADORES_TESTE);
+                if (grupoJogadores) receberGrupo(grupoJogadores);
+                for (const teste of FICHAS_DE_TESTE) {
+                    const fichaTeste = criarFicha();
+                    if (!fichaTeste) break;
+                    fichaTeste.nome = teste.nome;
+                    fichaTeste.abas = teste.abas.map((a) => ({ ...a }));
+                    const grupos = teste.jogador && grupoJogadores ? [grupoJogadores.id] : [];
+                    fichaTeste.grupos = [...grupos];
+                    const tokenTeste = criarToken(teste.cor, teste.tamanho, teste.nome, teste.imagem, teste.corBorda, fichaTeste.id);
+                    if (tokenTeste) {
+                        tokenTeste.grupos = [...grupos];
+                        tokens.adicionar(tokenTeste);
+                    }
                 }
-                // A CLÉRIGA AURORA: o token que CURA (rolagens com a etiqueta {cura}; ver src/exemplos.ts), para testar arrastar o número do chat até uma criatura.
-                const fichaCleriga = criarFicha();
-                if (fichaCleriga) {
-                    fichaCleriga.nome = NOME_CLERIGA;
-                    fichaCleriga.abas[0].texto = TEXTO_CLERIGA;
-                    const tokenCleriga = criarToken(0xf1c40f, 1, NOME_CLERIGA, null, 0xffffff, fichaCleriga.id);
-                    if (tokenCleriga) tokens.adicionar(tokenCleriga);
-                }
-                // O TESTE DE DADOS: uma rolagem de cada dado (d4 a d1000), para ver as cores dos dados nas fichas (ver `TEXTO_DADOS` em src/exemplos.ts).
-                const fichaDados = criarFicha();
-                if (fichaDados) {
-                    fichaDados.nome = NOME_DADOS;
-                    fichaDados.abas[0].texto = TEXTO_DADOS;
-                    const tokenDados = criarToken(0x8e44ad, 1, NOME_DADOS, null, 0xffffff, fichaDados.id);
-                    if (tokenDados) tokens.adicionar(tokenDados);
-                }
-                bolsa.atualizarFichas();
-                bolsa.atualizar();
+                bolsa.atualizarGrupos(); // (os chips de grupo, com o "Jogadores", e as duas listas)
                 editorFicha.restaurarFixadas((id) => estado.fichas.find((f) => f.id === id)); // (modo local: as fichas de exemplo nascem sempre com os mesmos números, então as fixadas voltam também)
             },
         );

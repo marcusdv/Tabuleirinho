@@ -43,5 +43,6 @@
 @import "./css/area.css" layer(componentes); /* o painel de ÁREA (cone, linha, esfera, cubo, emanação) */
 @import "./css/transparencia.css" layer(componentes); /* o controle de transparência (a grade do mapa usa o deslizante) */
 @import "./css/seletorDeCor.css" layer(componentes); /* o seletor de cor próprio, com a transparência dentro da caixa */
+@import "./css/modoTeste.css" layer(componentes); /* o aviso "Modo teste" no alto da tela (só no modo local, sem servidor) */
 @import "./css/estados.css" layer(estados); /* os modos que precisam vencer (abas da bolsa, ficha minimizada, celular...) */
 @import "./css/utilitarios.css" layer(utilitarios); /* [hidden] e o que é só do mestre */
