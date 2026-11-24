@@ -641,6 +641,12 @@
         </div>
 
         <!-- AVISO curto (some sozinho), com um botão de ação opcional (ex.: "Desfazer"). Usado pelo src/ui/aviso.ts. -->
+        <!-- AVISO DO MODO DE TESTE (ui/avisoModoTeste.ts): só no modo LOCAL (sem servidor, ex.: o site no Vercel), no alto da tela. Diz que é uma mesa de demonstração e que, para jogar de verdade, é preciso o próprio servidor. -->
+        <div id="aviso-modo-teste" role="note" hidden>
+            <span class="aviso-modo-teste-selo">Modo teste</span>
+            <span class="aviso-modo-teste-texto">Esta é uma mesa de demonstração para conhecer o Tabuleirinho: nada fica salvo e só você a vê. Para jogar de verdade com seus amigos, crie o seu próprio servidor.</span>
+            <button id="aviso-modo-teste-fechar" type="button" title="Esconder o aviso" aria-label="Esconder o aviso">✕</button>
+        </div>
         <div id="aviso" role="status" hidden title="Clique para fechar">
             <span id="aviso-texto"></span>
             <button id="aviso-acao" type="button" hidden></button>

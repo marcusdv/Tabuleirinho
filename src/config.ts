@@ -276,6 +276,8 @@ export const RAJADA_CHAT = 5; // quantas mensagens de chat de uma vez...
 export const MS_RECARGA_CHAT = 2000; // ...e depois vale 1 mensagem a cada tanto
 export const MAX_GRUPOS = 50; // quantos grupos (de tokens e fichas) a mesa aceita
 export const MAX_NIVEIS_PASTA = 3; // quantos níveis de pasta dentro de pasta (\Monstros\Goblins\Chefes = 3): a raiz não conta
+export const NOME_GRUPO_JOGADORES_TESTE = "Jogadores"; // o grupo dos personagens de jogador do MODO DE TESTE (modo local; src/exemplosTeste.ts)
+export const COR_GRUPO_JOGADORES_TESTE = 0x3498db; // azul
 export const MAX_PASTAS = 300; // quantas PASTAS (de tokens e de fichas, somadas) a mesa aceita
 export const MAX_CARACTERES_NOME_PASTA = 40;
 export const TAMANHO_MAX_ARQUIVO_PASTA = 4 * 1024; // bytes: o arquivo de uma pasta é pequeno (id, nome, tipo, pai)
