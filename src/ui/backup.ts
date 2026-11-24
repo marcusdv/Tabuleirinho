@@ -12,6 +12,8 @@ export interface OpcoesBackup {
     avisar(texto: string): void;
 }
 
+import { cabecalhoDaSessao } from "../sessao";
+
 export function criarBotaoBackup(opcoes: OpcoesBackup): void {
     const botao = document.getElementById("bolsa-backup") as HTMLButtonElement;
     botao.addEventListener("click", async () => {
@@ -21,8 +23,7 @@ export function criarBotaoBackup(opcoes: OpcoesBackup): void {
         const textoAntes = botao.textContent;
         botao.textContent = "Preparando…";
         try {
-            const papel = new URLSearchParams(location.search).get("papel");
-            const resposta = await fetch(`/backup${papel ? "?papel=" + encodeURIComponent(papel) : ""}`);
+            const resposta = await fetch("/backup", { headers: cabecalhoDaSessao() });
             if (!resposta.ok) {
                 const corpo = (await resposta.json().catch(() => null)) as { erro?: string } | null;
                 return opcoes.avisar(corpo?.erro ?? `O servidor recusou o backup (erro ${resposta.status}).`);

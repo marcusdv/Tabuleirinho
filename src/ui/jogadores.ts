@@ -1,13 +1,14 @@
 // =====================================================================
-// JOGADORES (HTML): a aba "Jogadores" da bolsa e a janela "Compartilhar" (SÓ do MESTRE; para os jogadores esses controles nem aparecem, e o servidor recusa os pedidos de qualquer jeito).
-//   - Aba "Jogadores": quem está na mesa (e quem já tem algo liberado), o papel de cada um (mestre ou jogador), os botões "Tornar mestre" / "Tirar mestre" e a CONFIGURAÇÃO DA MESA
-//     (os limites de tokens e de fichas por jogador).
+// CONTAS E JOGADORES (HTML): a aba "Contas" da bolsa (o código ainda chama de "jogadores") e a janela "Compartilhar" (SÓ do MESTRE; para os jogadores esses controles nem aparecem, e o servidor recusa os pedidos de qualquer jeito).
+//   - Aba "Contas" (23/11/2026; antes "Jogadores"): as CONTAS da mesa (online ou não, último acesso), o papel de cada uma, e por conta: Redefinir senha, Encerrar sessões, Tirar acessos,
+//     Apagar conta, Tornar/Tirar mestre e Banir; mais "Limpar todos os acessos", os banidos, o backup e a CONFIGURAÇÃO DA MESA (limites de tokens e de fichas por jogador).
+//     SÓ abre no computador do servidor (conexão direta): um mestre que veio de fora vê o aviso no lugar. O servidor recusa os pedidos de qualquer jeito.
 //   - Janela "Compartilhar": para UM token, UMA ficha ou UM grupo, escolhe para cada jogador "Sem acesso", "Leitor" ou "Editor" (o dono, quando há, aparece fixo).
 // O mestre vê o documento de permissões inteiro (o servidor só o manda aos mestres). Os nomes entram por textContent (nunca como HTML). Quem manda no servidor é o `main.ts` (callbacks).
 // =====================================================================
 
 import type { NivelDeAcesso, Permissoes, TipoDeItem } from "../permissoes";
-import type { Jogador } from "../protocolo";
+import type { Jogador, ResumoDaConta } from "../protocolo";
 
 export interface OpcoesJogadores {
     /** Dar ou tirar o poder de mestre de um usuário. */
@@ -18,6 +19,14 @@ export interface OpcoesJogadores {
     aoBanir(usuario: string, nome: string, banir: boolean): void;
     /** Pergunta antes de uma ação séria (tornar mestre, banir): devolve true se a pessoa confirmou. */
     confirmar(pergunta: { titulo: string; mensagem: string; confirmar: string }): Promise<boolean>;
+    /** Redefinir a senha de uma conta para uma provisória (a pessoa escolhe a dela no próximo acesso). */
+    aoRedefinirSenha(usuario: string, senha: string): void;
+    /** Encerrar todas as sessões de uma conta (ela é desconectada e precisa entrar de novo). */
+    aoEncerrarSessoes(usuario: string): void;
+    /** Apagar uma conta. */
+    aoApagarConta(usuario: string): void;
+    /** Tirar as liberações (leitor/editor) de uma pessoa, ou de todas (null). */
+    aoLimparAcessos(usuario: string | null): void;
     /** Liberar (ou tirar a liberação de) um token, uma ficha ou um grupo para um usuário. */
     aoLiberar(item: TipoDeItem | "grupos" | "pastas", id: number, usuario: string, nivel: NivelDeAcesso | null): void;
 }
@@ -25,6 +34,10 @@ export interface OpcoesJogadores {
 export interface Jogadores {
     /** O servidor mandou o documento de permissões (só os mestres o recebem). */
     definirPermissoes(permissoes: Permissoes | null): void;
+    /** O servidor mandou a lista de contas (só ao mestre que está no computador do servidor). */
+    definirContas(contas: ResumoDaConta[]): void;
+    /** Esta conexão é a do computador do servidor? Senão a aba mostra o aviso em vez dos controles de conta. */
+    definirDireto(direto: boolean): void;
     /** A lista de quem está conectado mudou. */
     definirConectados(lista: Jogador[], meuUsuario: string | null): void;
     /** Abre a janela "Compartilhar" de um item. */
@@ -42,12 +55,15 @@ interface Conhecido {
     online: boolean;
     mestre: boolean;
     eu: boolean;
+    conta: ResumoDaConta | null; // os dados da conta, se o servidor mandou (só o mestre direto recebe)
 }
 
 export function criarJogadores(opcoes: OpcoesJogadores): Jogadores {
     const lista = pegar("bolsa-jogadores-lista");
     const botaoBanidos = pegar<HTMLButtonElement>("bolsa-banidos-botao");
     const listaBanidos = pegar("bolsa-banidos-lista");
+    const secao = pegar("bolsa-jogadores");
+    const botaoLimparTodos = pegar<HTMLButtonElement>("bolsa-limpar-acessos");
     const campoTokens = pegar<HTMLInputElement>("bolsa-limite-tokens");
     const campoFichas = pegar<HTMLInputElement>("bolsa-limite-fichas");
     const botaoLimites = pegar<HTMLButtonElement>("bolsa-limites-salvar");
@@ -61,6 +77,11 @@ export function criarJogadores(opcoes: OpcoesJogadores): Jogadores {
     let permissoes: Permissoes | null = null;
     let conectados: Jogador[] = [];
     let meuUsuario: string | null = null;
+    let contas: ResumoDaConta[] = [];
+    let direto = true; // (sem a informação do servidor, não esconde nada: ele recusa de qualquer jeito)
+    let expandido: string | null = null; // a linha cujas AÇÕES estão abertas
+    let redefinindo: string | null = null; // a conta cuja senha provisória está sendo digitada
+    let valorDaSenha = "";
     let aberto: { item: TipoDeItem | "grupos" | "pastas"; id: number; nome: string; grupos: number[] } | null = null;
 
     /** Todos os usuários que o mestre conhece: os conectados e os que aparecem no documento (donos, liberados, mestres). */
@@ -70,7 +91,7 @@ export function criarJogadores(opcoes: OpcoesJogadores): Jogadores {
         const garantir = (usuario: string): Conhecido => {
             let c = porId.get(usuario);
             if (!c) {
-                c = { usuario, nome: nomeDoId(usuario), online: false, mestre: false, eu: usuario === meuUsuario };
+                c = { usuario, nome: nomeDoId(usuario), online: false, mestre: false, eu: usuario === meuUsuario, conta: null };
                 porId.set(usuario, c);
             }
             return c;
@@ -81,6 +102,13 @@ export function criarJogadores(opcoes: OpcoesJogadores): Jogadores {
             c.nome = j.apelido;
             c.online = true;
             c.mestre = j.mestre === true;
+        }
+        for (const conta of contas) {
+            const c = garantir(conta.usuario);
+            c.conta = conta;
+            c.nome = conta.nome;
+            c.online = c.online || conta.online;
+            c.mestre = c.mestre || conta.mestre;
         }
         if (permissoes) {
             if (permissoes.dono) garantir(permissoes.dono).mestre = true;
@@ -96,7 +124,86 @@ export function criarJogadores(opcoes: OpcoesJogadores): Jogadores {
         return [...porId.values()].sort((a, b) => Number(b.mestre) - Number(a.mestre) || a.nome.localeCompare(b.nome, "pt-BR"));
     }
 
+    /** "há 5 min", "ontem"... ou a data: quando a conta entrou pela última vez. */
+    function quando(c: Conhecido): string {
+        if (c.online) return "online agora";
+        const t = c.conta?.ultimoAcesso;
+        if (t === null || t === undefined) return c.conta ? "nunca entrou" : "";
+        return `visto ${new Date(t).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}`;
+    }
+    const botao = (texto: string, aoClicar: () => void, classe = "", dica = ""): HTMLButtonElement => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = texto;
+        if (classe !== "") b.className = classe;
+        if (dica !== "") b.title = dica;
+        b.addEventListener("click", aoClicar);
+        return b;
+    };
+
+    /** Os botões de ação de UMA conta (a linha expandida). */
+    function acoesDe(c: Conhecido): HTMLElement {
+        const caixa = document.createElement("div");
+        caixa.className = "conta-acoes";
+        const ehDono = permissoes?.dono === c.usuario;
+        if (redefinindo === c.usuario) {
+            const campo = document.createElement("input");
+            campo.type = "text";
+            campo.placeholder = "Senha provisória (mín. 4)";
+            campo.maxLength = 100;
+            campo.autocomplete = "off";
+            campo.value = valorDaSenha;
+            campo.setAttribute("aria-label", `Senha provisória de ${c.nome}`);
+            campo.addEventListener("input", () => (valorDaSenha = campo.value));
+            const enviar = (): void => {
+                if (valorDaSenha.length < 4) return void campo.setCustomValidity("Mínimo de 4 caracteres");
+                opcoes.aoRedefinirSenha(c.usuario, valorDaSenha);
+                redefinindo = null;
+                valorDaSenha = "";
+                desenharLista();
+            };
+            campo.addEventListener("keydown", (e) => {
+                if (e.key === "Enter") enviar();
+            });
+            caixa.append(campo, botao("Definir", enviar), botao("Cancelar", () => ((redefinindo = null), (valorDaSenha = ""), desenharLista())));
+            queueMicrotask(() => campo.focus());
+            return caixa;
+        }
+        if (c.conta && !c.conta.mestre) {
+            caixa.append(botao("Redefinir senha", () => ((redefinindo = c.usuario), (valorDaSenha = ""), desenharLista()), "", "Cria uma senha provisória; a pessoa escolhe a dela ao entrar"));
+            if (c.conta.sessoes > 0)
+                caixa.append(
+                    botao("Encerrar sessões", () => void opcoes.confirmar({ titulo: "Encerrar as sessões?", mensagem: `${c.nome} será desconectado e precisará entrar de novo com a senha.`, confirmar: "Encerrar" }).then((sim) => sim && opcoes.aoEncerrarSessoes(c.usuario))),
+                );
+        }
+        caixa.append(
+            botao("Tirar acessos", () => void opcoes.confirmar({ titulo: "Tirar os acessos?", mensagem: `${c.nome} perde tudo o que você liberou (tokens, fichas, grupos e pastas). O que é dele continua dele.`, confirmar: "Tirar acessos" }).then((sim) => sim && opcoes.aoLimparAcessos(c.usuario)), "", "Tira as liberações de leitor e editor desta pessoa"),
+        );
+        if (!ehDono && !c.eu)
+            caixa.append(
+                botao(c.mestre ? "Tirar mestre" : "Tornar mestre", () =>
+                    void opcoes
+                        .confirmar(
+                            c.mestre
+                                ? { titulo: "Tirar o poder de mestre?", mensagem: `${c.nome} deixa de ser mestre e volta a ser jogador.`, confirmar: "Tirar mestre" }
+                                : { titulo: "Tornar mestre?", mensagem: `${c.nome} passa a ter o poder de mestre: vê e controla tudo na mesa (mas não mexe em contas: isso é só no computador do servidor).`, confirmar: "Tornar mestre" },
+                        )
+                        .then((sim) => sim && opcoes.aoDefinirMestre(c.usuario, !c.mestre)),
+                ),
+            );
+        if (!ehDono && !c.eu && !c.mestre && !c.conta?.banida)
+            caixa.append(
+                botao("Banir", () => void opcoes.confirmar({ titulo: "Banir da mesa?", mensagem: `${c.nome} será desconectado e não poderá entrar de novo até você desfazer o banimento.`, confirmar: "Banir" }).then((sim) => sim && opcoes.aoBanir(c.usuario, c.nome, true)), "banir", "Tira esta pessoa da mesa e impede que ela volte (dá para desfazer na lista de banidos)"),
+            );
+        if (c.conta && !c.conta.mestre && !c.eu)
+            caixa.append(
+                botao("Apagar conta", () => void opcoes.confirmar({ titulo: "Apagar a conta?", mensagem: `A conta de ${c.nome} será apagada e o nome volta a ficar livre. Os tokens e as fichas dela continuam na mesa.`, confirmar: "Apagar conta" }).then((sim) => sim && opcoes.aoApagarConta(c.usuario)), "banir", "Apaga a conta (a pessoa pode criar outra com o mesmo nome)"),
+            );
+        return caixa;
+    }
+
     function desenharLista(): void {
+        secao.classList.toggle("sem-direto", !direto);
         const todos = conhecidos();
         lista.replaceChildren(
             ...todos.map((c) => {
@@ -107,40 +214,25 @@ export function criarJogadores(opcoes: OpcoesJogadores): Jogadores {
                 const nome = document.createElement("span");
                 nome.className = "jogador-nome";
                 nome.textContent = c.eu ? `${c.nome} (você)` : c.nome;
-                nome.title = c.usuario;
+                nome.title = `${c.usuario}${quando(c) !== "" ? ` · ${quando(c)}` : ""}`;
                 const papel = document.createElement("span");
                 papel.className = `papel ${c.mestre ? "mestre" : ""}`;
-                papel.textContent = permissoes?.dono === c.usuario ? "Dono" : c.mestre ? "Mestre" : "Jogador";
+                papel.textContent = c.conta?.banida ? "Banido" : permissoes?.dono === c.usuario ? "Dono" : c.mestre ? "Mestre" : c.conta?.trocarSenha ? "Senha provisória" : "Jogador";
                 item.append(ponto, nome, papel);
-                if (permissoes?.dono !== c.usuario && !c.eu) {
-                    const botao = document.createElement("button");
-                    botao.type = "button";
-                    botao.textContent = c.mestre ? "Tirar mestre" : "Tornar mestre";
-                    botao.addEventListener("click", () => {
-                        // Dar ou tirar o poder de mestre sempre pergunta antes (pedido do dono, 17/11/2026).
-                        void opcoes
-                            .confirmar(
-                                c.mestre
-                                    ? { titulo: "Tirar o poder de mestre?", mensagem: `${c.nome} deixa de ser mestre e volta a ser jogador.`, confirmar: "Tirar mestre" }
-                                    : { titulo: "Tornar mestre?", mensagem: `${c.nome} passa a ter o poder de mestre: vê e controla tudo na mesa.`, confirmar: "Tornar mestre" },
-                            )
-                            .then((sim) => sim && opcoes.aoDefinirMestre(c.usuario, !c.mestre));
-                    });
-                    item.append(botao);
-                    if (!c.mestre) {
-                        const banir = document.createElement("button");
-                        banir.type = "button";
-                        banir.className = "banir";
-                        banir.textContent = "Banir";
-                        banir.title = "Tirar esta pessoa da mesa e impedir que ela volte (dá para desfazer na lista de banidos)";
-                        banir.addEventListener("click", () => {
-                            void opcoes
-                                .confirmar({ titulo: "Banir da mesa?", mensagem: `${c.nome} será desconectado e não poderá entrar de novo até você desfazer o banimento.`, confirmar: "Banir" })
-                                .then((sim) => sim && opcoes.aoBanir(c.usuario, c.nome, true));
-                        });
-                        item.append(banir);
-                    }
+                if (!c.eu && permissoes?.dono !== c.usuario) {
+                    const aberta = expandido === c.usuario;
+                    const mais = botao(aberta ? "Fechar" : "Ações", () => ((expandido = aberta ? null : c.usuario), (redefinindo = null), desenharLista()));
+                    mais.setAttribute("aria-expanded", String(aberta));
+                    item.append(mais);
                 }
+                const info = quando(c);
+                if (info !== "") {
+                    const sub = document.createElement("span");
+                    sub.className = "conta-quando";
+                    sub.textContent = info;
+                    item.append(sub);
+                }
+                if (expandido === c.usuario && !c.eu) item.append(acoesDe(c));
                 return item;
             }),
         );
@@ -170,6 +262,11 @@ export function criarJogadores(opcoes: OpcoesJogadores): Jogadores {
         }
     }
 
+    botaoLimparTodos.addEventListener("click", () => {
+        void opcoes
+            .confirmar({ titulo: "Limpar todos os acessos?", mensagem: "Todos os jogadores perdem o que você liberou (tokens, fichas, grupos e pastas). O que cada um criou continua dele.", confirmar: "Limpar tudo" })
+            .then((sim) => sim && opcoes.aoLimparAcessos(null));
+    });
     botaoBanidos.addEventListener("click", () => {
         const mostrar = listaBanidos.hidden;
         listaBanidos.hidden = !mostrar;
@@ -283,6 +380,15 @@ export function criarJogadores(opcoes: OpcoesJogadores): Jogadores {
             permissoes = novas;
             desenharLista();
             desenharJanela();
+        },
+        definirContas(novas) {
+            contas = novas;
+            desenharLista();
+            desenharJanela();
+        },
+        definirDireto(novo) {
+            direto = novo;
+            desenharLista();
         },
         definirConectados(nova, eu) {
             conectados = nova;

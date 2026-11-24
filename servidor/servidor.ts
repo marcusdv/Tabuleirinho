@@ -22,6 +22,7 @@ import type { DadosDaArea } from "../src/areas.ts";
 import { randomInt, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { anotarAcesso, apagarConta, carregarContas, contaDaSessao, contaDoId, encerrarSessao, encerrarSessoesDe, entrarOuCriar, mudarSenha, redefinirSenha, situacaoDoNome, temMestre, type Conta } from "./contas.ts";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
@@ -51,6 +52,7 @@ import {
     TAMANHO_MAX_ARQUIVO_TOKEN,
     TAMANHO_MAX_MENSAGEM_REDE,
     MAX_BYTES_MAPA,
+    MAX_NIVEIS_PASTA,
 } from "../src/config.ts";
 import { rolarDados } from "../src/dados.ts";
 import {
@@ -116,6 +118,7 @@ import {
     montarEdicaoDaFicha,
     montarEdicaoDoGrupo,
     montarFicha,
+    montarDuplicataDeFicha,
     montarGrupo,
     montarMarcacaoDaFicha,
     montarToken,
@@ -163,6 +166,7 @@ import {
 import { carregarCondicoes, gravarCondicoes } from "./condicoes.ts";
 import {
     estaBanido,
+    limparAcessosDe,
     idDeUsuarioDoNome,
     LIMITE_MAXIMO_POR_JOGADOR,
     podeEditar,
@@ -278,6 +282,7 @@ import {
     sincronizarVisaoDe,
     sincronizarVisaoDeTodos,
     avisarPermissoes,
+    avisarContas,
     atualizarPapeisConectados,
     avisarToken,
     avisarFicha,
@@ -334,46 +339,36 @@ function veioDoProprioComputador(requisicao: IncomingMessage): boolean {
 }
 
 /**
- * O PAPEL FORJADO (para testes, até existirem contas): o endereço PRECISA trazer `?papel=mestre` ou `?papel=jogador` (decisão do dono, 17/11/2026: nada de ser mestre por padrão).
- * `mestre` só vale para conexões do PRÓPRIO COMPUTADOR do servidor (quem vem de fora e pede mestre é recusado), então ninguém de fora se promove. Devolve o papel, ou o MOTIVO da recusa.
+ * A CONTA de quem fez o pedido: o token da sessão vem em `?token=` (o WebSocket do navegador não consegue mandar cabeçalhos) ou em `Authorization: Bearer <token>` (pedidos HTTP).
+ * null = sem token, token que não vale mais ou conta apagada.
  */
-/**
- * SENHA DA MESA (identidade mínima, 17/11/2026; opcional): ligando o servidor com `SENHA_MESA=algo npm run servidor`, quem entra DE FORA (rede ou túnel) precisa trazer `&senha=algo`
- * no endereço. Quem está no próprio computador do servidor (o mestre) não precisa. Sem a variável, ninguém precisa (como antes). A comparação é de tempo constante.
- */
-const SENHA_DA_MESA = process.env.SENHA_MESA ?? "";
-function senhaConfere(requisicao: IncomingMessage): boolean {
-    if (SENHA_DA_MESA === "" || veioDoProprioComputador(requisicao)) return true;
-    let enviada = "";
-    try {
-        enviada = new URL(requisicao.url ?? "/", "http://local").searchParams.get("senha") ?? "";
-    } catch {
-        return false;
+function contaDaRequisicao(requisicao: IncomingMessage): Conta | null {
+    let token: string | null = null;
+    const autorizacao = requisicao.headers.authorization;
+    if (typeof autorizacao === "string" && autorizacao.startsWith("Bearer ")) token = autorizacao.slice(7).trim();
+    if (token === null) {
+        try {
+            token = new URL(requisicao.url ?? "/", "http://local").searchParams.get("token");
+        } catch {
+            /* sem token */
+        }
     }
-    const a = Buffer.from(enviada, "utf8");
-    const b = Buffer.from(SENHA_DA_MESA, "utf8");
-    return a.length === b.length && timingSafeEqual(a, b);
-}
-function papelDaRequisicao(requisicao: IncomingMessage): { papel: "mestre" | "jogador" } | { recusa: string } {
-    if (!senhaConfere(requisicao))
-        return { recusa: "Esta mesa tem SENHA: entre pelo endereço que o mestre passou (com …&senha=…)." };
-    let papel: string | null = null;
-    try {
-        papel = new URL(requisicao.url ?? "/", "http://local").searchParams.get("papel");
-    } catch {
-        /* sem papel: recusado abaixo */
-    }
-    if (papel === "jogador") return { papel };
-    if (papel === "mestre")
-        return veioDoProprioComputador(requisicao)
-            ? { papel }
-            : {
-                  recusa: "Só dá para entrar como mestre pelo computador do servidor. Entre como jogador (…&papel=jogador).",
-              };
-    return { recusa: "Faltou o papel no endereço: use …&papel=mestre (no computador do servidor) ou …&papel=jogador." };
+    return token === null ? null : contaDaSessao(token);
 }
 
-/** Atende o envio de mapas por HTTP: só o mestre (o `?papel=mestre` do pedido, vindo do computador do servidor). */
+/**
+ * O PAPEL vem SEMPRE da conta (23/11/2026; antes vinha do endereço, `?papel=`, que foi removido junto com a `SENHA_MESA`): sem sessão válida a conexão é recusada.
+ * O mestre continua só pelo computador do servidor, mesmo que o token vaze. Devolve o papel, ou o MOTIVO da recusa.
+ */
+function papelDaRequisicao(requisicao: IncomingMessage): { papel: "mestre" | "jogador" } | { recusa: string } {
+    const conta = contaDaRequisicao(requisicao);
+    if (conta === null) return { recusa: "Sessão inválida. Entre de novo com o seu nome e a sua senha." };
+    if (!conta.mestre && !temPoderDeMestre(permissoes, conta.id) && estaBanido(permissoes, conta.id)) return { recusa: "Você foi banido desta mesa." };
+    if (!conta.mestre) return { papel: "jogador" };
+    return veioDoProprioComputador(requisicao) ? { papel: "mestre" } : { recusa: "O mestre só entra pelo computador do servidor." };
+}
+
+/** Atende o envio de mapas e o backup por HTTP: só o mestre (a sessão do pedido, vinda do computador do servidor). */
 function ehMestre(requisicao: IncomingMessage): boolean {
     const resultado = papelDaRequisicao(requisicao);
     return "papel" in resultado && resultado.papel === "mestre";
@@ -507,7 +502,105 @@ async function tratarBackup(requisicao: IncomingMessage, resposta: ServerRespons
     return true;
 }
 
+/** O endereço de quem fez o pedido (só para o limite de tentativas de senha): atrás de um túnel vem nos cabeçalhos; senão é o do socket. */
+function enderecoDe(requisicao: IncomingMessage): string {
+    const c = requisicao.headers;
+    const encaminhado = c["cf-connecting-ip"] ?? c["x-forwarded-for"];
+    const primeiro = (Array.isArray(encaminhado) ? encaminhado[0] : encaminhado)?.split(",")[0]?.trim();
+    return (primeiro || requisicao.socket.remoteAddress || "desconhecido").slice(0, 80);
+}
+
+/** Lê o corpo JSON de um pedido pequeno (até 4 KB; passou disso, corta). Devolve null se não for um objeto JSON. */
+async function lerCorpoJson(requisicao: IncomingMessage): Promise<Record<string, unknown> | null> {
+    const pedacos: Buffer[] = [];
+    let total = 0;
+    let estourou = false;
+    await new Promise<void>((pronto) => {
+        requisicao.on("data", (parte: Buffer) => {
+            total += parte.length;
+            if (total > 4096) estourou = true;
+            else pedacos.push(parte);
+        });
+        requisicao.on("end", () => pronto());
+        requisicao.on("error", () => pronto());
+        requisicao.on("close", () => pronto());
+    });
+    if (estourou) return null;
+    try {
+        const corpo: unknown = JSON.parse(Buffer.concat(pedacos).toString("utf8"));
+        return typeof corpo === "object" && corpo !== null && !Array.isArray(corpo) ? (corpo as Record<string, unknown>) : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * O LOGIN pelo HTTP (as contas ficam em servidor/contas.ts). Nada aqui decide quem é mestre: isso é a regra de `entrarOuCriar` (primeira conta, só no computador do servidor).
+ *   - GET  /conta/situacao?nome=...  {mesaAberta, direto, existe}: a tela de login troca "Entrar" por "Criar conta" e avisa se falta o mestre abrir a mesa.
+ *   - POST /conta/entrar {nome, senha, criar}  devolve {token, nome, mestre, trocarSenha, criada}.
+ *   - POST /conta/senha {atual, nova}  (com o token) a própria pessoa escolhe a senha.
+ *   - POST /conta/sair (com o token)  encerra esta sessão.
+ * Os POSTs só valem se a origem for o mesmo site (como o WebSocket). Devolve true se o pedido era de contas.
+ */
+async function tratarContas(requisicao: IncomingMessage, resposta: ServerResponse): Promise<boolean> {
+    let url: URL;
+    try {
+        url = new URL(requisicao.url ?? "/", "http://local");
+    } catch {
+        return false;
+    }
+    if (!url.pathname.startsWith("/conta/")) return false;
+    const direto = veioDoProprioComputador(requisicao);
+    if (url.pathname === "/conta/situacao" && requisicao.method === "GET") {
+        const s = situacaoDoNome(url.searchParams.get("nome") ?? "");
+        responderJson(resposta, 200, { mesaAberta: temMestre(), direto, existe: s.existe, ...(s.erro !== undefined && { erro: s.erro }) });
+        return true;
+    }
+    if (url.pathname === "/conta/eu" && requisicao.method === "GET") {
+        // A sessão guardada no navegador ainda vale? (A tela de login usa isto ao abrir a página.)
+        const eu = contaDaRequisicao(requisicao);
+        if (eu === null) return (responderJson(resposta, 401, { erro: "Sessão inválida." }), true);
+        responderJson(resposta, 200, { nome: eu.nome, mestre: eu.mestre, trocarSenha: eu.trocarSenha, direto });
+        return true;
+    }
+    if (requisicao.method !== "POST") return (responderJson(resposta, 405, { erro: "Método não permitido." }), true);
+    if (!origemPermitida(requisicao)) return (responderJson(resposta, 403, { erro: "Origem não permitida." }), true);
+    const corpo = await lerCorpoJson(requisicao);
+    if (url.pathname === "/conta/entrar") {
+        if (corpo === null) return (responderJson(resposta, 400, { erro: "Pedido inválido." }), true);
+        const r = await entrarOuCriar({
+            nome: corpo.nome,
+            senha: corpo.senha,
+            criar: corpo.criar === true,
+            direto,
+            ip: enderecoDe(requisicao),
+            banido: (id) => !temPoderDeMestre(permissoes, id) && estaBanido(permissoes, id),
+        });
+        if (!r.ok) return (responderJson(resposta, r.esperaSegundos !== undefined ? 429 : 401, { erro: r.erro }), true);
+        avisarContas();
+        console.log(`  • ${r.criada ? (r.conta.mestre ? "Conta do MESTRE criada" : "Conta criada") : r.conta.mestre ? "Mestre fez login" : "Login"}: ${r.conta.nome}`);
+        responderJson(resposta, 200, { token: r.token, nome: r.conta.nome, mestre: r.conta.mestre, trocarSenha: r.conta.trocarSenha, criada: r.criada });
+        return true;
+    }
+    const conta = contaDaRequisicao(requisicao);
+    if (url.pathname === "/conta/sair") {
+        const autorizacao = requisicao.headers.authorization;
+        if (typeof autorizacao === "string") encerrarSessao(autorizacao.replace(/^Bearer /, "").trim());
+        responderJson(resposta, 200, { ok: true });
+        return true;
+    }
+    if (url.pathname === "/conta/senha") {
+        if (conta === null || corpo === null) return (responderJson(resposta, 401, { erro: "Entre de novo." }), true);
+        const r = await mudarSenha(conta, corpo.atual, corpo.nova);
+        responderJson(resposta, r.ok ? 200 : 400, r.ok ? { ok: true } : { erro: r.erro });
+        return true;
+    }
+    responderJson(resposta, 404, { erro: "Não encontrado." });
+    return true;
+}
+
 async function servirSite(requisicao: IncomingMessage, resposta: ServerResponse): Promise<void> {
+    if (await tratarContas(requisicao, resposta)) return;
     if (await tratarBackup(requisicao, resposta)) return;
     if (await tratarMapas(requisicao, resposta)) return;
     if (requisicao.method !== "GET" && requisicao.method !== "HEAD")
@@ -522,7 +615,9 @@ async function servirSite(requisicao: IncomingMessage, resposta: ServerResponse)
     // SEGURANÇA: o arquivo precisa estar DENTRO de dist/ ("../../" e caminhos absolutos são recusados).
     if (alvo !== PASTA_DO_SITE && !alvo.startsWith(PASTA_DO_SITE + sep)) return responder(resposta, 403, "Proibido.");
     try {
-        const conteudo = await readFile(alvo);
+        let conteudo = await readFile(alvo);
+        // A página principal leva uma marca avisando que ela foi entregue por UM SERVIDOR DE JOGO: é isso (e não um `?online` no endereço) que liga o modo online e a tela de login.
+        if (extname(alvo).toLowerCase() === ".html") conteudo = Buffer.from(conteudo.toString("utf8").replace("</head>", '<meta name="tabuleirinho-servidor" content="1" />\n</head>'));
         resposta.writeHead(200, {
             "content-type": TIPOS_DE_ARQUIVO[extname(alvo).toLowerCase()] ?? "application/octet-stream",
             "x-content-type-options": "nosniff",
@@ -594,6 +689,28 @@ async function criarFichaNoServidor(c: Conexao, idDoToken?: number): Promise<voi
         ligarTokenAFicha(modelo.id, ficha.id); // (a ficha nova não tem recursos, então nunca está "ocupada")
         sincronizarVisaoDeTodos([modelo.id], [ficha.id]); // (quem tem acesso ao token passa a ter o mesmo acesso à ficha nova)
     }
+}
+
+/** "Duplicar ficha": a cópia leva o texto e as páginas, mas NÃO o favorito nem os tokens ligados. Quem pede precisa poder LER a ficha; quem não é mestre não herda grupos nem pasta. */
+async function duplicarFichaNoServidor(c: Conexao, id: number): Promise<void> {
+    const modelo = estado.fichas.find((f) => f.id === id);
+    if (!modelo || !podeNaFicha(c, modelo, "ler")) return erro(c.ws, "Essa ficha não existe.");
+    const limite = c.mestre ? null : motivoDoLimite("fichas", c.usuario);
+    if (limite) return erro(c.ws, limite);
+    const pastaExiste = modelo.pasta != null && estado.pastas.some((p) => p.id === modelo.pasta);
+    const ficha = montarDuplicataDeFicha(modelo, { grupos: c.mestre ? modelo.grupos : [], pasta: c.mestre && pastaExiste ? (modelo.pasta ?? null) : null });
+    if (!ficha) return erro(c.ws, `Não foi possível duplicar a ficha: o limite é de ${MAX_FICHAS} fichas na mesa.`);
+    try {
+        await gravarNaPasta("fichas", ficha);
+    } catch (falha) {
+        console.error(`Não foi possível gravar a ficha ${ficha.id}:`, falha);
+        return erro(c.ws, "Não foi possível gravar a ficha no servidor.");
+    }
+    receberFicha(ficha);
+    definirDono("fichas", ficha.id, c.mestre ? null : c.usuario);
+    naFilaDeArquivos(() => gravarPermissoes());
+    avisarPermissoes();
+    avisarFicha("ficha_criada", ficha);
 }
 
 /** Liga o token da bolsa à ficha e avisa todos (o token e as peças dele), regravando os arquivos. Quem chama já conferiu a regra da ficha única. */
@@ -1097,6 +1214,9 @@ function avisarPreviaDeAreaDe(
     });
 }
 
+/** O que dizer a um mestre que veio de fora e tentou mexer em contas, banimentos, limites ou no poder de mestre. */
+const SO_NO_COMPUTADOR_DO_SERVIDOR = "A configuração do mestre só abre no computador do servidor, pelo endereço direto.";
+
 function tratar(c: Conexao, pedido: PedidoDoCliente): void {
     comCenaDe(c, () => tratarNaCena(c, pedido));
     reconciliarTodos(); // (o fog: a peça que acabou de sair dele aparece para os jogadores e a que entrou some; sem fog em uso, não faz nada)
@@ -1111,8 +1231,10 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             c.ws.close(1008, "Papel obrigatório.");
             return;
         }
-        const apelidoDeEntrada = limparApelido(pedido.apelido, c.id);
-        const usuarioDeEntrada = idDeUsuarioDoNome(apelidoDeEntrada); // (hoje o id vem do nome; com contas virá da conta)
+        // COM CONTA, o nome e o id vêm DELA (o apelido que o navegador manda é ignorado); sem conta (endereço antigo de teste), vêm do apelido.
+        const apelidoDeEntrada = c.conta ? c.conta.nome : limparApelido(pedido.apelido, c.id);
+        const usuarioDeEntrada = c.conta ? c.conta.id : idDeUsuarioDoNome(apelidoDeEntrada);
+        if (c.conta) anotarAcesso(c.conta.id);
         // BANIDO (pelo mestre, na aba Jogadores): não entra. (Um mestre nunca é barrado.)
         if (
             c.papel !== "mestre" &&
@@ -1151,6 +1273,7 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             valores: valoresVisiveisPara(c),
             iniciativa: iniciativaComoObjeto(),
             mestre: c.mestre,
+            direto: c.direto,
             mapa: mapaDaConexao(c),
             mapas: bibliotecaParaConexao(c),
             grade: gradeDoMapa(mapaDaConexao(c)),
@@ -1161,10 +1284,8 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             pastas: estado.pastas.flatMap((p) => pastaParaConexao(c, p) ?? []),
         });
         enviarFogDe(c);
-        avisarJogadores();
-        console.log(
-            `+ ${c.jogador.apelido} entrou como ${c.mestre ? "MESTRE" : "jogador"} (${listaDeJogadores().length} na mesa)`,
-        );
+        avisarJogadores(); // (também manda a lista de contas ao mestre direto)
+        console.log(`  • Entrou na mesa: ${c.jogador.apelido} (${c.mestre ? "mestre" : "jogador"}) · ${listaDeJogadores().length} online`);
         return;
     }
     if (!c.jogador) return erro(c.ws, "Apresente-se primeiro (entrar).");
@@ -1753,6 +1874,7 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
         }
         case "definir_limites": {
             if (!c.mestre) return erro(c.ws, "Só o mestre muda os limites da mesa.");
+            if (!c.direto) return erro(c.ws, SO_NO_COMPUTADOR_DO_SERVIDOR);
             permissoes.limites = {
                 tokensPorJogador: Math.min(pedido.tokens, LIMITE_MAXIMO_POR_JOGADOR),
                 fichasPorJogador: Math.min(pedido.fichas, LIMITE_MAXIMO_POR_JOGADOR),
@@ -1775,6 +1897,7 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
         case "banir": {
             // O mestre bane (ou desbane) um jogador: o banido é desconectado na hora e não consegue entrar de novo. Não se bane um mestre nem a si mesmo.
             if (!c.mestre) return erro(c.ws, "Só o mestre bane jogadores.");
+            if (!c.direto) return erro(c.ws, SO_NO_COMPUTADOR_DO_SERVIDOR);
             if (pedido.banir) {
                 if (pedido.usuario === c.usuario) return erro(c.ws, "Você não pode banir a si mesmo.");
                 if (
@@ -1802,9 +1925,63 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             avisarPermissoes();
             return;
         }
+        case "conta_senha":
+        case "conta_sessoes":
+        case "conta_apagar":
+        case "limpar_acessos": {
+            // A TELA CONTAS: só o mestre, e só pelo computador do servidor (um mestre que veio de fora não mexe em contas).
+            if (!c.mestre) return erro(c.ws, "Só o mestre mexe nas contas.");
+            if (!c.direto) return erro(c.ws, SO_NO_COMPUTADOR_DO_SERVIDOR);
+            if (pedido.tipo === "limpar_acessos") {
+                const tiradas = limparAcessosDe(permissoes, pedido.usuario);
+                naFilaDeArquivos(() => gravarPermissoes());
+                avisarPermissoes();
+                // Quem perdeu acesso enxerga a mudança na hora (a visão de tokens, fichas e pastas é refeita para todos).
+                sincronizarVisaoDeTodos(estado.tokens.filter((t) => t.copiaDe === null).map((t) => t.id), estado.fichas.map((f) => f.id));
+                refazerVisaoDasPastas();
+                console.log(`  • Acessos limpos: ${tiradas} liberação(ões)${pedido.usuario === null ? " (de todos)" : ` de ${pedido.usuario}`}`);
+                return;
+            }
+            const alvo = contaDoId(pedido.usuario);
+            if (!alvo) return erro(c.ws, "Essa conta não existe.");
+            if (alvo.mestre) return erro(c.ws, "A conta do mestre não se mexe por aqui (para a senha dela, veja as instruções no console).");
+            const derrubar = (motivo: string): void => {
+                for (const x of [...conexoes]) {
+                    if (x.usuario !== alvo.id) continue;
+                    erro(x.ws, motivo);
+                    x.ws.close(1008, "Sessão encerrada.");
+                }
+            };
+            if (pedido.tipo === "conta_sessoes") {
+                encerrarSessoesDe(alvo.id);
+                derrubar("O mestre encerrou a sua sessão. Entre de novo.");
+                console.log(`  • Sessões encerradas: ${alvo.nome}`);
+                avisarContas();
+                return;
+            }
+            if (pedido.tipo === "conta_apagar") {
+                const r = apagarConta(alvo.id);
+                if (!r.ok) return erro(c.ws, r.erro);
+                derrubar("A sua conta foi apagada pelo mestre.");
+                console.log(`  • Conta apagada: ${alvo.nome}`);
+                avisarContas();
+                return;
+            }
+            // conta_senha: a provisória; a pessoa troca no próximo acesso.
+            const pedidoDeSenha = pedido;
+            naFilaDeArquivos(async () => {
+                const r = await redefinirSenha(alvo.id, pedidoDeSenha.senha);
+                if (!r.ok) return erro(c.ws, r.erro);
+                derrubar("O mestre redefiniu a sua senha. Entre com a provisória e escolha a sua.");
+                console.log(`  • Senha redefinida: ${alvo.nome}`);
+                avisarContas();
+            });
+            return;
+        }
         case "definir_mestre": {
             // O mestre dá (ou tira) o poder de mestre a outro usuário. O DONO do servidor nunca perde o poder; ninguém tira o próprio poder por engano (use outro mestre).
             if (!c.mestre) return erro(c.ws, "Só o mestre dá o poder de mestre.");
+            if (!c.direto) return erro(c.ws, SO_NO_COMPUTADOR_DO_SERVIDOR);
             if (pedido.usuario === permissoes.dono) return erro(c.ws, "O dono do servidor sempre é mestre.");
             if (!pedido.mestre && pedido.usuario === c.usuario)
                 return erro(c.ws, "Peça a outro mestre para tirar o seu poder.");
@@ -1876,7 +2053,7 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             if (!pasta)
                 return erro(
                     c.ws,
-                    "Não foi possível criar a pasta (a pasta de cima não existe, ou o limite de pastas da mesa foi atingido).",
+                    `Não foi possível criar a pasta (a pasta de cima não existe, já há ${MAX_NIVEIS_PASTA} níveis de pastas, ou o limite de pastas da mesa foi atingido).`,
                 );
             naFilaDeArquivos(async () => {
                 await gravarNaPasta("pastas", pasta);
@@ -1900,7 +2077,7 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             if (mudouDeLugar) {
                 const destino = pedido.pai ?? null;
                 if (!podeMoverPasta(pasta.id, destino))
-                    return erro(c.ws, "Não dá para pôr a pasta aí (dentro dela mesma, ou numa pasta de outro tipo).");
+                    return erro(c.ws, `Não dá para pôr a pasta aí (dentro dela mesma, numa pasta de outro tipo, ou passaria de ${MAX_NIVEIS_PASTA} níveis de pastas).`);
                 if (!c.mestre && destino !== null && !podeEditarPasta(c, destino))
                     return erro(c.ws, "Você não pode pôr pastas dentro desta pasta.");
                 pasta.pai = destino;
@@ -2051,6 +2228,11 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
         case "criar_ficha":
             naFilaDeArquivos(() => criarFichaNoServidor(c, pedido.token));
             return;
+        case "duplicar_ficha": {
+            const { id } = pedido;
+            naFilaDeArquivos(() => duplicarFichaNoServidor(c, id));
+            return;
+        }
         case "editar_ficha":
             naFilaDeArquivos(() => editarFichaNoServidor(c, pedido));
             return;
@@ -2112,6 +2294,11 @@ wss.on("connection", (ws, requisicao: IncomingMessage) => {
             const r = papelDaRequisicao(requisicao);
             return "papel" in r ? { papel: r.papel, recusa: null } : { papel: null, recusa: r.recusa };
         })(),
+        direto: veioDoProprioComputador(requisicao),
+        conta: (() => {
+            const conta = contaDaRequisicao(requisicao);
+            return conta ? { id: conta.id, nome: conta.nome } : null;
+        })(),
         usuario: "",
         desenhosVistos: "",
         pecasEscondidas: new Set<number>(),
@@ -2156,7 +2343,7 @@ wss.on("connection", (ws, requisicao: IncomingMessage) => {
         clearTimeout(prazo);
         conexoes.delete(conexao);
         if (conexao.jogador) {
-            console.log(`- ${conexao.jogador.apelido} saiu (${listaDeJogadores().length} na mesa)`);
+            console.log(`  • Saiu da mesa: ${conexao.jogador.apelido} · ${listaDeJogadores().length} online`);
             avisarJogadores();
         }
     });
@@ -2192,6 +2379,7 @@ try {
     const mesa = await carregarMesa();
     if (mesa) definirTamanhoTabuleiro(mesa.colunas, mesa.linhas);
     await carregarPermissoes(); // (quem é dono de quê e o que foi liberado: `dados/permissoes.json`)
+    await carregarContas(); // (as contas e as sessões: `dados/contas.json`)
     await carregarPreferencias(); // (os favoritos de cada usuário: `dados/usuarios.json`; migra do permissoes.json na 1ª vez)
     await carregarDesenhos(); // (os desenhos de cada mapa: `dados/desenhos.json`)
     const fichasLidas = await carregarPasta("fichas", fichaValida, TAMANHO_MAX_ARQUIVO_FICHA);
@@ -2256,6 +2444,21 @@ try {
         p.mapa = mapaAtual;
         agendarGravacaoDoToken(p.id);
     }
+    // Cada PEÇA tem de caber no tabuleiro do MAPA DELA (e não no tamanho global da mesa). A que não cabe sai da memória, com um aviso; o arquivo fica na pasta, intacto.
+    // ÓRFÃS: a peça cujo mapa não existe mais na biblioteca some de vez (memória e arquivo): são peças temporárias, que se recolocam quando quiser.
+    const orfas = estado.tokens.filter((p) => p.copiaDe !== null && p.mapa !== null && !acharMapa(p.mapa));
+    for (const p of orfas) {
+        console.warn(`Peça removida (pecas/${p.id}.json): o mapa dela (${p.mapa}) não existe mais`);
+        await apagarDaPasta("pecas", p.id);
+    }
+    estado.tokens = estado.tokens.filter((p) => {
+        if (p.copiaDe === null) return true;
+        if (orfas.includes(p)) return false;
+        const { colunas, linhas } = tamanhoDoMapa(p.mapa);
+        const cabe = p.col + p.size <= colunas && p.row + p.size <= linhas;
+        if (!cabe) console.warn(`Peça ignorada (pecas/${p.id}.json): fora do tabuleiro do mapa dela (${colunas}×${linhas})`);
+        return cabe;
+    });
     if (mesa?.exemplos === true) exemplosCriados = true;
     else if (!SEM_EXEMPLOS) {
         await semearExemplos();
@@ -2283,9 +2486,7 @@ try {
         await gravarMesaAtual();
         console.log("Ficha de exemplo criada: Teste de Dados (uma rolagem de cada dado, para ver as cores).");
     }
-    console.log(
-        `${estado.fichas.length} ficha(s), ${estado.tokens.length} token(s) e ${estado.grupos.length} grupo(s) carregado(s) de ${PASTA_DE_DADOS}`,
-    );
+    console.log(`  • Carregado: ${estado.fichas.length} ficha(s), ${estado.tokens.length} token(s), ${estado.grupos.length} grupo(s).`);
 } catch (falha) {
     console.error(
         `Não foi possível ler/criar a pasta de dados (${PASTA_DE_DADOS}):`,
@@ -2306,23 +2507,48 @@ servidorHttp.on("error", (falha: NodeJS.ErrnoException) => {
     process.exit(1);
 });
 servidorHttp.listen(porta, host, () => {
-    console.log(`Servidor do Tabuleirinho escutando em http://${host}:${porta} (WebSocket em /ws)`);
-    console.log("\nPARA ENTRAR (o PAPEL é OBRIGATÓRIO no endereço; sem ele a conexão é recusada):");
-    console.log(`  Mestre (só no computador do servidor): http://127.0.0.1:${porta}/?online&nome=SeuNome&papel=mestre`);
-    console.log(
-        `  Jogador (de qualquer lugar):           http://127.0.0.1:${porta}/?online&nome=Ana&papel=jogador   (pelo túnel, troque o começo pelo endereço do túnel)`,
-    );
-    console.log(
-        "  No desenvolvimento, use o Vite (http://127.0.0.1:5173/?online&nome=SeuNome&papel=mestre) em duas abas, uma de cada papel.",
-    );
-    console.log(
-        "  Atrás de um túnel (cloudflared) ninguém vira mestre: o servidor reconhece o túnel e só aceita jogadores de fora.",
-    );
-    console.log(
-        SENHA_DA_MESA !== ""
-            ? "  SENHA DA MESA ligada: quem vem de fora precisa acrescentar &senha=<a senha> ao endereço.\n"
-            : "  Dica: SENHA_MESA=algo npm run servidor pede uma senha a quem entra de fora (&senha=algo no endereço).\n",
-    );
+    const endereco = `http://127.0.0.1:${porta}`;
+    const linhas = [
+        "",
+        "SERVIDOR",
+        `  • Ligado em ${endereco}`,
+        `  • Dados em ${PASTA_DE_DADOS}`,
+        "",
+        "COMO ENTRAR",
+        `  • Mestre: abra ${endereco} NESTE computador.`,
+        "  • Jogador: abra o endereço do túnel (ou o IP deste computador).",
+        "  • Na 1ª vez, crie um nome e uma senha.",
+        "  • Depois, o navegador lembra a sessão.",
+        "",
+        "TÚNEL (amigos fora de casa)",
+        "  • Instale o cloudflared (passo a passo no README).",
+        "  • Com este servidor ligado, abra OUTRO terminal e rode:",
+        `      cloudflared tunnel --url http://127.0.0.1:${porta}`,
+        "  • É o mesmo comando no Linux, no macOS e no Windows.",
+        "  • Aparece um endereço https://algo.trycloudflare.com",
+        "  • Copie esse endereço e mande aos jogadores.",
+        "  • Ele muda toda vez que o túnel é aberto.",
+        "",
+        "MESTRE",
+        ...(temMestre()
+            ? ["  • A mesa já tem mestre."]
+            : ["  • A mesa ainda NÃO tem mestre.", "  • A 1ª conta criada NESTE computador será o mestre.", "  • Até lá, ninguém mais cria conta."]),
+        "",
+        "SEGURANÇA",
+        "  • As contas existem só neste servidor.",
+        "  • O mestre nunca entra por túnel ou pela rede.",
+        "  • Proxy próprio (nginx)? Ele precisa enviar X-Forwarded-For.",
+        "  • Esqueceu a senha do MESTRE?",
+        "      1. Desligue o servidor.",
+        '      2. Em dados/contas.json, apague a conta com "mestre": true.',
+        "      3. Ligue o servidor e crie a conta de novo.",
+        "      4. As fichas, os tokens e os mapas não são tocados.",
+        "",
+        "DESENVOLVIMENTO",
+        "  • Com o Vite: http://127.0.0.1:5173/?online",
+        "",
+    ];
+    console.log(linhas.join("\n"));
 });
 
 process.on("SIGINT", async () => {

@@ -42,6 +42,9 @@ export const COR_SELECAO = 0xffd34d;
 export const ALPHA_TILE_SELECAO = 0.25; // quão forte é o amarelo do tile do token selecionado (0 a 1; fraco de propósito)
 export const ALPHA_RETANGULO_SELECAO = 0.15;
 
+export const DURACAO_CARTAO_MS = 260; // ms: o texto de um cartão da ficha recolhe e expande suavemente
+export const CHAVE_PASTAS_TOKENS = "tabuleirinho.bolsa.pastas.tokens"; // "0" = a bolsa mostra os tokens SEM pastas (todos juntos); o padrão é com pastas
+export const CHAVE_PASTAS_FICHAS = "tabuleirinho.bolsa.pastas.fichas"; // idem na aba Fichas
 export const CHAVE_ORDEM_TOKENS = "tabuleirinho.bolsa.ordem.tokens"; // a ordem escolhida na aba Tokens (ver ORDENS em ui/bolsa.ts)
 export const CHAVE_ORDEM_FICHAS = "tabuleirinho.bolsa.ordem.fichas"; // idem na aba Fichas
 export const CHAVE_STATUS_AJUDA = "tabuleirinho.status.ajuda.v2"; // "1" = a pessoa deixou à MOSTRA as instruções dos status (o "?"); sem escolha guardada: OCULTAS (pedido do dono; a chave é nova de propósito: a escolha antiga, de quando o padrão era à mostra, não vale mais)
@@ -272,6 +275,7 @@ export const MS_RECARGA_ROLAGEM = 1000; // ...e depois vale 1 rolagem a cada tan
 export const RAJADA_CHAT = 5; // quantas mensagens de chat de uma vez...
 export const MS_RECARGA_CHAT = 2000; // ...e depois vale 1 mensagem a cada tanto
 export const MAX_GRUPOS = 50; // quantos grupos (de tokens e fichas) a mesa aceita
+export const MAX_NIVEIS_PASTA = 3; // quantos níveis de pasta dentro de pasta (\Monstros\Goblins\Chefes = 3): a raiz não conta
 export const MAX_PASTAS = 300; // quantas PASTAS (de tokens e de fichas, somadas) a mesa aceita
 export const MAX_CARACTERES_NOME_PASTA = 40;
 export const TAMANHO_MAX_ARQUIVO_PASTA = 4 * 1024; // bytes: o arquivo de uma pasta é pequeno (id, nome, tipo, pai)

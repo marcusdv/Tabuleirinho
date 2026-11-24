@@ -101,11 +101,45 @@
 }
 /* Na LEITURA: o cartão é uma caixa com o nome (botão) em cima e o texto embaixo. */
 #editor-ficha-previa .cartao-previa {
+    position: relative; /* (o botão de esconder fica no canto direito) */
     margin: 6px 0;
-    padding: 8px 12px 10px;
+    padding: 8px 36px 10px 12px; /* (à direita sobra lugar para o botão) */
     background: rgba(77, 208, 180, 0.07);
     border: 1px solid rgba(77, 208, 180, 0.4);
     border-radius: 8px;
+}
+/* O botão de esconder/mostrar o texto do cartão: no CANTO DIREITO da caixa (extremo direito, em cima), só o triângulo, sem borda e sem fundo. Escondido, o cartão fica só com o nome. */
+#editor-ficha-previa .cartao-previa-alternar {
+    position: absolute;
+    top: 8px; /* (= o padding de cima da caixa: a mesma linha, e a mesma altura de 22 px, do nome do cartão: ficam centrados um com o outro) */
+    right: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 22px;
+    padding: 0;
+    color: #8cf0dc;
+    font: inherit;
+    line-height: 1;
+    background: none;
+    border: 0;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+#editor-ficha-previa .cartao-previa-alternar:hover {
+    background: rgba(77, 208, 180, 0.25);
+}
+/* A seta (`.seta`, em pilha.css) gira 90° entre ▾ (texto à vista) e ‹ (escondido: aponta para a esquerda). */
+#editor-ficha-previa .cartao-previa-alternar .seta {
+    --giro: 45deg;
+}
+#editor-ficha-previa .cartao-previa-alternar.recolhido .seta {
+    --giro: 135deg;
+}
+#editor-ficha-previa .cartao-previa.escondido .cartao-previa-nome {
+    margin-bottom: 0;
 }
 #editor-ficha-previa .cartao-previa.com-erro {
     border-color: rgba(255, 107, 107, 0.6);
@@ -113,7 +147,9 @@
 #editor-ficha-previa .cartao-previa-nome {
     display: inline-block;
     margin-bottom: 4px;
-    padding: 1px 8px;
+    padding: 0 8px;
+    height: 22px; /* (altura fixa: o botão de esconder, no canto direito, tem a mesma e fica centrado com ele) */
+    line-height: 22px;
     color: #8cf0dc;
     font-weight: 600;
     background: rgba(77, 208, 180, 0.18);

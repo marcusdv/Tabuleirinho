@@ -12,7 +12,7 @@ await p.click("#bolsa-gerenciar");
 await p.waitForTimeout(400);
 const nomes = () => p.locator("#bolsa-itens .ficha .ficha-nome").allInnerTexts();
 
-ok("1a) na tela cheia aparece a barra das pastas, com o caminho e o '+ Pasta'", (await p.locator("#bolsa .bolsa-pastas-barra .bolsa-pastas-nova").first().isVisible()) && /Todos os tokens/.test(await p.locator(".bolsa-pastas-caminho").first().innerText()));
+ok("1a) na tela cheia aparece a barra das pastas, com o caminho e o '+ Pasta'", (await p.locator("#bolsa .bolsa-pastas-barra .bolsa-pastas-nova").first().isVisible()) && (await p.locator(".bolsa-pastas-parte.raiz").first().innerText()).trim() === "\\");
 await p.click(".bolsa-pastas-nova");
 await p.keyboard.press("Control+A");
 await p.keyboard.type("Monstros");
@@ -37,7 +37,7 @@ await p.waitForTimeout(300);
 ok("3a) duplo clique abre a pasta: só o que está dentro dela, e o caminho mostra a pasta", JSON.stringify(await nomes()) === JSON.stringify(["Goblin"]) && /Monstros/.test(await p.locator(".bolsa-pastas-caminho").first().innerText()));
 await p.locator(".bolsa-pastas-parte").first().click();
 await p.waitForTimeout(200);
-ok("3b) clicar em 'Todos os tokens' volta à raiz", JSON.stringify(await nomes()) === JSON.stringify(["Orc"]));
+ok("3b) clicar na raiz '\\' volta à raiz", JSON.stringify(await nomes()) === JSON.stringify(["Orc"]));
 
 await p.fill("#bolsa-busca", "gob");
 await p.waitForTimeout(200);

@@ -198,3 +198,24 @@ export const limiteDoTipo = (permissoes: Permissoes, tipo: TipoDeItem): number =
 export const estaBanido = (permissoes: Permissoes, usuario: string): boolean => permissoes.banidos.some((b) => b.usuario === usuario);
 
 export const temPoderDeMestre = (permissoes: Permissoes, usuario: string): boolean => permissoes.dono === usuario || permissoes.mestres.includes(usuario);
+
+/**
+ * LIMPAR ACESSOS (tela Contas do mestre): tira as liberações (leitor/editor) que `usuario` recebeu em tokens, fichas, grupos e pastas; com `usuario` = null, tira as de TODOS.
+ * Quem é DONO de um item continua dono (isto não mexe em posse, só em liberações). Devolve quantas liberações foram tiradas. Grupos e registros que ficam vazios de acessos são limpos.
+ */
+export function limparAcessosDe(permissoes: Permissoes, usuario: string | null): number {
+    let tiradas = 0;
+    const tirar = (acessos: Record<string, NivelDeAcesso>): void => {
+        for (const u of Object.keys(acessos)) {
+            if (usuario !== null && u !== usuario) continue;
+            delete acessos[u];
+            tiradas++;
+        }
+    };
+    for (const tipo of ["tokens", "fichas", "pastas"] as const) for (const item of Object.values(permissoes[tipo])) tirar(item.acessos);
+    for (const [id, acessos] of Object.entries(permissoes.grupos)) {
+        tirar(acessos);
+        if (Object.keys(acessos).length === 0) delete permissoes.grupos[id];
+    }
+    return tiradas;
+}

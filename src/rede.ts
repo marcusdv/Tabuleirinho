@@ -5,15 +5,19 @@
 // quem o criou (`aoReceber`). O que fazer com cada evento (mover o token, mostrar a mensagem...) é com o main.ts.
 // Se a conexão cai, tenta de novo (esperando cada vez mais, até 8 s).
 //
-// O modo online é OPCIONAL: só liga com `?online` no endereço (ex.: http://127.0.0.1:5173/?online&nome=Ana; login forjado de teste: &papel=mestre ou &papel=jogador). Sem isso o
-// programa funciona local, como sempre funcionou.
+// O modo online é OPCIONAL: liga quando um servidor de jogo entregou a página (ou, no desenvolvimento com o Vite, com `?online`). Quem se identifica é a SESSÃO da conta (token em
+// `src/sessao.ts`, aberta pela tela de login): nada de nome ou papel no endereço. Sem o modo online o programa funciona local, como sempre funcionou.
 // =====================================================================
 
 import type { EventoDoServidor, PedidoDoCliente } from "./protocolo";
 
 export interface OpcoesRede {
-    /** Como a pessoa quer ser chamada na mesa (o servidor limpa e corta o apelido). */
+    /** Como a pessoa se chama (o servidor usa o nome da CONTA; este só vai no pedido de entrada). */
     apelido: string;
+    /** O token da sessão atual (o do login). */
+    token(): string;
+    /** O servidor RECUSOU a conexão (sessão inválida, banimento...): não adianta tentar de novo; a tela de login volta com o motivo. */
+    aoRecusar(motivo: string): void;
     /** Chegou um evento do servidor (já convertido de JSON). */
     aoReceber(evento: EventoDoServidor): void;
     /** A conexão ficou ativa (true, depois de receber o estado inicial) ou caiu (false). */
@@ -31,16 +35,15 @@ export function criarRede(opcoes: OpcoesRede): Rede {
     let ws: WebSocket | null = null;
     let ativa = false;
     let espera = 500; // ms até a próxima tentativa de conexão
+    let ultimoErro = ""; // o último motivo de erro que o servidor mandou (explica uma recusa)
+    let parou = false; // o servidor recusou: para de reconectar
 
     function conectar(): void {
+        if (parou) return;
         const protocolo = location.protocol === "https:" ? "wss" : "ws";
         // O mesmo endereço que entregou a página: no desenvolvimento o Vite repassa /ws ao servidor.
-        // O endereço leva o PAPEL e, se a mesa tiver senha, a SENHA (os dois vêm do endereço da página; o servidor confere).
-        const doEndereco = new URLSearchParams(location.search);
-        const consulta = new URLSearchParams();
-        if (doEndereco.has("papel")) consulta.set("papel", doEndereco.get("papel") ?? "");
-        if (doEndereco.has("senha")) consulta.set("senha", doEndereco.get("senha") ?? "");
-        const socket = new WebSocket(`${protocolo}://${location.host}/ws${consulta.size > 0 ? "?" + consulta.toString() : ""}`);
+        // O token da sessão vai no endereço (o WebSocket do navegador não manda cabeçalhos); o servidor decide quem é e o papel.
+        const socket = new WebSocket(`${protocolo}://${location.host}/ws?token=${encodeURIComponent(opcoes.token())}`);
         ws = socket;
 
         socket.addEventListener("open", () => {
@@ -56,16 +59,22 @@ export function criarRede(opcoes: OpcoesRede): Rede {
             } catch {
                 return; // lixo: ignora
             }
+            if (evento.tipo === "erro") ultimoErro = evento.motivo;
             if (evento.tipo === "estado_inicial") ativa = true; // a partir daqui as ações vão para o servidor
             opcoes.aoReceber(evento);
             if (evento.tipo === "estado_inicial") opcoes.aoMudarConexao(true);
         });
 
-        socket.addEventListener("close", () => {
+        socket.addEventListener("close", (fechamento) => {
             if (ws === socket) ws = null;
             if (ativa) {
                 ativa = false;
                 opcoes.aoMudarConexao(false);
+            }
+            if (fechamento.code === 1008) {
+                parou = true; // (1008 = o servidor recusou: sessão inválida, banido, mensagens demais)
+                opcoes.aoRecusar(ultimoErro || fechamento.reason || "O servidor recusou a conexão.");
+                return;
             }
             setTimeout(conectar, espera);
             espera = Math.min(espera * 2, 8000);

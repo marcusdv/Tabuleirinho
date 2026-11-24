@@ -105,3 +105,50 @@
     width: auto;
     padding: 3px 12px;
 }
+
+/* ===== TELA CONTAS (23/11/2026): linha com ações, quando entrou, e o aviso de "só no computador do servidor" ===== */
+#bolsa-jogadores-lista li {
+    flex-wrap: wrap;
+}
+.conta-quando {
+    flex-basis: 100%;
+    padding-left: 16px;
+    font-size: 11px;
+    color: #8f8f9c;
+}
+.conta-acoes {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 4px 0 6px 16px;
+}
+.conta-acoes input {
+    flex: 1 1 140px;
+    min-width: 0;
+    height: 26px;
+    box-sizing: border-box;
+    padding: 0 6px;
+    background: #2f2f3a;
+    border: 1px solid #4a4a58;
+    border-radius: 6px;
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+}
+#bolsa-contas-aviso {
+    display: none;
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid #6b5a2a;
+    border-radius: 8px;
+    background: rgba(255, 183, 77, 0.08);
+    color: #ffb74d;
+    font-size: 13px;
+}
+#bolsa-jogadores.sem-direto > #bolsa-contas-aviso {
+    display: block;
+}
+#bolsa-jogadores.sem-direto > :not(#bolsa-contas-aviso) {
+    display: none;
+}

@@ -5,10 +5,11 @@
 //   - os LADRILHOS das pastas que estão na pasta aberta, no começo da grade (duplo clique abre; botão direito: Abrir, Renomear, Compartilhar…, Excluir);
 //   - e só os itens que estão na pasta aberta (pesquisando, aparecem os de todas as pastas).
 // ARRASTAR um item (ou os selecionados) até um ladrilho, ou até uma parte do caminho, o põe nessa pasta; arrastar um ladrilho faz o mesmo com a pasta.
-// Na bolsa do canto as pastas não aparecem (lá a lista é corrida). Quem manda no servidor é o main.ts (callbacks); os nomes entram por textContent/value (nunca como HTML).
+// As pastas aparecem na bolsa do canto e na tela cheia (só a pesquisa as ignora). Quem manda no servidor é o main.ts (callbacks); os nomes entram por textContent/value (nunca como HTML).
 // =====================================================================
 
-import { caminhoDaPasta, estado, type Pasta } from "../estado";
+import { MAX_NIVEIS_PASTA } from "../config";
+import { cabePastaDentro, caminhoDaPasta, estado, podeMoverPasta, type Pasta } from "../estado";
 
 type TipoDePasta = "tokens" | "fichas";
 
@@ -19,6 +20,9 @@ export interface OpcoesPastasDaBolsa {
     aoExcluir(pasta: Pasta): void;
     aoMoverItens(tipo: TipoDePasta, ids: number[], pasta: number | null): void;
     aoCompartilhar(pasta: Pasta): void;
+    /** A visão em pastas desta aba está ligada? (o botão da barra a liga e desliga) */
+    visaoLigada(tipo: TipoDePasta): boolean;
+    aoAlternarVisao(tipo: TipoDePasta): void;
     /** Esta pessoa é o mestre? (só ele compartilha) */
     ehMestre(): boolean;
     /** A pasta aberta mudou (as listas da bolsa precisam ser refeitas). */
@@ -46,8 +50,12 @@ const LIMIAR_ARRASTO = 6; // px que o mouse anda antes de virar arrasto
 export function criarPastasDaBolsa(opcoes: OpcoesPastasDaBolsa): PastasDaBolsa {
     const aberta: Record<TipoDePasta, number | null> = { tokens: null, fichas: null };
     const barras: Record<TipoDePasta, HTMLElement> = { tokens: document.createElement("div"), fichas: document.createElement("div") };
-    for (const tipo of ["tokens", "fichas"] as const) barras[tipo].className = "bolsa-pastas-barra";
+    for (const tipo of ["tokens", "fichas"] as const) {
+        barras[tipo].className = "bolsa-pastas-barra";
+        barras[tipo].dataset.tipo = tipo; // (o CSS mostra só a barra da aba aberta)
+    }
     let ultimoSoltar = 0;
+    let abrindo: TipoDePasta | null = null; // o toggle acabou de LIGAR a visão desta aba: a próxima barra desenhada "abre para a direita" (só nesse clique, não a cada atualização da lista)
 
     /** A pasta existe (e esta pessoa a vê), é deste tipo? */
     const existe = (tipo: TipoDePasta, id: number | null | undefined): id is number => id != null && estado.pastas.some((p) => p.id === id && p.tipo === tipo);
@@ -172,6 +180,21 @@ export function criarPastasDaBolsa(opcoes: OpcoesPastasDaBolsa): PastasDaBolsa {
     function atualizarBarra(tipo: TipoDePasta): void {
         conferirAberta(tipo);
         const barra = barras[tipo];
+        const ligada = opcoes.visaoLigada(tipo);
+        const alternar = document.createElement("button");
+        alternar.type = "button";
+        alternar.className = "bolsa-chip bolsa-pastas-alternar";
+        alternar.textContent = "📁";
+        alternar.setAttribute("aria-label", "Visão em pastas");
+        alternar.setAttribute("aria-pressed", String(ligada));
+        alternar.title = ligada ? "Visão em pastas (ligada): clique para ver todos os itens juntos" : "Visão em pastas (desligada): clique para ver os itens em pastas";
+        alternar.addEventListener("click", () => {
+            aberta[tipo] = null; // (ligar ou desligar a visão SEMPRE volta para a pasta raiz)
+            if (!ligada) abrindo = tipo;
+            opcoes.aoAlternarVisao(tipo);
+        });
+        barra.classList.toggle("sem-pastas", !ligada); // (desligada, só o botão aparece, numa linha)
+        if (!ligada) return void barra.replaceChildren(alternar);
         const caminho = document.createElement("nav");
         caminho.className = "bolsa-pastas-caminho";
         caminho.setAttribute("aria-label", "Pasta aberta");
@@ -186,25 +209,65 @@ export function criarPastasDaBolsa(opcoes: OpcoesPastasDaBolsa): PastasDaBolsa {
             return b;
         };
         const pastasDoCaminho = caminhoDaPasta(aberta[tipo]);
-        caminho.append(parte(tipo === "tokens" ? "📁 Todos os tokens" : "📁 Todas as fichas", null, pastasDoCaminho.length === 0));
+        // A RAIZ se chama "\" (a barra invertida, como a raiz de um disco no Windows), e as pastas vêm separadas por "\", como num caminho de verdade: \Monstros\Goblins.
+        const raiz = parte("\\", null, pastasDoCaminho.length === 0);
+        raiz.classList.add("raiz");
+        raiz.title = pastasDoCaminho.length === 0 ? "Pasta raiz (aberta)" : "Abrir a pasta raiz (ou solte itens aqui para pô-los nela)";
+        caminho.append(raiz);
         for (const [i, p] of pastasDoCaminho.entries()) {
             const sep = document.createElement("span");
             sep.className = "bolsa-pastas-sep";
-            sep.textContent = "›";
+            sep.textContent = "\\";
+            sep.setAttribute("aria-hidden", "true");
+            if (i === 0) sep.hidden = true; // (logo depois da raiz "\" não se repete a barra)
             caminho.append(sep, parte(p.nome, p.id, i === pastasDoCaminho.length - 1));
+        }
+        // A LINHA DE BAIXO: "⬆ Voltar" (sobe para a pasta de cima; também aceita itens soltos nela) e "+ Pasta".
+        const voltar = document.createElement("button");
+        voltar.type = "button";
+        voltar.className = "bolsa-botao-pequeno bolsa-pastas-voltar";
+        // (o ícone e o texto separados: a bolsona mostra só o ícone, colado ao caminho como no Explorador do Windows)
+        const iconeVoltar = document.createElement("span");
+        iconeVoltar.className = "bolsa-pastas-voltar-icone";
+        iconeVoltar.textContent = "⬆";
+        iconeVoltar.setAttribute("aria-hidden", "true");
+        const textoVoltar = document.createElement("span");
+        textoVoltar.className = "bolsa-pastas-voltar-texto";
+        textoVoltar.textContent = "Voltar";
+        voltar.append(iconeVoltar, textoVoltar);
+        voltar.setAttribute("aria-label", "Voltar para a pasta de cima");
+        const emCima = pastasDoCaminho.length === 0 ? undefined : (pastasDoCaminho.at(-2)?.id ?? null);
+        voltar.disabled = emCima === undefined; // (na raiz não há para onde subir)
+        voltar.title = emCima === undefined ? "Já está na pasta de cima de todas" : "Voltar para a pasta de cima";
+        if (emCima !== undefined) {
+            voltar.dataset.pastaAlvo = emCima === null ? "raiz" : String(emCima); // (dá para SOLTAR itens aqui: eles vão para a pasta de cima)
+            voltar.addEventListener("click", () => irPara(tipo, emCima));
         }
         const nova = document.createElement("button");
         nova.type = "button";
         nova.className = "bolsa-botao-pequeno bolsa-pastas-nova";
         nova.textContent = "+ Pasta";
         nova.title = "Criar uma pasta aqui (depois é só arrastar tokens ou fichas para ela)";
+        // (no último nível permitido não dá para criar mais pastas dentro)
+        if (!cabePastaDentro(aberta[tipo])) {
+            nova.disabled = true;
+            nova.title = `No máximo ${MAX_NIVEIS_PASTA} níveis de pastas: não dá para criar uma pasta aqui dentro`;
+        }
         const lugarDoBotao = document.createElement("span");
         lugarDoBotao.className = "bolsa-pastas-lugar";
         lugarDoBotao.append(nova);
         nova.addEventListener("click", () =>
             pedirNome(lugarDoBotao, "Nova pasta", (nome) => opcoes.aoCriar(tipo, nome, aberta[tipo]), () => lugarDoBotao.replaceChildren(nova)),
         );
-        barra.replaceChildren(caminho, lugarDoBotao);
+        barra.replaceChildren(alternar, voltar, caminho, lugarDoBotao);
+        // Acabou de ligar: o ⬆, o caminho e o "+ Pasta" surgem da esquerda para a direita (a partir do 📁). A classe sai no fim da animação.
+        if (abrindo === tipo) {
+            abrindo = null;
+            barra.classList.remove("abrindo");
+            void barra.offsetWidth; // (reinicia a animação se a classe já estava)
+            barra.classList.add("abrindo");
+            barra.addEventListener("animationend", () => barra.classList.remove("abrindo"), { once: true });
+        }
     }
 
     return {
@@ -254,7 +317,7 @@ export function criarPastasDaBolsa(opcoes: OpcoesPastasDaBolsa): PastasDaBolsa {
                 // Arrastar a PASTA até outra pasta (ou até o caminho) a põe lá dentro.
                 el.addEventListener("pointerdown", (e) => {
                     if (e.button !== 0) return;
-                    arrastar(e, `📁 ${pasta.nome}`, (alvo) => opcoes.aoMoverPasta(pasta, alvo), (alvo) => alvo !== pasta.id && alvo !== pasta.pai);
+                    arrastar(e, `📁 ${pasta.nome}`, (alvo) => opcoes.aoMoverPasta(pasta, alvo), (alvo) => alvo !== pasta.id && alvo !== pasta.pai && podeMoverPasta(pasta.id, alvo)); // (podeMoverPasta: nem dentro dela mesma, nem passando de MAX_NIVEIS_PASTA níveis)
                 });
                 return el;
             });

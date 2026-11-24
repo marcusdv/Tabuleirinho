@@ -31,6 +31,7 @@
 @import "./css/menuRolagem.css" layer(componentes); /* o menu do botão direito num dado ou rolagem (Rolar livre / Rolar em modo mestre) */
 @import "./css/menuToken.css" layer(componentes); /* engrenagem e lista de ações do token, menu e balão das condições */
 @import "./css/diversos.css" layer(componentes); /* pílula online, cópia do token arrastado, menu da ficha na bolsa, recorte da imagem */
+@import "./css/login.css" layer(componentes); /* a TELA DE LOGIN (nome e senha) do modo online */
 @import "./css/editorFicha.css" layer(componentes); /* a janela da ficha, o painel lateral e a janela "Instruções" */
 @import "./css/editorFichaJanelas.css" layer(componentes); /* a janela da ficha, 2ª parte: fixar, divisória, cartões e celular */
 @import "./css/modais.css" layer(componentes); /* caixa de confirmar e modais das ações */
