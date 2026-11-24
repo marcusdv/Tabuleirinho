@@ -81,6 +81,7 @@ import {
     tokenDaRolagem,
     rolarIniciativaDoToken,
     criarFicha,
+    duplicarFicha,
     editarFicha,
     excluirFicha,
     definirFichas,
@@ -205,6 +206,8 @@ import { criarEditorToken } from "./ui/editorToken";
 import { rolarDados } from "./dados";
 import type { EventoDoServidor, FormaDePing, Jogador, RegistroDeMapa } from "./protocolo";
 import { criarRede, type Rede } from "./rede";
+import { cabecalhoDaSessao, lerSessao, modoOnline, type Sessao } from "./sessao";
+import { entrarNaMesa, sairDaMesa, validarSessao } from "./ui/login";
 import { criarChat } from "./ui/chat";
 import { criarLateral } from "./ui/lateral";
 import { criarAviso } from "./ui/aviso";
@@ -1475,6 +1478,7 @@ async function iniciar(): Promise<void> {
                     excluirPasta(pasta.id);
                     atualizarListasDaBolsa();
                 }),
+        confirmar: (pergunta) => confirmacao.perguntar(pergunta),
         aoMoverParaPasta: (tipo, ids, pasta) => {
             if (rede?.ativa) return void rede.enviar({ tipo: "mover_para_pasta", item: tipo, ids, pasta });
             moverParaPasta(tipo, ids, pasta);
@@ -1511,6 +1515,13 @@ async function iniciar(): Promise<void> {
                 for (const peca of pecasDoModelo(token.id)) tokens.redesenhar(peca); // (as barras de status das peças dele vêm da ficha)
             }
             return ficha;
+        },
+        aoDuplicarFicha: (ficha) => {
+            if (rede?.ativa) {
+                rede.enviar({ tipo: "duplicar_ficha", id: ficha.id });
+                return "enviada";
+            }
+            return duplicarFicha(ficha);
         },
         aoExcluir: (token) => void excluirComConfirmacao(token),
         // Estrela e grupos: online cada alteração é um pedido (em fila de 50 ms, por causa do limite de mensagens por segundo); no modo local vale na hora.
@@ -1589,6 +1600,10 @@ async function iniciar(): Promise<void> {
         aoDefinirMestre: (usuario, mestre) => rede?.enviar({ tipo: "definir_mestre", usuario, mestre }),
         aoDefinirLimites: (tokens, fichas) => rede?.enviar({ tipo: "definir_limites", tokens, fichas }),
         aoBanir: (usuario, nome, banir) => rede?.enviar({ tipo: "banir", usuario, banir, nome }),
+        aoRedefinirSenha: (usuario, senha) => rede?.enviar({ tipo: "conta_senha", usuario, senha }),
+        aoEncerrarSessoes: (usuario) => rede?.enviar({ tipo: "conta_sessoes", usuario }),
+        aoApagarConta: (usuario) => rede?.enviar({ tipo: "conta_apagar", usuario }),
+        aoLimparAcessos: (usuario) => rede?.enviar({ tipo: "limpar_acessos", usuario }),
         confirmar: (pergunta) => confirmacao.perguntar(pergunta),
         aoLiberar: (item, id, usuario, nivel) => rede?.enviar({ tipo: "liberar", item, id, usuario, nivel }),
     });
@@ -1782,10 +1797,8 @@ async function iniciar(): Promise<void> {
                 .replace(/\.[^.]*$/, "")
                 .replace(/[_-]+/g, " ")
                 .trim();
-            const resposta = await fetch(
-                `/mapas?nome=${encodeURIComponent(nome)}${new URLSearchParams(location.search).has("papel") ? "&papel=" + encodeURIComponent(new URLSearchParams(location.search).get("papel") ?? "") : ""}`,
-                { method: "POST", body: arquivo },
-            ); // (o servidor lê o TIPO pelos bytes, não pelo que se diz aqui)
+            const resposta = await fetch(`/mapas?nome=${encodeURIComponent(nome)}`, { method: "POST", headers: cabecalhoDaSessao(), body: arquivo });
+ // (o servidor lê o TIPO pelos bytes, não pelo que se diz aqui)
             const corpo = (await resposta.json().catch(() => null)) as (RegistroDeMapa & { erro?: string }) | null;
             if (!resposta.ok || !corpo || typeof corpo.id !== "string")
                 return dizer(corpo?.erro ?? `O servidor recusou a imagem (erro ${resposta.status}).`, true);
@@ -2578,7 +2591,7 @@ async function iniciar(): Promise<void> {
 
     // O mapa carrega por último: o tabuleiro já aparece e a imagem entra quando chegar.
     // Online, o mapa é o do SERVIDOR (ele manda no `estado_inicial`): não se carrega o mapa de fábrica antes, senão ele aparece e logo é trocado (a página "piscava").
-    if (new URLSearchParams(location.search).has("online")) definirMapa(null);
+    if (modoOnline()) definirMapa(null);
     await mapa.carregar();
 
     criarRedimensionadorDaColuna(); // a alça de tamanho da coluna da direita (chat e bolsa)
@@ -2623,10 +2636,10 @@ async function iniciar(): Promise<void> {
     // --- Modo online (protótipo): só liga com ?online no endereço, ex.: /?online&nome=Ana ---
     const parametros = new URLSearchParams(location.search);
     // O PAPEL: online, vem do servidor (começa como jogador até ele dizer); sem servidor (modo local), `?papel=jogador` SIMULA o jogador (esconde o que é só do mestre); sem o parâmetro vale o mestre.
-    estado.mestre = !parametros.has("online") && parametros.get("papel") !== "jogador";
+    estado.mestre = !modoOnline() && parametros.get("papel") !== "jogador";
     document.body.classList.toggle("jogador", !estado.mestre);
-    if (parametros.has("online")) {
-        const status = criarStatusRede();
+    if (modoOnline()) {
+        const status = criarStatusRede(() => void sairDaMesa());
         /** Um evento do servidor: aplica no ESTADO (as mesmas funções de estado.ts) e atualiza o desenho. */
         const aplicarEventoDoServidor = (evento: EventoDoServidor): void => {
             switch (evento.tipo) {
@@ -2736,6 +2749,7 @@ async function iniciar(): Promise<void> {
                     limparHistoricoDeDesenho();
                     aposMudarDesenhos();
                     jogadores.definirPermissoes(evento.permissoes);
+                    jogadores.definirDireto(evento.direto !== false); // (a aba Contas só abre no computador do servidor)
                     aplicarPapel();
                     barra.aplicarGradeDaMesa(definirGradeDaMesa(evento.grade)); // a espessura e a cor da grade também são da mesa (depois do `mestre`: os controles dependem dele)
                     definirPastas(evento.pastas ?? []); // (as PASTAS da bolsa que esta pessoa vê)
@@ -2844,6 +2858,9 @@ async function iniciar(): Promise<void> {
                 case "permissoes":
                     jogadores.definirPermissoes(evento.permissoes); // (só os mestres a recebem)
                     return;
+                case "contas":
+                    jogadores.definirContas(evento.contas); // (só o mestre do computador do servidor as recebe)
+                    return;
                 case "papel":
                     estado.mestre = evento.mestre; // foi promovido ou rebaixado
                     aplicarPapel();
@@ -2921,8 +2938,15 @@ async function iniciar(): Promise<void> {
                     return;
             }
         };
+        const iniciarRede = (sessao: Sessao): void => {
         rede = criarRede({
-            apelido: parametros.get("nome") ?? "Jogador",
+            apelido: sessao.nome,
+            token: () => lerSessao()?.token ?? sessao.token,
+            // O servidor recusou (sessão inválida, banimento): volta para a tela de login com o motivo; ao entrar, a página recarrega já com a sessão nova.
+            aoRecusar: (motivo) => {
+                document.body.classList.add("mesa-pronta");
+                void entrarNaMesa(motivo).then(() => location.reload());
+            },
             aoReceber: aplicarEventoDoServidor,
             aoMudarConexao: (conectada) => {
                 status.mostrarConexao(conectada);
@@ -2934,12 +2958,19 @@ async function iniciar(): Promise<void> {
                 }
             },
         });
+        };
+        // A sessão guardada neste navegador ainda vale? Se não, a TELA DE LOGIN aparece antes de qualquer conexão.
+        void (async () => {
+            if ((await validarSessao()) === "invalida") await entrarNaMesa();
+            const sessao = lerSessao();
+            if (sessao) iniciarRede(sessao);
+        })();
     }
 
     // FICHAS DE EXEMPLO (pedido do dono): o Goblin Guerreiro (monstro) e o Thorin (jogador, com 2 páginas), cada um com o seu token na bolsa, SEMPRE entram no jogo para quem está
     // começando se familiarizar com o texto das fichas (`src/exemplos.ts`). No modo LOCAL isto vale toda vez que a página abre (o modo local não guarda nada); online é o SERVIDOR que
     // as cria, uma vez (`servidor/servidor.ts`). Ficam de fora dos testes automáticos (o navegador deles se diz automatizado: eles contam fichas e tokens e esperam a mesa vazia).
-    if (!rede && !navigator.webdriver) {
+    if (!modoOnline() && !navigator.webdriver) {
         void import("./exemplos").then(
             ({
                 ABAS_THORIN,
@@ -2993,7 +3024,7 @@ async function iniciar(): Promise<void> {
     aplicarSeletoresDeCor(); // todos os seletores de cor do site ganham a mesma cara (a caixa com o quadrado de cor, o matiz e o código)
     document.body.classList.add("app-pronta");
     // Local: a mesa já está pronta (não há servidor a esperar), e a interface aparece de uma vez. Online: espera o `estado_inicial` (ver `aplicarEventoDoServidor`).
-    if (!new URLSearchParams(location.search).has("online")) document.body.classList.add("mesa-pronta");
+    if (!modoOnline()) document.body.classList.add("mesa-pronta");
 
     // SÓ no modo de desenvolvimento (npm run dev; some na versão final): deixa os testes automáticos
     // (tests/e2e) saberem quando a página está pronta e lerem o estado e a câmera direto, em vez de

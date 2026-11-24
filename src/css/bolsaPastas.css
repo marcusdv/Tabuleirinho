@@ -1,47 +1,127 @@
-/* AS PASTAS DA BOLSA (ui/pastas.ts): só na bolsa em TELA CHEIA. A barra com o caminho e o "+ Pasta" fica logo acima da grade; os ladrilhos das pastas, no começo dela. */
-#bolsa:not(.expandida) .bolsa-pastas-barra,
-#bolsa:not(.expandida) .bolsa-pasta {
+/* AS PASTAS DA BOLSA (ui/pastas.ts). A BARRA é uma linha de ALTURA FIXA (ligada ou desligada, nada pula):
+     [📁] [⬆│ \Monstros\Goblins ............] [+ Pasta]
+   O 📁 liga/desliga a visão em pastas (desligada, só ele aparece). O ⬆ e o caminho formam UMA caixa (como a barra de endereço do Explorador do Windows).
+   Onde ela mora (ui/bolsa.ts, `posicionarOrganizar`): na BOLSINHA do canto, no RODAPÉ, logo acima do "Abrir bolsa" e com o mesmo visual dele; na BOLSONA, numa
+   linha logo ACIMA dos filtros (ordenar, ★, grupos). Some pesquisando (atributo hidden) e nas abas sem pastas. */
+.bolsa-pastas-barra {
+    flex: none;
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    min-width: 0;
+}
+.bolsa-pastas-barra[hidden] {
     display: none;
 }
-.bolsa-pastas-barra {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 0 0 10px;
-    min-height: 30px;
+/* Só a barra da ABA ABERTA aparece (as duas moram no mesmo rodapé); nas abas Mapas, Jogadores e Condições, nenhuma. */
+#bolsa:not(.aba-fichas) .bolsa-pastas-barra[data-tipo="fichas"],
+#bolsa.aba-fichas .bolsa-pastas-barra[data-tipo="tokens"],
+#bolsa.aba-mapas .bolsa-pastas-barra,
+#bolsa.aba-jogadores .bolsa-pastas-barra,
+#bolsa.aba-condicoes .bolsa-pastas-barra {
+    display: none;
 }
+/* O toggle 📁: um quadrado do tamanho da barra. */
+.bolsa-pastas-alternar,
+.bolsa-pastas-alternar:hover,
+.bolsa-pastas-alternar[aria-pressed] {
+    flex: none;
+    height: auto;
+    padding: 0;
+    justify-content: center;
+    line-height: 1;
+}
+/* O ⬆: a parte ESQUERDA da caixa do endereço (o texto "Voltar" fica escondido: o ícone basta, e a dica do mouse explica). */
+.bolsa-pastas-voltar {
+    flex: none;
+    height: auto;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-right: 0;
+    border-radius: 6px 0 0 6px;
+}
+.bolsa-pastas-voltar-texto {
+    display: none;
+}
+/* O caminho: a parte DIREITA da caixa. NUNCA quebra de linha, por mais funda que seja a pasta: as pastas do MEIO encolhem primeiro (com "…");
+   a raiz e a pasta ATUAL ficam à vista o máximo possível. */
 .bolsa-pastas-caminho {
-    flex: 1;
+    flex: 1 1 0;
     min-width: 0;
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    gap: 2px;
+    gap: 0;
+    padding: 0 6px;
+    overflow: hidden;
+    border-style: solid;
+    border-width: 1px;
+    border-radius: 0 6px 6px 0;
 }
 .bolsa-pastas-parte {
-    padding: 3px 8px;
+    flex: 0 100 auto; /* (encolhe MUITO antes dos outros) */
+    min-width: 1.6em;
+    overflow: hidden;
+    padding: 2px 5px;
     background: transparent;
-    border: 1px solid transparent;
-    border-radius: 6px;
-    color: #9a9aa8;
+    border: 0;
+    border-radius: 5px;
+    color: inherit;
     font: inherit;
-    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     cursor: pointer;
-}
-.bolsa-pastas-parte:hover {
-    color: #ffd54f;
-    border-color: #4a4a58;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 .bolsa-pastas-parte.atual {
-    color: #fff;
-    font-weight: 600;
+    flex: 0 1 auto; /* (a pasta aberta só encolhe quando o meio já não tem mais o que dar) */
+    min-width: 3em;
+    font-weight: 700;
+}
+.bolsa-pastas-parte.raiz {
+    flex: none;
+    min-width: 20px;
+    font-weight: 700;
+}
+.bolsa-pastas-parte:hover,
+.bolsa-pastas-parte.alvo-de-soltar {
+    background: rgba(255, 255, 255, 0.1);
 }
 .bolsa-pastas-sep {
-    color: #5a5a68;
+    flex: none;
+    opacity: 0.55;
 }
+/* "+ Pasta" na ponta direita. */
 .bolsa-pastas-lugar {
     flex: none;
+    display: flex;
+    margin-left: 6px;
 }
+.bolsa-pastas-lugar > * {
+    height: auto;
+    margin: 0;
+    white-space: nowrap;
+}
+/* LIGOU a visão (ui/pastas.ts põe a classe só nesse clique): a barra "ABRE PARA A DIREITA" a partir do 📁. */
+.bolsa-pastas-barra.abrindo {
+    animation: pastas-abrir 260ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes pastas-abrir {
+    from {
+        clip-path: inset(0 calc(100% - 34px) 0 0 round 6px);
+    }
+    to {
+        clip-path: inset(0 0 0 0 round 6px);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bolsa-pastas-barra.abrindo {
+        animation: none;
+    }
+}
+
 /* O LADRILHO de uma pasta: do tamanho de um token na grade, com o ícone grande, o nome e quantos itens tem dentro. */
 .bolsa-pasta {
     list-style: none;
@@ -145,4 +225,163 @@
 .menu-pasta button:hover {
     background: #3b3b49;
     color: #ffd54f;
+}
+
+/* Bolsa do CANTO: o contêiner vira uma coluna (barra de caminho em cima, a lista ocupa o que sobra e rola), para a barra nunca ficar por baixo da lista nem da mensagem "vazia". */
+#bolsa:not(.expandida):not(.aba-fichas) #bolsa-conteudo,
+#bolsa.aba-fichas:not(.expandida) #bolsa-fichas {
+    display: flex;
+    flex-direction: column;
+}
+#bolsa:not(.expandida) .bolsa-pastas-barra,
+#bolsa:not(.expandida) #bolsa-vazia,
+#bolsa:not(.expandida) #bolsa-fichas-vazia {
+    position: static;
+    flex: none;
+}
+#bolsa:not(.expandida) #bolsa-vazia:not([hidden]),
+#bolsa:not(.expandida) #bolsa-fichas-vazia:not([hidden]) {
+    margin: 0 0 6px;
+}
+#bolsa:not(.expandida) #bolsa-itens,
+#bolsa:not(.expandida) #bolsa-fichas-lista {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+}
+
+
+/* ===== BOLSINHA (canto): no RODAPÉ, logo acima do "Abrir bolsa", com o MESMO visual dele (dourado, 26 px de altura, largura toda). ===== */
+#bolsa:not(.expandida) .bolsa-pastas-barra {
+    height: 26px;
+    margin: 10px 0 0;
+    font-size: 12px;
+    font-weight: 600;
+}
+#bolsa:not(.expandida) .bolsa-pastas-barra ~ #bolsa-gerenciar {
+    margin-top: 6px; /* (a barra das pastas já dá o respiro de cima) */
+}
+#bolsa:not(.expandida) .bolsa-pastas-alternar,
+#bolsa:not(.expandida) .bolsa-pastas-voltar,
+#bolsa:not(.expandida) .bolsa-pastas-caminho,
+#bolsa:not(.expandida) .bolsa-pastas-lugar > * {
+    color: #ffd54f;
+    background: #2f2f3a;
+    border-color: #6b5a2a;
+    font-size: 12px;
+    font-weight: 600;
+}
+#bolsa:not(.expandida) .bolsa-pastas-alternar {
+    width: 26px;
+    margin-right: 6px;
+    font-size: 14px;
+    border: 1px solid #6b5a2a;
+    border-radius: 6px;
+}
+#bolsa:not(.expandida) .bolsa-pastas-voltar {
+    width: 26px;
+}
+#bolsa:not(.expandida) .bolsa-pastas-lugar > * {
+    padding: 0 10px;
+}
+#bolsa:not(.expandida) .bolsa-pastas-alternar:hover,
+#bolsa:not(.expandida) .bolsa-pastas-voltar:not(:disabled):hover,
+#bolsa:not(.expandida) .bolsa-pastas-lugar > :not(:disabled):hover {
+    background: #3b3b49;
+    border-color: #ffd54f;
+}
+#bolsa:not(.expandida) .bolsa-pastas-alternar[aria-pressed="false"] {
+    color: #b39a4a; /* (desligada: o ícone um pouco mais apagado) */
+}
+#bolsa:not(.expandida) .bolsa-pastas-voltar:disabled,
+#bolsa:not(.expandida) .bolsa-pastas-lugar > :disabled {
+    color: #6b5a2a;
+    opacity: 1;
+}
+#bolsa:not(.expandida) .bolsa-pastas-parte {
+    color: #d9bb5c;
+}
+#bolsa:not(.expandida) .bolsa-pastas-parte.atual,
+#bolsa:not(.expandida) .bolsa-pastas-parte:hover {
+    color: #ffd54f;
+}
+#bolsa:not(.expandida) .bolsa-pasta-campo {
+    width: 120px;
+    height: 100%;
+}
+
+/* ===== BOLSONA (tela cheia): numa linha logo ACIMA dos filtros (ordenar, ★, grupos). Visual neutro, como uma barra de endereço. ===== */
+#bolsa.expandida .bolsa-pastas-barra {
+    height: 32px;
+    margin: 2px 0 10px;
+    font-size: 13px;
+}
+#bolsa.expandida .bolsa-pastas-alternar {
+    width: 32px;
+    margin-right: 8px;
+    font-size: 18px;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+#bolsa.expandida .bolsa-pastas-alternar:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+#bolsa.expandida .bolsa-pastas-alternar[aria-pressed="false"] {
+    opacity: 0.55;
+}
+#bolsa.expandida .bolsa-pastas-alternar[aria-pressed="false"]:hover {
+    opacity: 1;
+}
+#bolsa.expandida .bolsa-pastas-voltar,
+#bolsa.expandida .bolsa-pastas-caminho {
+    color: #a8a8b6;
+    background: #26262f;
+    border-color: #3a3a45;
+}
+#bolsa.expandida .bolsa-pastas-voltar {
+    width: 32px;
+    height: auto; /* (vence os 30 px dos botões pequenos da tela cheia: a altura é a da barra) */
+    margin: 0;
+    font-size: 13px;
+    border-width: 1px;
+    border-style: solid;
+    border-right: 0;
+    border-radius: 8px 0 0 8px;
+}
+#bolsa.expandida .bolsa-pastas-caminho {
+    border-radius: 0 8px 8px 0;
+}
+#bolsa.expandida .bolsa-pastas-voltar:not(:disabled):hover {
+    color: #ffd54f;
+    background: #30303b;
+}
+#bolsa.expandida .bolsa-pastas-voltar:disabled {
+    color: #5a5a68;
+    opacity: 1;
+}
+#bolsa.expandida .bolsa-pastas-parte:hover,
+#bolsa.expandida .bolsa-pastas-parte.atual {
+    color: #fff;
+}
+#bolsa.expandida .bolsa-pastas-parte.alvo-de-soltar {
+    color: #ffd54f;
+    background: #3d3417;
+}
+#bolsa.expandida .bolsa-pastas-lugar {
+    margin-left: 8px;
+}
+#bolsa.expandida .bolsa-pastas-lugar > * {
+    width: auto;
+    height: 100%;
+    margin: 0;
+    padding: 0 14px;
+    font-size: 13px;
+    border-radius: 8px;
+}
+#bolsa.expandida .bolsa-pastas-lugar > .bolsa-pasta-campo {
+    width: 200px;
+    padding: 0 10px;
 }

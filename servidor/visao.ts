@@ -8,12 +8,13 @@ import { WebSocket } from "ws";
 import { buscarToken, todosOsValoresDasFichas, valoresDaFichaComoObjeto, estado, pastaEAcima, type Desenho, type Ficha, type Mensagem, type Pasta, type Token } from "../src/estado.ts";
 import { MAX_MENSAGENS_CHAT } from "../src/config.ts";
 import type { ValorDeStatus } from "../src/estado.ts";
-import { nivelNaPasta, podeEditar, podeExcluir, podeLer, temPoderDeMestre, type NivelEfetivo } from "../src/permissoes.ts";
+import { estaBanido, nivelNaPasta, podeEditar, podeExcluir, podeLer, temPoderDeMestre, type NivelEfetivo } from "../src/permissoes.ts";
 import { desenhosDoMapa } from "./desenhos.ts";
 import { algumFogAtivo, fogDoMapa, sobOFog } from "./fog.ts";
 import { mascaraParaTexto, type TracoDeFog } from "../src/fog.ts";
 import { nivelDoUsuario, permissoes } from "./acesso.ts";
-import { type RegistroDeMapa } from "../src/protocolo.ts";
+import { type RegistroDeMapa, type ResumoDaConta } from "../src/protocolo.ts";
+import { listaDeContas } from "./contas.ts";
 import { listaDeMapas } from "./mapas.ts";
 import { type Conexao, conexoes, enviar, erro, avisarCada, avisarTodos } from "./conexoes.ts";
 import { mapaAtual, mapaDaConexao, tamanhoDoMapa, gradeDoMapa, registroComCena } from "./cenas.ts";
@@ -234,6 +235,7 @@ export function avisarMapaAtual(comTamanho: boolean, id?: string | null): void {
 
 /** Manda a cada um a lista de quem está na mesa, marcando quem está NA CENA DELE (o mesmo mapa). */
 export function avisarJogadores(): void {
+    avisarContas(); // (quem está online mudou: a tela Contas do mestre também se atualiza)
     avisarCada((c) => {
         const meu = mapaDaConexao(c);
         // O MESTRE também recebe o mapa de cada um (a aba Mapas mostra "jogadores aqui"); os jogadores, não (os ids dos mapas não vazam).
@@ -308,6 +310,7 @@ export function sincronizarVisaoDeTodos(idsDeTokens: number[], idsDeFichas: numb
 
 /** O documento de permissões vai SÓ aos mestres (a aba "Jogadores" o mostra). */
 export function avisarPermissoes(): void {
+    avisarContas(); // (banimentos e poder de mestre aparecem na tela Contas)
     for (const c of conexoes) if (c.jogador && c.mestre) enviar(c.ws, { tipo: "permissoes", permissoes });
 }
 
@@ -354,4 +357,23 @@ export function avisarValoresDaFicha(id: number): void {
     const ficha = estado.fichas.find((f) => f.id === id);
     if (ficha) avisarCada((c) => (podeNaFicha(c, ficha, "ler") ? { tipo: "valores_ficha", id, valores: valoresDaFichaComoObjeto(id) } : null));
     for (const t of estado.tokens) if (t.ficha === id && t.copiaDe !== null && !t.guardado) avisarValoresDoToken(t);
+}
+
+/** As CONTAS (online ou não, último acesso...) vão SÓ ao mestre que está no computador do servidor: a tela Contas. Quem é mestre mas veio de fora não as recebe. */
+export function avisarContas(): void {
+    const destinos = [...conexoes].filter((c) => c.jogador && c.mestre && c.direto && c.ws.readyState === WebSocket.OPEN);
+    if (destinos.length === 0) return;
+    const online = new Set([...conexoes].filter((c) => c.jogador).map((c) => c.usuario));
+    const contas: ResumoDaConta[] = listaDeContas().map((r) => ({
+        usuario: r.id,
+        nome: r.nome,
+        criadaEm: r.criadaEm,
+        ultimoAcesso: r.ultimoAcesso,
+        mestre: r.mestre,
+        sessoes: r.sessoes,
+        online: online.has(r.id),
+        banida: estaBanido(permissoes, r.id),
+        trocarSenha: r.trocarSenha,
+    }));
+    for (const c of destinos) enviar(c.ws, { tipo: "contas", contas });
 }

@@ -4,7 +4,7 @@
     border-left: 3px solid #4dd0b4;
 }
 .chat-cartao-corpo {
-    padding: 4px 0 2px 48px; /* o ícone ocupa o canto (como no resto do cartão) */
+    padding: 4px 0 2px; /* sem recuo: o texto usa a largura toda, embaixo do ícone (que já termina acima, junto do nome e da criatura) */
     font-size: 12.5px; /* (já foi 11 px; pedido do dono: a letra um pouco maior) */
     line-height: 1.5;
     overflow-wrap: anywhere;

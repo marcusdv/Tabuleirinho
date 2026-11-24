@@ -16,7 +16,7 @@ export interface StatusRede {
     mostrarErro(motivo: string): void;
 }
 
-export function criarStatusRede(): StatusRede {
+export function criarStatusRede(aoSair: () => void): StatusRede {
     const pilula = document.getElementById("rede-status") as HTMLElement;
     pilula.hidden = false;
     let voce = "";
@@ -39,7 +39,13 @@ export function criarStatusRede(): StatusRede {
             linha2.className = "rede-status-cena";
             const nestaCena = jogadores.filter((j) => j.naMinhaCena !== false).map((j) => j.apelido);
             linha2.textContent = `Na cena: ${nestaCena.length > 0 ? nestaCena.join(", ") : "—"}`;
-            pilula.replaceChildren(linha1, linha2);
+            const sair = document.createElement("button");
+            sair.type = "button";
+            sair.className = "rede-sair";
+            sair.textContent = "Sair";
+            sair.title = "Sair da conta neste dispositivo (você poderá entrar de novo com o nome e a senha)";
+            sair.addEventListener("click", aoSair);
+            pilula.replaceChildren(linha1, linha2, sair);
         }
     }
     desenhar();

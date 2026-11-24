@@ -456,7 +456,7 @@
                         <button id="bolsa-aba-tokens" class="bolsa-aba" role="tab" data-aba="tokens" aria-selected="true" aria-controls="bolsa-conteudo">Tokens</button>
                         <button id="bolsa-aba-fichas" class="bolsa-aba" role="tab" data-aba="fichas" aria-selected="false" aria-controls="bolsa-fichas" tabindex="-1">Fichas</button>
                         <button id="bolsa-aba-mapas" class="bolsa-aba so-mestre" role="tab" data-aba="mapas" aria-selected="false" aria-controls="bolsa-mapas" tabindex="-1">Mapas</button>
-                        <button id="bolsa-aba-jogadores" class="bolsa-aba so-mestre" role="tab" data-aba="jogadores" aria-selected="false" aria-controls="bolsa-jogadores" tabindex="-1">Jogadores</button>
+                        <button id="bolsa-aba-jogadores" class="bolsa-aba so-mestre" role="tab" data-aba="jogadores" aria-selected="false" aria-controls="bolsa-jogadores" tabindex="-1">Contas</button>
                         <!-- Aba CONDIÇÕES (só do mestre, e só na bolsa em TELA CHEIA: o CSS a esconde na do canto): criar, editar e excluir as condições da mesa. Ids usados no ui/bolsaCondicoes.ts. -->
                         <button id="bolsa-aba-condicoes" class="bolsa-aba so-mestre" role="tab" data-aba="condicoes" aria-selected="false" aria-controls="bolsa-condicoes" tabindex="-1">Condições</button>
                     </div>
@@ -547,9 +547,11 @@
                         <ul id="bolsa-condicoes-lista"></ul>
                     </div>
                 </section>
-                <!-- Aba JOGADORES (só do mestre): quem está na mesa, o papel de cada um e a configuração da mesa (limites por jogador). Ids usados no ui/jogadores.ts. -->
-                <section id="bolsa-jogadores" role="tabpanel" aria-label="Jogadores" aria-labelledby="bolsa-aba-jogadores">
+                <!-- Aba CONTAS (só do mestre; o id ainda é "jogadores"): as contas da mesa (online ou não), as ações de cada uma, os banidos, o backup e a configuração da mesa (limites por jogador). Só abre no computador do servidor. Ids usados no ui/jogadores.ts. -->
+                <section id="bolsa-jogadores" role="tabpanel" aria-label="Contas" aria-labelledby="bolsa-aba-jogadores">
+                    <p id="bolsa-contas-aviso" role="status">A configuração do mestre só abre no computador do servidor, pelo endereço direto.</p>
                     <ul id="bolsa-jogadores-lista"></ul>
+                    <button id="bolsa-limpar-acessos" type="button" class="botao-largo" title="Tira de TODOS os jogadores o que você liberou (tokens, fichas, grupos e pastas)">Limpar todos os acessos</button>
                     <button id="bolsa-banidos-botao" type="button" class="botao-largo" aria-expanded="false">Banidos (0)</button>
                     <ul id="bolsa-banidos-lista" hidden></ul>
                     <!-- BACKUP da campanha (só o mestre, só online): baixa a pasta de dados do servidor num .zip, depois de confirmar. Ver o código no main.ts. -->
@@ -757,6 +759,7 @@
         <div id="menu-grupo-mapa" hidden role="menu"></div>
         <div id="menu-doc" hidden role="menu">
             <button id="menu-doc-abrir" role="menuitem">Abrir e editar</button>
+            <button id="menu-doc-duplicar" role="menuitem">Duplicar ficha</button>
             <button id="menu-doc-gerar-token" role="menuitem">Gerar um token</button>
             <button id="menu-doc-adicionar-token" role="menuitem">Adicionar a um token</button>
             <button id="menu-doc-tokens" role="menuitem">Tokens da ficha</button>

@@ -20,6 +20,7 @@ import {
     MAX_CARACTERES_NOME_FICHA,
     MAX_CARACTERES_NOME_GRUPO,
     MAX_GRUPOS,
+    MAX_NIVEIS_PASTA,
     MAX_PASTAS,
     MAX_CARACTERES_NOME_PASTA,
     MAX_CARACTERES_NOME_TOKEN,
@@ -376,6 +377,29 @@ export function montarFicha(nomeInicial = ""): Ficha | null {
     return { id, nome: normalizarNomeFicha(id, nomeInicial), abas: [{ nome: nomePadraoDaAba(0), texto: "" }], versao: 1, criadaEm: agora, alteradaEm: agora, favorito: false, grupos: [] };
 }
 
+/**
+ * Monta a DUPLICATA de uma ficha (pedido do dono, 23/11/2026): mesmo texto e mesmas páginas, nome "<nome> (cópia)", versão 1, SEM o favorito e SEM nenhum token ligado a ela (os tokens
+ * é que apontam para a ficha, e a cópia é nova). `opcoes` deixa o SERVIDOR limitar o que um jogador herda (grupos e pasta são do mestre). Devolve null se a mesa já tem fichas demais.
+ * A ficha devolvida ainda não está na lista (`receberFicha` a põe).
+ */
+export function montarDuplicataDeFicha(modelo: Ficha, opcoes: { grupos?: number[]; pasta?: number | null } = {}): Ficha | null {
+    const sufixo = " (cópia)";
+    const ficha = montarFicha(modelo.nome.slice(0, MAX_CARACTERES_NOME_FICHA - sufixo.length).trimEnd() + sufixo);
+    if (!ficha) return null;
+    ficha.abas = modelo.abas.map((aba) => ({ ...aba }));
+    ficha.grupos = [...(opcoes.grupos ?? modelo.grupos)];
+    const pasta = opcoes.pasta !== undefined ? opcoes.pasta : (modelo.pasta ?? null);
+    if (pasta !== null) ficha.pasta = pasta;
+    return ficha;
+}
+
+/** Duplica e já põe a ficha nova na lista (modo local). */
+export function duplicarFicha(modelo: Ficha): Ficha | null {
+    const ficha = montarDuplicataDeFicha(modelo);
+    if (ficha) receberFicha(ficha);
+    return ficha;
+}
+
 /** Guarda na lista uma ficha que já está pronta (a que o servidor mandou, ou a que acabou de ser montada). Mesma id: substitui. */
 export function receberFicha(ficha: Ficha): void {
     const posicao = estado.fichas.findIndex((f) => f.id === ficha.id);
@@ -712,22 +736,39 @@ export function caminhoDaPasta(id: number | null): Pasta[] {
 /** Os ids da pasta `id` e de todas as de cima (para a permissão herdada: quem vê uma pasta vê o que está dentro, em qualquer nível). */
 export const pastaEAcima = (id: number | null | undefined): number[] => caminhoDaPasta(id ?? null).map((p) => p.id);
 
+/** Em que NÍVEL está a pasta (1 = direto na raiz); a raiz (null) é o nível 0. */
+export const nivelDaPasta = (id: number | null): number => caminhoDaPasta(id).length;
+
+/** Quantos níveis a pasta ocupa contando ela mesma e as que estão dentro dela (1 = não tem subpastas). Para em ciclos (arquivo estragado). */
+export function alturaDaPasta(id: number, vistos = new Set<number>()): number {
+    if (vistos.has(id)) return 1;
+    vistos.add(id);
+    let maior = 0;
+    for (const filha of estado.pastas) if (filha.pai === id) maior = Math.max(maior, alturaDaPasta(filha.id, vistos));
+    return 1 + maior;
+}
+
+/** Dá para CRIAR uma pasta dentro de `pai` sem passar do limite de níveis (MAX_NIVEIS_PASTA)? */
+export const cabePastaDentro = (pai: number | null): boolean => nivelDaPasta(pai) < MAX_NIVEIS_PASTA;
+
 /** Monta uma pasta NOVA (sem guardar): confere o tipo, o nome e a pasta de cima (que precisa existir e ser do mesmo tipo). null se não dá. */
 export function montarPasta(tipo: unknown, nome: unknown, pai: unknown): Pasta | null {
     if (tipo !== "tokens" && tipo !== "fichas") return null;
     if (estado.pastas.length >= MAX_PASTAS) return null;
     const idPai = typeof pai === "number" && Number.isSafeInteger(pai) ? pai : null;
     if (idPai !== null && !estado.pastas.some((p) => p.id === idPai && p.tipo === tipo)) return null;
+    if (!cabePastaDentro(idPai)) return null; // (no máximo MAX_NIVEIS_PASTA níveis)
     return { id: proximoIdPasta++, nome: limparNomeDePasta(nome), tipo, pai: idPai };
 }
 
-/** Pode pôr a pasta `id` dentro de `novoPai`? (não pode dentro dela mesma nem de uma pasta que está dentro dela, e precisa ser do mesmo tipo) */
+/** Pode pôr a pasta `id` dentro de `novoPai`? (não pode dentro dela mesma nem de uma pasta que está dentro dela, precisa ser do mesmo tipo, e ela e as de dentro
+ *  não podem passar do limite de níveis, MAX_NIVEIS_PASTA) */
 export function podeMoverPasta(id: number, novoPai: number | null): boolean {
     const pasta = estado.pastas.find((p) => p.id === id);
     if (!pasta) return false;
     if (novoPai === null) return true;
     const destino = estado.pastas.find((p) => p.id === novoPai);
-    return !!destino && destino.tipo === pasta.tipo && !pastaEAcima(novoPai).includes(id);
+    return !!destino && destino.tipo === pasta.tipo && !pastaEAcima(novoPai).includes(id) && nivelDaPasta(novoPai) + alturaDaPasta(id) <= MAX_NIVEIS_PASTA;
 }
 
 /** Confere uma pasta lida de um arquivo (pode ter sido editada à mão). */
@@ -1285,9 +1326,11 @@ export function tokenValido(bruto: unknown): Token | null {
         copiaDe: inteiro(t.copiaDe) && t.copiaDe >= 1 ? t.copiaDe : null, // (arquivos ANTIGOS não têm o campo: são tokens da bolsa)
     };
     if (token.copiaDe !== null) {
-        // Uma PEÇA vive no tabuleiro: com posição que não vale, é um arquivo estragado (e é ignorada).
+        // Uma PEÇA vive no tabuleiro. Aqui só se confere o básico (casa não negativa): o limite do tabuleiro é o do MAPA DELA, que o servidor só
+        // conhece depois de ler as cenas (ele confere então, e descarta da memória a peça que não cabe). Conferir com o tamanho GLOBAL da mesa
+        // fazia sumirem as peças de mapas maiores que ele.
         token.guardado = false;
-        if (!posicaoValida(token, token.col, token.row)) return null;
+        if (token.col < 0 || token.row < 0) return null;
     }
     if (!token.guardado && Array.isArray(t.valores)) {
         // Os valores temporários de um token que estava no tabuleiro quando o servidor parou: só os de status que existem, com números sãos.
@@ -1298,7 +1341,7 @@ export function tokenValido(bruto: unknown): Token | null {
             }
         }
     }
-    if (!token.guardado && !posicaoValida(token, token.col, token.row)) token.guardado = true;
+    if (token.copiaDe === null && !token.guardado && !posicaoValida(token, token.col, token.row)) token.guardado = true; // (só o token da bolsa volta para ela; a peça é conferida pelo servidor, com o tamanho do mapa dela)
     return token;
 }
 

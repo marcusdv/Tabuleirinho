@@ -2,7 +2,7 @@
 // A regra do dono (19/11/2026): a cópia é IGUAL (nome, imagem, cores, tamanho) e leva a ficha, os grupos e a pasta; o FAVORITO não passa; uma ficha ÚNICA fica VAZIA.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { estado, montarDuplicata, receberToken, type Ficha, type Token } from "../../src/estado.ts";
+import { estado, montarDuplicata, montarDuplicataDeFicha, receberToken, type Ficha, type Token } from "../../src/estado.ts";
 
 const ficha = (id: number, nome: string, texto: string): Ficha => ({ id, nome, abas: [{ nome: "Página 1", texto }], versao: 1, criadaEm: 0, alteradaEm: 0, favorito: false, grupos: [] });
 const modelo = (id: number, extra: Partial<Token> = {}): Token => ({
@@ -72,4 +72,24 @@ test("duplicar não muda o token original", () => {
     assert.deepEqual(original.grupos, [7, 9]);
     assert.equal(original.nome, "Goblin");
     assert.equal(original.favorito, true);
+});
+
+test("duplicar FICHA: mesmo texto e páginas, nome '(cópia)', sem favorito, versão 1 e id novo; um jogador não herda grupos nem pasta", () => {
+    preparar();
+    const original: Ficha = { ...ficha(303, "Thorin", "FOR:: 16"), abas: [{ nome: "Página 1", texto: "FOR:: 16" }, { nome: "Magias", texto: "texto 2" }], favorito: true, grupos: [5], pasta: 2, versao: 9 };
+    estado.fichas.push(original);
+    const copia = montarDuplicataDeFicha(original);
+    assert.ok(copia);
+    assert.notEqual(copia.id, original.id);
+    assert.equal(copia.nome, "Thorin (cópia)");
+    assert.deepEqual(copia.abas, original.abas);
+    assert.notEqual(copia.abas[0], original.abas[0]); // (páginas copiadas, não compartilhadas)
+    assert.equal(copia.favorito, false);
+    assert.equal(copia.versao, 1);
+    assert.deepEqual(copia.grupos, [5]);
+    assert.equal(copia.pasta, 2);
+    const doJogador = montarDuplicataDeFicha(original, { grupos: [], pasta: null });
+    assert.ok(doJogador);
+    assert.deepEqual(doJogador.grupos, []);
+    assert.equal(doJogador.pasta, undefined);
 });

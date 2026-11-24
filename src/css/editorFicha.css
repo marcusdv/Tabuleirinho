@@ -1275,6 +1275,5 @@
 }
 /* O RESULTADO da conta de uma variável na LEITURA (o modo de edição usa o ::after de .trecho.variavel-valor): mesma cor apagada. */
 .resultado-variavel {
-    color: #6f8a85;
-    white-space: pre;
+    white-space: pre; /* (o resultado da conta na leitura: com a mesma cor do texto ao redor) */
 }

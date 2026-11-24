@@ -22,7 +22,9 @@ export interface Conexao {
     baldeChat: Balde; // LIMITE ANTI-SPAM: mensagens do chat
     papel: "mestre" | "jogador" | null; // o papel pedido no endereço (null = faltou ou foi recusado: a conexão não entra)
     recusa: string | null; // o motivo de a conexão ser recusada ao entrar (sem papel, por exemplo)
-    usuario: string; // o ID de usuário estável (hoje vem do apelido; depois virá da conta): é ele que as permissões usam
+    direto: boolean; // a conexão veio do PRÓPRIO computador do servidor (sem túnel)? Só assim o mestre mexe nas CONTAS (tela Contas, banir, limites, poder de mestre)
+    conta: { id: string; nome: string } | null; // a CONTA da sessão que abriu esta conexão (sempre preenchida em conexões aceitas: o `?papel=` antigo foi removido)
+    usuario: string; // o ID de usuário estável (vem da conta): é ele que as permissões usam
     desenhosVistos: string; // os ids dos desenhos que o fog deixou ver da última vez (para só reenviar a lista quando mudar)
     pecasEscondidas: Set<number>; // as PEÇAS que o servidor já escondeu desta pessoa por causa do fog (ver `reconciliarPecas` em visao.ts)
     mapaVisto: string | null; // o mapa em que ESTA conexão está (cada jogador tem o seu; o mestre sempre está no `mapaAtual`). null = nenhum

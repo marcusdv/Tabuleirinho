@@ -33,7 +33,7 @@
 // (ids "editor-ficha-*").
 // =====================================================================
 
-import { MAX_ABAS_FICHA, MAX_CARACTERES_NOME_ABA_FICHA, MAX_CARACTERES_NOME_FICHA, MAX_CARACTERES_TEXTO_FICHA, MAX_FICHAS_FIXADAS } from "../config";
+import { DURACAO_CARTAO_MS, MAX_ABAS_FICHA, MAX_CARACTERES_NOME_ABA_FICHA, MAX_CARACTERES_NOME_FICHA, MAX_CARACTERES_TEXTO_FICHA, MAX_FICHAS_FIXADAS } from "../config";
 import { limitar } from "../coordenadas";
 import {
     abasIguais,
@@ -370,6 +370,10 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         painel.style.setProperty("--ficha-y", `${nova.y}px`);
     }
 
+    /**
+     * MINIMIZAR a ficha: a janela vira uma barrinha (o nome, o botão de restaurar e o ✕) que dá para arrastar pela tela, e o resto fica escondido (o texto não se perde: é só CSS). O botão
+     * vira "▢" (restaurar). Abrir uma ficha (ou fechar) sempre restaura. Só reposiciona com a janela VISÍVEL (escondida ela mede 0 px de largura).
+     */
     /**
      * MINIMIZAR a ficha: a janela vira uma barrinha (o nome, o botão de restaurar e o ✕) que dá para arrastar pela tela, e o resto fica escondido (o texto não se perde: é só CSS). O botão
      * vira "▢" (restaurar). Abrir uma ficha (ou fechar) sempre restaura. Só reposiciona com a janela VISÍVEL (escondida ela mede 0 px de largura).
@@ -1108,17 +1112,26 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
                     bloco.append(trecho);
                 }
             };
-            // Variáveis NÃO têm formatação (nem rolagem): texto puro. Se o valor é uma CONTA, o RESULTADO aparece ao lado, como no modo de edição (pedido do dono, 17/11/2026).
+            // Variáveis NÃO têm formatação (nem rolagem): texto puro. Se o valor é uma CONTA, na leitura o texto da conta é TROCADO pelo RESULTADO ("FOR:: 10 + 2" aparece "FOR:: 12"); na edição
+            // continua a conta (pedido do dono, 23/11/2026; antes o resultado aparecia ao lado, "= 12").
             if (ehLinhaDeVariavel(linha)) {
-                if (linha !== "") bloco.append(document.createTextNode(linha));
                 const analise = ultimaAnalise;
                 const variavel = analise?.variaveis.find((v) => v.aba === analise.aba && v.posConta.inicio >= deslocamento && v.posConta.inicio <= fimDaLinha);
                 if (variavel && variavel.erro === null && variavel.valor !== null && !/^\s*-?\d+\s*$/.test(variavel.conta)) {
-                    const resultado = document.createElement("span");
-                    resultado.className = "resultado-variavel";
-                    resultado.textContent = `  = ${variavel.valor}`;
-                    bloco.append(resultado);
+                    const de = variavel.posConta.inicio - deslocamento;
+                    const ate = variavel.posConta.fim - deslocamento;
+                    if (de >= 0 && ate <= linha.length && de <= ate) {
+                        if (de > 0) bloco.append(document.createTextNode(linha.slice(0, de)));
+                        const resultado = document.createElement("span");
+                        resultado.className = "resultado-variavel";
+                        resultado.title = `Conta: ${variavel.conta.trim()}`; // (a conta continua à mão, na dica do mouse)
+                        resultado.textContent = String(variavel.valor);
+                        bloco.append(resultado);
+                        if (ate < linha.length) bloco.append(document.createTextNode(linha.slice(ate)));
+                        return bloco;
+                    }
                 }
+                if (linha !== "") bloco.append(document.createTextNode(linha));
                 return bloco;
             }
             // Título ("# ", "## ", "### ") no começo da linha: só vale se a linha começa assim.
@@ -1164,6 +1177,27 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         });
     }
 
+    // CARTÕES ESCONDIDOS (pedido do dono, 23/11/2026): na leitura, cada cartão tem um botão que esconde ou mostra o texto dele; o que está escondido é LEMBRADO neste navegador
+    // (por ficha e nome do cartão), e volta escondido ao reabrir a ficha ou recarregar a página.
+    const CHAVE_CARTOES_ESCONDIDOS = "tabuleirinho.ficha.cartoesEscondidos";
+    const MAX_CARTOES_LEMBRADOS = 500; // (para a lista não crescer sem fim: ao passar, os mais antigos saem)
+    const cartoesEscondidos = ((): string[] => {
+        try {
+            const lido: unknown = JSON.parse(lerTexto(CHAVE_CARTOES_ESCONDIDOS) ?? "[]");
+            return Array.isArray(lido) ? lido.filter((x): x is string => typeof x === "string").slice(-MAX_CARTOES_LEMBRADOS) : [];
+        } catch {
+            return []; // (texto estragado: começa sem nenhum escondido)
+        }
+    })();
+    const chaveDoCartao = (nome: string): string => `${base?.id ?? 0}|${nome}`;
+    function lembrarCartao(chave: string, escondido: boolean): void {
+        const i = cartoesEscondidos.indexOf(chave);
+        if (i >= 0) cartoesEscondidos.splice(i, 1);
+        if (escondido) cartoesEscondidos.push(chave);
+        if (cartoesEscondidos.length > MAX_CARTOES_LEMBRADOS) cartoesEscondidos.splice(0, cartoesEscondidos.length - MAX_CARTOES_LEMBRADOS);
+        guardarTexto(CHAVE_CARTOES_ESCONDIDOS, JSON.stringify(cartoesEscondidos));
+    }
+
     /** Um CARTÃO na leitura: uma caixa com o NOME (um botão: clicar manda o cartão ao chat) e o texto de dentro formatado. As [expressões] aparecem como estão escritas; viram resultado só no chat. */
     function caixaDoCartao(cartao: CartaoFicha, indice: number): HTMLElement {
         const caixa = document.createElement("div");
@@ -1179,7 +1213,50 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         // (o texto de um cartão costuma começar e terminar numa linha à parte: essas linhas em branco não aparecem)
         const comeco = /^\s*\n/.exec(cartao.texto)?.[0].length ?? 0;
         corpo.append(...blocosDoTexto(cartao.texto.slice(comeco).replace(/\s+$/, ""), cartao.posTexto.inicio + comeco));
-        caixa.append(botao, corpo);
+        // O botão de ESCONDER/MOSTRAR o texto deste cartão, no canto DIREITO da caixa (só na leitura; o clique não manda o cartão ao chat nem sai da leitura). O ícone é a `.seta` do site (a mesma dos outros botões de recolher): ‹ apontando para a esquerda com o texto escondido e ▾ com ele à vista; GIRA suavemente entre os dois.
+        const alternar = document.createElement("button");
+        alternar.type = "button";
+        alternar.className = "cartao-previa-alternar";
+        alternar.dataset.alternarCartao = "";
+        alternar.append(Object.assign(document.createElement("span"), { className: "seta" }));
+        const chave = chaveDoCartao(cartao.nome);
+        let animacao: Animation | null = null; // a animação em curso (um clique novo a interrompe)
+        /** O estado FINAL: o texto escondido ou à vista, sem animação. */
+        const aplicar = (escondido: boolean): void => {
+            corpo.hidden = escondido;
+            caixa.classList.toggle("escondido", escondido);
+            corpo.style.overflow = "";
+        };
+        /** Esconde ou mostra o texto do cartão; com `animar` (um clique), a altura do texto cresce ou encolhe SUAVEMENTE. */
+        const mostrarEstado = (escondido: boolean, animar = false): void => {
+            alternar.classList.toggle("recolhido", escondido); // (a classe vira no instante do clique: a seta gira junto com a animação do texto)
+            alternar.title = escondido ? "Mostrar o texto do cartão" : "Esconder o texto do cartão";
+            alternar.setAttribute("aria-label", alternar.title);
+            alternar.setAttribute("aria-expanded", String(!escondido));
+            animacao?.cancel();
+            animacao = null;
+            if (!animar || window.matchMedia("(prefers-reduced-motion: reduce)").matches || typeof corpo.animate !== "function") return aplicar(escondido);
+            // (esconder: o texto ainda ocupa lugar enquanto encolhe e só some no fim; mostrar: já aparece, mas cresce de 0 até a altura dele)
+            if (!escondido) aplicar(false);
+            const altura = corpo.offsetHeight;
+            corpo.style.overflow = "hidden";
+            const quadros: Keyframe[] = escondido ? [{ height: `${altura}px`, opacity: 1 }, { height: "0px", opacity: 0 }] : [{ height: "0px", opacity: 0 }, { height: `${altura}px`, opacity: 1 }];
+            const atual = corpo.animate(quadros, { duration: DURACAO_CARTAO_MS, easing: "cubic-bezier(0.4, 0, 0.2, 1)" });
+            animacao = atual;
+            atual.onfinish = () => {
+                aplicar(escondido);
+                if (animacao === atual) animacao = null;
+                agendarBarraDeRolagem();
+            };
+        };
+        mostrarEstado(cartoesEscondidos.includes(chave));
+        alternar.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const escondido = alternar.getAttribute("aria-expanded") === "true"; // (o estado de DESTINO: vale também no meio de uma animação)
+            mostrarEstado(escondido, true);
+            lembrarCartao(chave, escondido);
+        });
+        caixa.append(botao, alternar, corpo);
         return caixa;
     }
 
@@ -1295,7 +1372,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         if (cartao) usarCartao(Number(cartao.dataset.cartao)); // clicar no nome de um CARTÃO o manda ao chat (e a leitura continua)
     });
     previa.addEventListener("dblclick", (e) => {
-        if ((e.target as HTMLElement).closest("[data-rolagem], [data-cartao]")) return; // (o duplo clique numa rolagem ou num cartão não sai da leitura)
+        if ((e.target as HTMLElement).closest("[data-rolagem], [data-cartao], [data-alternar-cartao]")) return; // (o duplo clique numa rolagem ou num cartão não sai da leitura)
         mostrarPrevia(false);
     });
 

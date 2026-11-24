@@ -29,6 +29,19 @@ export interface CasaDaRegua {
 }
 
 /** Um jogador conectado à mesa. */
+/** Uma conta como a tela Contas do mestre a vê (nunca leva senha, sal nem token). */
+export interface ResumoDaConta {
+    usuario: string; // o id de usuário (`u_ana`)
+    nome: string;
+    criadaEm: number;
+    ultimoAcesso: number | null;
+    mestre: boolean; // é a conta do mestre (a 1ª criada no computador do servidor)
+    sessoes: number; // quantas sessões abertas (navegadores onde ela está logada)
+    online: boolean; // está conectada na mesa agora
+    banida: boolean;
+    trocarSenha: boolean; // o mestre redefiniu e ela ainda não escolheu a nova
+}
+
 export interface Jogador {
     id: number;
     apelido: string;
@@ -91,6 +104,7 @@ export type PedidoDoCliente =
     | { tipo: "restaurar_condicoes" } // o MESTRE recria as condições de FÁBRICA que foram excluídas (as que existem ficam como estão)
     | { tipo: "criar_ficha"; token?: number } // o SERVIDOR dá o id e cria o arquivo NA HORA (a ficha nasce vazia, "Ficha N"); com `token` (um token da bolsa SEM ficha), ela nasce com o NOME do token e já fica LIGADA a ele
     | { tipo: "editar_ficha"; id: number; versao: number; nome?: string; abas?: AbaFicha[] } // `versao` = a que a pessoa tinha na tela ao abrir; `abas` = a lista INTEIRA de abas (1 a 6)
+    | { tipo: "duplicar_ficha"; id: number } // DUPLICA uma ficha (mesmo texto e páginas, sem o favorito e SEM tokens ligados): o SERVIDOR cria o arquivo e responde com "ficha_criada"
     | { tipo: "excluir_ficha"; id: number } // apaga a ficha E o arquivo dela
     | { tipo: "marcar_ficha"; id: number; favorito?: boolean; grupos?: number[] } // estrela e/ou grupos da ficha: NÃO sobe a versão (não é o conteúdo)
     | { tipo: "criar_grupo"; nome: string; cor: number } // o SERVIDOR dá o id e cria o arquivo em dados/grupos/
@@ -114,6 +128,10 @@ export type PedidoDoCliente =
     | { tipo: "banir"; usuario: string; banir: boolean; nome?: string } // o MESTRE bane (ou desbane) um jogador da mesa: ele é desconectado e não consegue entrar de novo
     | { tipo: "definir_mestre"; usuario: string; mestre: boolean } // o MESTRE dá (ou tira) o poder de mestre a outro usuário (o dono do servidor nunca perde)
     | { tipo: "excluir_mapa"; id: string } // o MESTRE apaga um mapa da biblioteca (e o arquivo)
+    | { tipo: "conta_senha"; usuario: string; senha: string } // (tela Contas, mestre pelo computador do servidor) redefine a senha de uma conta para uma provisória; a pessoa escolhe a dela no próximo acesso
+    | { tipo: "conta_sessoes"; usuario: string } // (idem) encerra todas as sessões de uma conta: ela é desconectada e precisa entrar de novo
+    | { tipo: "conta_apagar"; usuario: string } // (idem) apaga a conta (o nome volta a ficar livre); a do mestre não se apaga
+    | { tipo: "limpar_acessos"; usuario: string | null } // (idem) tira as liberações (leitor/editor) de uma pessoa, ou de TODAS (null); a posse dos itens não muda
     | { tipo: "ping"; col: number; row: number; forma: FormaDePing; cor: number } // um PING no mapa (em casas, com fração: o ponto exato clicado) com a `cor` do desenho escolhida (0xRRGGBB); o SERVIDOR confere, limita a frequência e avisa quem está na mesma cena e vê aquele ponto
     | { tipo: "regua"; caminho: CasaDaRegua[] | null; cor: number } // a RÉGUA de quem mede (os pontos em casas; null = a medida sumiu) na `cor` do desenho escolhida: o servidor repassa a quem está na mesma cena
     | { tipo: "area_previa"; area: DadosDaArea | null; cor: number; alfa?: number } // a PRÉVIA de uma área de efeito que a pessoa está posicionando (null = sumiu: ela fixou, cancelou ou soltou a ferramenta) na `cor` do desenho: o servidor repassa a quem está na mesma cena (não é guardada; a área fixada vai por `desenhar`)
@@ -121,7 +139,7 @@ export type PedidoDoCliente =
 
 /** O que o servidor AVISA aos navegadores. */
 export type EventoDoServidor =
-    | { tipo: "estado_inicial"; voce: Jogador; colunas: number; linhas: number; status: StatusDoToken[]; acoes: AcaoDaMesa[]; tokens: Token[]; mensagens: Mensagem[]; fichas: Ficha[]; grupos: Grupo[]; valores: Record<string, Record<string, number>>; iniciativa: Iniciativa; mestre: boolean; mapa: string | null; mapas: RegistroDeMapa[]; grade: GradeDaMesa; permissoes: Permissoes | null; desenhos: Desenho[]; semPermissao?: boolean; pastas?: Pasta[]; condicoes?: Condicao[] } // `condicoes`: a lista de condições da mesa (sem ela valem as de fábrica); `permissoes`: o documento inteiro, SÓ para o mestre (null para os jogadores);  `grade`: a espessura e a cor da grade da mesa; `mestre`: esta conexão é a do MESTRE (por enquanto: a do computador do servidor); `mapa`: o id do mapa atual; `mapas`: a biblioteca
+    | { tipo: "estado_inicial"; voce: Jogador; colunas: number; linhas: number; status: StatusDoToken[]; acoes: AcaoDaMesa[]; tokens: Token[]; mensagens: Mensagem[]; fichas: Ficha[]; grupos: Grupo[]; valores: Record<string, Record<string, number>>; iniciativa: Iniciativa; mestre: boolean; direto?: boolean; mapa: string | null; mapas: RegistroDeMapa[]; grade: GradeDaMesa; permissoes: Permissoes | null; desenhos: Desenho[]; semPermissao?: boolean; pastas?: Pasta[]; condicoes?: Condicao[] } // `condicoes`: a lista de condições da mesa (sem ela valem as de fábrica); `permissoes`: o documento inteiro, SÓ para o mestre (null para os jogadores);  `grade`: a espessura e a cor da grade da mesa; `mestre`: esta conexão é a do MESTRE (por enquanto: a do computador do servidor); `mapa`: o id do mapa atual; `mapas`: a biblioteca
     | { tipo: "token_criado"; token: Token } // já gravado no disco do servidor; nasce guardado na bolsa
     | { tipo: "condicoes_definidas"; condicoes: Condicao[] } // a lista INTEIRA de condições da mesa (depois de "restaurar")
     | { tipo: "condicao_salva"; condicao: Condicao } // uma condição criada ou editada pelo mestre (quem recebe a põe na lista e a ordena)
@@ -154,6 +172,7 @@ export type EventoDoServidor =
     | { tipo: "desenho_criado"; desenho: Desenho; ref?: string } // um desenho novo no mapa (com id e autor); `ref` é o que o autor mandou
     | { tipo: "desenhos_apagados"; ids: number[] }
     | { tipo: "desenhos_definidos"; desenhos: Desenho[] } // os desenhos do mapa inteiro (o mestre trocou de mapa)
+    | { tipo: "contas"; contas: ResumoDaConta[] } // SÓ para o mestre que está no computador do servidor: as contas (online ou não, último acesso...) para a tela Contas
     | { tipo: "permissoes"; permissoes: Permissoes } // SÓ para os mestres: o documento de permissões mudou (liberações, limites, mestres)
     | { tipo: "papel"; mestre: boolean } // SÓ para quem mudou de papel (foi promovido ou rebaixado): a interface se refaz
     | { tipo: "token_colocado"; id: number; col: number; row: number; valores?: ValorDeStatus[] } // `valores`: os status temporários (nascem ao sair da bolsa; o SERVIDOR os calcula lendo a ficha)
@@ -293,6 +312,14 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
                 : null;
         case "banir":
             return idDeUsuarioValido(p.usuario) && typeof p.banir === "boolean" && (p.nome === undefined || eTexto(p.nome, 40)) ? { tipo: "banir", usuario: p.usuario, banir: p.banir, ...(p.nome !== undefined && { nome: p.nome as string }) } : null;
+        case "conta_senha":
+            return idDeUsuarioValido(p.usuario) && typeof p.senha === "string" && p.senha.length >= 4 && p.senha.length <= 100 ? { tipo: "conta_senha", usuario: p.usuario, senha: p.senha } : null;
+        case "conta_sessoes":
+            return idDeUsuarioValido(p.usuario) ? { tipo: "conta_sessoes", usuario: p.usuario } : null;
+        case "conta_apagar":
+            return idDeUsuarioValido(p.usuario) ? { tipo: "conta_apagar", usuario: p.usuario } : null;
+        case "limpar_acessos":
+            return p.usuario === null || idDeUsuarioValido(p.usuario) ? { tipo: "limpar_acessos", usuario: p.usuario } : null;
         case "definir_mestre":
             return idDeUsuarioValido(p.usuario) && typeof p.mestre === "boolean" ? { tipo: "definir_mestre", usuario: p.usuario, mestre: p.mestre } : null;
         case "fog_ativar":
@@ -439,6 +466,8 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
         case "criar_ficha":
             if (p.token !== undefined && !eInteiro(p.token)) return null;
             return { tipo: "criar_ficha", ...(p.token !== undefined && { token: p.token }) }; // qualquer outro campo que venha junto é descartado
+        case "duplicar_ficha":
+            return eInteiro(p.id) ? { tipo: "duplicar_ficha", id: p.id } : null;
         case "excluir_ficha":
             return eInteiro(p.id) ? { tipo: "excluir_ficha", id: p.id } : null;
         case "rolar_ficha":

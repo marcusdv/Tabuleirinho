@@ -24,6 +24,8 @@
 
 import type { PointData } from "pixi.js";
 import {
+    CHAVE_PASTAS_FICHAS,
+    CHAVE_PASTAS_TOKENS,
     COR_BORDA_INICIAL_TOKEN,
     COR_INICIAL_TOKEN,
     MAX_CARACTERES_NOME_TOKEN,
@@ -90,6 +92,8 @@ export interface OpcoesBolsa {
     aoAbrirFicha(ficha: Ficha): void;
     /** O usuário pediu "Excluir ficha" (menu do clique direito, ou a tecla Delete, num documento): quem trata pede a confirmação. */
     aoExcluirFicha(ficha: Ficha): void;
+    /** "Duplicar ficha": online o SERVIDOR cria a cópia (devolve "enviada"; ela chega por `fichaCriada`); no modo local devolve a cópia (ou null se a mesa já tem fichas demais). Sem tokens ligados. */
+    aoDuplicarFicha(ficha: Ficha): Ficha | "enviada" | null;
     /** A bolsa foi expandida (quem a criou fecha menus e balões que ficariam soltos por baixo). */
     aoAbrir(): void;
     /**
@@ -113,6 +117,8 @@ export interface OpcoesBolsa {
     aoMoverPasta(pasta: Pasta, pai: number | null): void;
     aoExcluirPasta(pasta: Pasta): void;
     aoMoverParaPasta(tipo: "tokens" | "fichas", ids: number[], pasta: number | null): void;
+    /** A caixa de confirmar do jogo (a bolsa do canto pergunta antes de mudar um item de pasta). */
+    confirmar(pergunta: { titulo: string; mensagem: string; confirmar: string }): Promise<boolean>;
     /** Duplo clique (ou Enter) num token da bolsa: abrir a ficha atribuída a ele (sem ficha, quem trata avisa). */
     aoAbrirFichaDoToken(token: Token): void;
     /** O botão "recolher" da fichinha: tirar do tabuleiro TODAS as peças deste token (modelo). */
@@ -190,11 +196,21 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     const lugarDoOrganizar = { pai: caixaDeFiltros.parentElement as HTMLElement, depois: caixaDeFiltros.nextSibling };
     function posicionarOrganizar(): void {
         const juntoDosTokens = expandida && !bolsa.classList.contains("aba-mapas") && !bolsa.classList.contains("aba-jogadores") && !bolsa.classList.contains("aba-condicoes");
-        // (logo ANTES do aviso de lista vazia, que vem antes da grade: os filtros ficam acima dos dois)
-        const grade = pastas.barra(aba === "fichas" ? "fichas" : "tokens"); // (os filtros ficam logo acima da barra das pastas, que fica acima da grade)
-        if (juntoDosTokens && caixaDeFiltros.nextElementSibling !== grade) grade.before(caixaDeFiltros);
+        const tipo = aba === "fichas" ? "fichas" : "tokens";
+        const vazia = tipo === "fichas" ? fichasVazia : pegar("bolsa-vazia");
+        // (os filtros ficam logo ANTES do aviso de lista vazia, que vem antes da grade)
+        if (juntoDosTokens && caixaDeFiltros.nextElementSibling !== vazia) vazia.before(caixaDeFiltros);
         else if (!juntoDosTokens && caixaDeFiltros.parentElement !== lugarDoOrganizar.pai) lugarDoOrganizar.pai.insertBefore(caixaDeFiltros, lugarDoOrganizar.depois);
         caixaDeFiltros.classList.toggle("junto-dos-tokens", juntoDosTokens);
+        // A BARRA DAS PASTAS: na BOLSONA, a da aba aberta fica logo ACIMA da linha dos filtros (ordenar, ★, grupos); na BOLSINHA do canto as duas moram no RODAPÉ,
+        // logo acima do "Abrir bolsa" (o CSS mostra só a da aba aberta, pelo `data-tipo`).
+        const rodape = pegar("bolsa-gerenciar");
+        for (const t of ["tokens", "fichas"] as const) {
+            const barra = pastas.barra(t);
+            if (juntoDosTokens && t === tipo) {
+                if (barra.nextElementSibling !== caixaDeFiltros) caixaDeFiltros.before(barra);
+            } else if (barra.parentElement !== rodape.parentElement) rodape.before(barra);
+        }
     }
     const vazia = pegar("bolsa-vazia");
     const botaoGerenciar = pegar<HTMLButtonElement>("bolsa-gerenciar"); // o ⤢ do alto: abre a tela cheia
@@ -237,18 +253,42 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         aoMoverPasta: (pasta, pai) => opcoes.aoMoverPasta(pasta, pai),
         aoExcluir: (pasta) => opcoes.aoExcluirPasta(pasta),
         aoMoverItens: (tipo, ids, pasta) => {
-            selecao[tipo].ids = new Set(); // (os itens saem da vista: a seleção deles não fica pendurada)
-            opcoes.aoMoverParaPasta(tipo, ids, pasta);
+            // Só conta o que MUDA de pasta (soltar na pasta onde já está não faz nada).
+            const lista: { id: number; pasta?: number | null }[] = tipo === "tokens" ? estado.tokens : estado.fichas;
+            const pastaDe = (item: { pasta?: number | null }): number | null => item.pasta ?? null;
+            const mudam = ids.filter((id) => {
+                const item = lista.find((i) => i.id === id);
+                return item !== undefined && pastaDe(item) !== pasta;
+            });
+            if (mudam.length === 0) return;
+            const mover = (): void => {
+                selecao[tipo].ids = new Set(); // (os itens saem da vista: a seleção deles não fica pendurada)
+                opcoes.aoMoverParaPasta(tipo, ids, pasta);
+            };
+            // Na bolsa do CANTO (a "bolsinha") um arrasto errado é fácil: pergunta antes. Na tela cheia move direto.
+            if (expandida) return mover();
+            const destino = pasta === null ? "\\ (a raiz)" : (estado.pastas.find((p) => p.id === pasta)?.nome ?? "esta pasta");
+            const quantos = mudam.length === 1 ? (tipo === "tokens" ? "Este token" : "Esta ficha") : `Estes ${mudam.length} itens`;
+            void opcoes.confirmar({ titulo: "Mudar de pasta?", mensagem: `${quantos} irá para a pasta "${destino}".`, confirmar: "Mover" }).then((sim) => {
+                if (sim) mover();
+            });
         },
         aoCompartilhar: (pasta) => opcoes.aoCompartilhar("pastas", pasta.id, pasta.nome),
+        visaoLigada: (tipo) => pastasLigadas[tipo],
+        aoAlternarVisao: (tipo) => {
+            pastasLigadas[tipo] = !pastasLigadas[tipo];
+            guardarPreferencia(tipo === "tokens" ? CHAVE_PASTAS_TOKENS : CHAVE_PASTAS_FICHAS, pastasLigadas[tipo] ? "1" : "0");
+            atualizar();
+            atualizarFichas();
+        },
         ehMestre: () => estado.mestre,
         aoMudarPasta: () => {
             atualizar();
             atualizarFichas();
         },
     });
-    pegar("bolsa-vazia").before(pastas.barra("tokens"));
-    fichasVazia.before(pastas.barra("fichas"));
+    // (no começo a bolsa está no CANTO: as barras das pastas vão para o rodapé, acima do "Abrir bolsa"; depois quem as muda de lugar é o `posicionarOrganizar`)
+    pegar("bolsa-gerenciar").before(pastas.barra("tokens"), pastas.barra("fichas"));
     /** Os itens que vão junto num arrasto: os selecionados, se este está entre eles; senão, só ele. */
     const idsDoArrasto = (tipo: "tokens" | "fichas", id: number): number[] => (selecao[tipo].ids.has(id) ? [...selecao[tipo].ids] : [id]);
     const botaoCriarFicha = pegar<HTMLButtonElement>("bolsa-ficha-criar-botao");
@@ -256,6 +296,12 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     const listaAbas = pegar("bolsa-abas");
     const selectOrdem = pegar<HTMLSelectElement>("bolsa-ordem");
     const botaoFiltroFavoritos = pegar<HTMLButtonElement>("bolsa-filtro-favoritos");
+    // A visão em PASTAS é um TOGGLE por aba (lembrado; o padrão é ligada). Desligada, os itens aparecem todos juntos e a barra do caminho some.
+    const pastasLigadas: Record<"tokens" | "fichas", boolean> = {
+        tokens: lerPreferencia(CHAVE_PASTAS_TOKENS) !== "0",
+        fichas: lerPreferencia(CHAVE_PASTAS_FICHAS) !== "0",
+    };
+    const verPastas = (tipo: "tokens" | "fichas"): boolean => pastasLigadas[tipo];
     const caixaChips = pegar("bolsa-grupos-chips");
     const botaoGrupoNovo = pegar<HTMLButtonElement>("bolsa-grupo-novo");
     const botaoFiltroGrupos = pegar<HTMLButtonElement>("bolsa-filtro-grupos"); // a lista suspensa de grupos da bolsa do CANTO
@@ -340,10 +386,11 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         bolsa.classList.toggle("buscando", busca !== ""); // pesquisando, a prévia grande some e os resultados sobem
         const visiveis = organizar(busca === "" ? guardados : guardados.filter((t) => normalizar(`${t.nome} ${t.size}x${t.size}`).includes(busca)), "tokens", (t) => t.ficha !== null && fichaDeJogador(t.ficha)); // (o filtro de fichas únicas: o token pertence a uma ficha única)
         // Na TELA CHEIA (e sem pesquisa), só o que está na PASTA aberta, com as pastas dela no começo da grade.
-        const comPastas = expandida && busca === "";
+        const comPastas = verPastas("tokens") && busca === "";
         const ladrilhos = comPastas ? pastas.ladrilhos("tokens", "div") : [];
         const naPasta = comPastas ? pastas.filtrar("tokens", visiveis) : visiveis;
         pastas.atualizarBarra("tokens");
+        pastas.barra("tokens").hidden = busca !== ""; // (pesquisando, a barra some: a pesquisa mostra os itens de todas as pastas)
         visiveisTokens = naPasta;
         vazia.hidden = naPasta.length > 0 || ladrilhos.length > 0;
         vazia.textContent =
@@ -1159,6 +1206,22 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         fecharMenuFicha();
         if (ficha) tokensDaFicha.abrir(ficha);
     });
+    pegar<HTMLButtonElement>("menu-doc-duplicar").addEventListener("click", () => {
+        const ficha = fichaDoMenu;
+        fecharMenuFicha();
+        if (!ficha) return;
+        const resultado = opcoes.aoDuplicarFicha(ficha);
+        if (resultado === "enviada") {
+            // online: o servidor cria e a cópia chega pelo evento "ficha_criada"; ao chegar, a lista a SELECIONA e rola até ela (ela entra no fim, e a lista pode ser longa), sem abrir a janela
+            aguardandoFicha = true;
+            abrirFichaAoCriar = false;
+            destacarFichaNova = true;
+            return;
+        }
+        if (resultado === null) return void opcoes.aoAvisar(`Não foi possível duplicar: a mesa tem o limite de ${MAX_FICHAS} fichas.`);
+        atualizar();
+        opcoes.aoAvisar(`Ficha "${resultado.nome}" criada.`);
+    });
     menuDocExcluir.addEventListener("click", () => {
         const ficha = fichaDoMenu;
         fecharMenuFicha();
@@ -1431,6 +1494,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     // ---------------------------------------------------------------
 
     let abrirFichaAoCriar = false; // online: a ficha pedida deve abrir quando o servidor a devolver (sempre: ligada ao pedir)
+    let destacarFichaNova = false; // a ficha que vem é uma CÓPIA (Duplicar ficha): selecionar e rolar até ela, sem abrir
     let aguardandoFicha = false; // online: o pedido já foi ao servidor e a resposta ainda não chegou
 
     function mostrarAvisoFicha(texto: string, ehErro = false): void {
@@ -1446,10 +1510,11 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         // A pesquisa da aba Fichas (um campo só dela) filtra as fichas pelo nome (ignora maiúsculas e acentos).
         const busca = normalizar(campoBuscaFichas.value.trim());
         const visiveis = organizar(busca === "" ? fichas : fichas.filter((f) => normalizar(f.nome).includes(busca)), "fichas", (f) => ehTokenUnico(f)); // (o filtro de fichas únicas)
-        const comPastas = expandida && busca === "";
+        const comPastas = verPastas("fichas") && busca === "";
         const ladrilhos = comPastas ? pastas.ladrilhos("fichas", "li") : [];
         const naPasta = comPastas ? pastas.filtrar("fichas", visiveis) : visiveis;
         pastas.atualizarBarra("fichas");
+        pastas.barra("fichas").hidden = busca !== "";
         visiveisFichas = naPasta;
         fichasVazia.hidden = naPasta.length > 0 || ladrilhos.length > 0;
         fichasVazia.textContent =
@@ -1565,6 +1630,11 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         const euPedi = aguardandoFicha; // (se não esperava nenhuma, a ficha nova é de outra pessoa: só a lista muda)
         aguardandoFicha = false;
         atualizarFichas();
+        if (euPedi && ficha && destacarFichaNova) {
+            destacarFichaNova = false;
+            selecionarSo(selecao.fichas, ficha.id);
+            listaFichas.querySelector(`[data-id="${ficha.id}"]`)?.scrollIntoView({ block: "nearest" });
+        }
         if (euPedi && ficha && abrirFichaAoCriar) {
             selecionarSo(selecao.fichas, ficha.id);
             opcoes.aoAbrirFicha(ficha); // "Criar ficha" já ABRE a ficha recém-criada
@@ -1574,6 +1644,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     function fichaRecusada(motivo: string): void {
         if (!aguardandoFicha) return;
         aguardandoFicha = false;
+        destacarFichaNova = false;
         mostrarAvisoFicha(motivo, true);
         atualizarFichas();
     }
