@@ -1,6 +1,6 @@
 // =====================================================================
 // AVISO DO MODO DE TESTE (HTML): no modo LOCAL (sem servidor, ex.: o site publicado no Vercel) aparece uma faixa no alto da tela dizendo que aquela é uma mesa
-// de DEMONSTRAÇÃO (nada fica salvo, só a pessoa vê) e que, para jogar de verdade, é preciso criar o próprio servidor. O ✕ esconde (até recarregar a página).
+// de DEMONSTRAÇÃO (nada fica salvo) e que, para jogar com os amigos, é preciso criar o próprio servidor. O ✕ esconde (até recarregar a página).
 // A marcação fica no index.html (`#aviso-modo-teste`) e o visual em src/css/modoTeste.css.
 // =====================================================================
 
