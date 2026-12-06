@@ -53,7 +53,7 @@ export async function tratarPedidoDeNota(c: Conexao, pedido: Extract<PedidoDoCli
         case "editar_nota": {
             const atual = notas.find((n) => n.id === pedido.id);
             if (!atual || !podeLerNota(atual, quem(c))) return "Essa nota não existe.";
-            const feito = mudarNota(atual, { titulo: pedido.titulo, tipo: pedido.tipoNota, texto: pedido.texto, acesso: pedido.acesso }, quem(c), Date.now());
+            const feito = mudarNota(atual, { titulo: pedido.titulo, tipo: pedido.tipoNota, texto: pedido.texto, acesso: pedido.acesso, pessoas: pedido.pessoas }, quem(c), Date.now());
             if (!feito.ok) return feito.erro;
             await gravarNaPasta("notas", feito.nota);
             notas = notas.map((n) => (n.id === atual.id ? feito.nota : n));

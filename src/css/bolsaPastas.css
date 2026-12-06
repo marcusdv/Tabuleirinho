@@ -19,7 +19,8 @@
 #bolsa.aba-mapas .bolsa-pastas-barra,
 #bolsa.aba-jogadores .bolsa-pastas-barra,
 #bolsa.aba-condicoes .bolsa-pastas-barra,
-#bolsa.aba-status .bolsa-pastas-barra {
+#bolsa.aba-status .bolsa-pastas-barra,
+#bolsa.aba-notas .bolsa-pastas-barra {
     display: none;
 }
 /* O toggle 📁: um quadrado do tamanho da barra. */

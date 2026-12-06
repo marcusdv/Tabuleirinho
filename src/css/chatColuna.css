@@ -10,7 +10,7 @@
         12px + var(--largura-chat) + 8px
     ); /* o que as outras caixas deixam livre na direita: folga + chat + vão */
 }
-/* As ABAS da coluna ("Chat", "Bolsa" e "Notas"), no alto: uma linha de botões; só um painel fica à vista (a classe aba-bolsa do #chat escolhe). */
+/* As ABAS da coluna ("Chat" e "Bolsa"), no alto: uma linha de botões; só um painel fica à vista (a classe aba-bolsa do #chat escolhe). */
 #lateral-abas {
     flex: none;
     display: flex;
@@ -63,15 +63,6 @@
     display: none; /* (o campo de mensagem é do chat: não aparece na aba Bolsa) */
 }
 #chat:not(.aba-bolsa) #bolsa {
-    display: none;
-}
-/* A aba NOTAS (06/12/2026): só o painel de notas; o chat, o campo, a bolsa e os Dados somem (a nota precisa da altura toda). */
-#chat.aba-notas #chat-painel,
-#chat.aba-notas #chat-form,
-#chat.aba-notas #dados {
-    display: none;
-}
-#chat:not(.aba-notas) #notas {
     display: none;
 }
 #chat {

@@ -79,6 +79,10 @@ export interface OpcoesEditorFicha {
      * resultado aparece no chat; online, um erro do servidor volta depois por `recusada`). `secreta` = MODO MESTRE (escolhido no clique direito): só o(s) mestre(s) e quem rolou veem.
      */
     aoRolar(id: number, versao: number, aba: number, indice: number, token: number | null, secreta?: boolean): string | null;
+    /** ACESSO RÁPIDO (06/12/2026): esta rolagem (ficha, página, nome) já está lá? */
+    estaNoAcessoRapido(ficha: number, aba: number, nome: string): boolean;
+    /** Põe (`colocar`) ou tira a rolagem do acesso rápido (pelo clique direito nela). */
+    aoAlternarAcessoRapido(item: { ficha: number; aba: number; indice: number; nome: string; token: number | null }, colocar: boolean): void;
     /**
      * A pessoa mudou o valor ATUAL de uma variável que muda (−, + ou o número digitado): SOMAR `delta` ao valor da variável `nome` da ficha `id`. Quem recebe aplica (o servidor
      * limita ao intervalo, grava e avisa todos; no modo local, aplica aqui mesmo) e depois chama `valoresMudaram`, que refaz o painel. Nada disto edita o texto nem sobe a versão.
@@ -1724,7 +1728,25 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         const cartao = rolagem ? null : alvo.closest<HTMLElement>("[data-cartao]");
         if (!rolagem && !cartao) return; // (fora de uma rolagem, o clique direito continua o do navegador: copiar, colar...)
         e.preventDefault();
-        if (rolagem) abrirMenuDeRolagem(e.clientX, e.clientY, (secreta) => rolar(Number(rolagem.dataset.rolagem), secreta));
+        if (rolagem) {
+            const indice = Number(rolagem.dataset.rolagem);
+            const nome = ultimaAnalise?.rolagens[indice]?.nome;
+            // ACESSO RÁPIDO (06/12/2026): o 3º item põe ou tira esta rolagem da BARRA DE ACESSO RÁPIDO (no pé do mapa, teclas 1 a 9).
+            const extras =
+                base && nome !== undefined
+                    ? (() => {
+                          const ficha = base.id;
+                          const naFaixa = opcoes.estaNoAcessoRapido(ficha, abaAtual, nome);
+                          const item = { ficha, aba: abaAtual, indice, nome, token: tokenDaAbertura?.id ?? null };
+                          return [
+                              naFaixa
+                                  ? { titulo: "Tirar do acesso rápido", acao: () => opcoes.aoAlternarAcessoRapido(item, false) }
+                                  : { titulo: "Adicionar ao acesso rápido", dica: "Um espaço na barra do pé do mapa (teclas 1 a 9)", acao: () => opcoes.aoAlternarAcessoRapido(item, true) },
+                          ];
+                      })()
+                    : [];
+            abrirMenuDeRolagem(e.clientX, e.clientY, (secreta) => rolar(indice, secreta), extras);
+        }
         else if (cartao) abrirMenuDeRolagem(e.clientX, e.clientY, (secreta) => usarCartao(Number(cartao.dataset.cartao), secreta));
     };
     previa.addEventListener("contextmenu", rolarComMenu);

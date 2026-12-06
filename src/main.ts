@@ -50,6 +50,7 @@ import {
     aplicarAcao,
     aplicarAcaoEmVarios,
     aplicarResultadoEmVarios,
+    rolarDaFichaComSeguinte,
     avisoDosPulados,
     definirCondicao,
     carregarAcoesDaMesa,
@@ -195,7 +196,7 @@ import {
 } from "./config";
 import { guardarPreferencia, lerPreferencia } from "./ui/preferencias";
 import { criarEditorImagem } from "./ui/editorImagem";
-import { analisarAbas, rolarCartaoDaAnalise, rolarConta, rolarDaAnalise } from "./formulas";
+import { analisarAbas, rolarCartaoDaAnalise, rolarConta } from "./formulas";
 import { criarAjudaFichas } from "./ui/ajudaFichas";
 import {
     aplicarAcaoDaIniciativa,
@@ -217,6 +218,7 @@ import { criarChat } from "./ui/chat";
 import { criarLateral } from "./ui/lateral";
 import { criarNotas } from "./ui/notas";
 import { criarCelular } from "./ui/celular";
+import { criarAcessoRapido } from "./ui/acessoRapido";
 import { mudarNota, novaNota, type Nota } from "./notas";
 import { criarAviso } from "./ui/aviso";
 import { criarModalAcao } from "./ui/modalAcao";
@@ -479,6 +481,7 @@ async function iniciar(): Promise<void> {
     const quemNasNotas = () => ({ usuario: meuUsuario ?? "local", mestre: estado.mestre });
     const notas = criarNotas({
         quem: quemNasNotas,
+        jogadores: () => jogadores.jogadoresConhecidos(), // (chamado só ao editar: o painel de jogadores já existe nessa hora)
         aoCriar(tipo) {
             if (rede?.ativa) return rede.enviar({ tipo: "criar_nota", tipoNota: tipo });
             const nota = novaNota(proximaNotaLocal++, tipo, estado.mestre ? null : "local", "", Date.now());
@@ -533,6 +536,15 @@ async function iniciar(): Promise<void> {
             else darDanoArrastado(alvo, idDaMensagem, indice, dado);
         },
         // DUPLO CLIQUE no ícone de um token numa mensagem: abre a ficha dele, com as MESMAS regras do duplo clique no token (sem acesso à ficha, um aviso explica).
+        podeRolarFicha: (idDaFicha) => estado.fichas.some((f) => f.id === idDaFicha), // (o jogador só recebe as fichas que pode ler: as mesmas que pode rolar)
+        aoRolarSeguinte: (mensagem) => {
+            const s = mensagem.rolagemFicha?.seguinte;
+            const ficha = s && estado.fichas.find((f) => f.id === s.ficha);
+            if (!s || !ficha) return aviso.mostrar("Essa ficha não existe mais (ou não é sua).", { duracaoMs: TEMPO_AVISO_MAPA_MS });
+            // A versão ATUAL da ficha (ela pode ter sido editada depois da rolagem): o NOME confere que a rolagem ainda é a mesma.
+            const erro = rolarRolagemDeFicha(ficha.id, ficha.versao, s.aba, s.indice, mensagem.token ?? null, mensagem.secreta === true, s.nome);
+            if (erro) aviso.mostrar(erro, { duracaoMs: TEMPO_AVISO_MAPA_MS });
+        },
         aoAbrirFichaDoToken: (idDoToken) => {
             const token = buscarToken(idDoToken);
             if (token) abrirFichaDoToken(token);
@@ -689,6 +701,57 @@ async function iniciar(): Promise<void> {
     criarInfoTipoFicha(); // (a telinha que explica o tipo da ficha: abre ao clicar na etiqueta do alto da janela da ficha)
 
     // O editor de FICHA (nome e texto): abre ao clicar num documento da aba Fichas da bolsa.
+    /**
+     * Rola uma rolagem de FICHA (a janela da ficha, o botão de ENCADEAMENTO do chat e o ACESSO RÁPIDO usam esta mesma função). Online o SERVIDOR sorteia e o cartão chega pelo
+     * chat; no modo local, tudo aqui. `nome` (opcional): confere que a rolagem ainda é a mesma (ver `rolarDaFichaComSeguinte`). Devolve o motivo de não rolar, ou null.
+     */
+    function rolarRolagemDeFicha(id: number, versao: number, aba: number, indice: number, token: number | null, secreta: boolean, nome?: string): string | null {
+        if (!podeRolarAgora()) return mensagemDeLimite; // (quem chamou mostra o texto)
+        if (rede?.ativa) {
+            comAtrasoDeRolagem(() =>
+                rede?.enviar({
+                    tipo: "rolar_ficha",
+                    id,
+                    versao,
+                    aba,
+                    indice,
+                    token,
+                    ...(secreta && { secreta: true }),
+                    ...(nome !== undefined && { nome }),
+                }),
+            ); // o SERVIDOR sorteia e o cartão chega pelo chat (evento "mensagem")
+            return null;
+        }
+        const ficha = estado.fichas.find((f) => f.id === id);
+        if (!ficha) return "Essa ficha não existe.";
+        const analise = analisarAbas(
+            ficha.abas.map((a) => a.texto),
+            valoresAtuaisDaFicha(id),
+        )[aba]; // (as variáveis valem para a ficha toda; as rolagens são da aba; as variáveis que mudam valem o valor ATUAL)
+        if (!analise) return "Essa página não existe.";
+        const resultado = rolarDaFichaComSeguinte(analise, indice, nome, ficha, Math.random); // modo local: sorteia aqui mesmo (e prepara o botão da rolagem encadeada)
+        if (!resultado.ok) return resultado.erro;
+        comAtrasoDeRolagem(() => {
+            adicionarRolagemDeFicha(AUTOR_PROVISORIO, resultado.valor, tokenDaRolagem(id, token), secreta);
+            chat.atualizar();
+        });
+        return null;
+    }
+
+    // O ACESSO RÁPIDO (06/12/2026; ui/acessoRapido.ts): uma BARRA DE HABILIDADES no pé do mapa, com 9 espaços (teclas 1 a 9). Rolar usa o mesmo caminho da ficha (`rolarRolagemDeFicha`), com a versão ATUAL
+    // da ficha e o NOME da rolagem (o servidor confere, ou acha a rolagem pelo nome se ela mudou de lugar).
+    const acessoRapido = criarAcessoRapido({
+        usuario: () => meuUsuario ?? "local",
+        nomeDaFicha: (id) => estado.fichas.find((f) => f.id === id)?.nome ?? null,
+        imagemDoToken: (id) => (id === null ? null : (buscarToken(id)?.imagem ?? null)) || null,
+        aoRolar: (item, secreta) => {
+            const ficha = estado.fichas.find((f) => f.id === item.ficha);
+            if (!ficha) return "Essa ficha não existe mais (ou não é sua).";
+            return rolarRolagemDeFicha(ficha.id, ficha.versao, item.aba, item.indice, item.token, secreta, item.nome);
+        },
+        avisar: (texto) => aviso.mostrar(texto, { duracaoMs: TEMPO_AVISO_MAPA_MS }),
+    });
+
     const editorFicha = criarEditorFicha({
         aoMudarAbertas: (ids) => bolsa.marcarFichaAberta(ids), // (a bolsa é criada logo abaixo; isto só roda quando uma janela abre, troca de ficha ou fecha)
         aoSalvar: (id, versao, mudancas) => {
@@ -710,37 +773,9 @@ async function iniciar(): Promise<void> {
             }
             if (ajustarValorDaFicha(id, nome, delta).ok) aplicarValoresDaFicha(id); // modo local: tudo aqui
         },
-        aoRolar: (id, versao, aba, indice, token, secreta = false) => {
-            if (!podeRolarAgora()) return mensagemDeLimite; // (o editor da ficha mostra o texto no aviso dele)
-            if (rede?.ativa) {
-                comAtrasoDeRolagem(() =>
-                    rede?.enviar({
-                        tipo: "rolar_ficha",
-                        id,
-                        versao,
-                        aba,
-                        indice,
-                        token,
-                        ...(secreta && { secreta: true }),
-                    }),
-                ); // o SERVIDOR sorteia e o cartão chega pelo chat (evento "mensagem")
-                return null;
-            }
-            const ficha = estado.fichas.find((f) => f.id === id);
-            if (!ficha) return "Essa ficha não existe.";
-            const analise = analisarAbas(
-                ficha.abas.map((a) => a.texto),
-                valoresAtuaisDaFicha(id),
-            )[aba]; // (as variáveis valem para a ficha toda; as rolagens são da aba; as variáveis que mudam valem o valor ATUAL)
-            if (!analise) return "Essa página não existe.";
-            const resultado = rolarDaAnalise(analise, indice, ficha.nome, Math.random); // modo local: sorteia aqui mesmo
-            if (!resultado.ok) return resultado.erro;
-            comAtrasoDeRolagem(() => {
-                adicionarRolagemDeFicha(AUTOR_PROVISORIO, resultado.valor, tokenDaRolagem(id, token), secreta);
-                chat.atualizar();
-            });
-            return null;
-        },
+        aoRolar: (id, versao, aba, indice, token, secreta = false) => rolarRolagemDeFicha(id, versao, aba, indice, token, secreta),
+        estaNoAcessoRapido: (ficha, aba, nome) => acessoRapido.tem(ficha, aba, nome),
+        aoAlternarAcessoRapido: (item, colocar) => (colocar ? acessoRapido.adicionar(item) : acessoRapido.tirar(item.ficha, item.aba, item.nome)),
         aoUsarCartao: (id, versao, aba, indice, token, secreta = false) => {
             if (!podeRolarAgora()) return mensagemDeLimite; // (o limite anti-spam é o mesmo das rolagens)
             if (rede?.ativa) {
@@ -1308,6 +1343,7 @@ async function iniciar(): Promise<void> {
     /** Tira a ficha do estado e da grade (e avisa o editor, se era a que estava aberta). Vale no modo local e quando o servidor avisa. */
     function removerFichaDoJogo(id: number): void {
         if (!excluirFicha(id)) return; // (os tokens que usavam esta ficha ficam sem ficha)
+        acessoRapido.atualizar(); // (o botão do acesso rápido desta ficha some)
         bolsa.atualizar(); // a fichinha de um token mostra a ficha dele
         bolsa.atualizarFichas();
         editorFicha.fichaExcluida(id);
@@ -2696,6 +2732,7 @@ async function iniciar(): Promise<void> {
 
     // ATALHOS de uma tecla só (a lista completa está em docs/atalhos.md): R liga e desliga a régua; Q abre e fecha a bolsa em tela cheia.
     criarAtalhos({
+        aoNumero: (numero, secreta) => acessoRapido.rolarEspaco(numero, secreta), // (1 a 9: a barra de acesso rápido; Shift = de mestre)
         aoAlternarRegua: () => escolherFerramenta(ferramentaAtual === "regua" ? "mover" : "regua"),
         aoAlternarArea: () => escolherFerramenta(ferramentaAtual === "area" ? "mover" : "area"),
         aoAlternarBolsa: () => {
@@ -2840,6 +2877,7 @@ async function iniciar(): Promise<void> {
                     barra.aplicarGradeDaMesa(definirGradeDaMesa(evento.grade)); // a espessura e a cor da grade também são da mesa (depois do `mestre`: os controles dependem dele)
                     definirPastas(evento.pastas ?? []); // (as PASTAS da bolsa que esta pessoa vê)
                     notas.receberTodas(evento.notas ?? []); // (as NOTAS que esta pessoa pode ler)
+                    acessoRapido.atualizar(); // (a lista desta CONTA e as fichas que ela tem chegaram agora)
                     definirBiblioteca(evento.mapas);
                     void trocarMapa(evento.mapa); // (baixa a imagem e só então a põe; até lá o mapa de antes continua à vista)
                     mostrarSemPermissao(evento.semPermissao === true);
@@ -2952,6 +2990,7 @@ async function iniciar(): Promise<void> {
                     estado.mestre = evento.mestre; // foi promovido ou rebaixado
                     aplicarPapel();
                     notas.atualizar(); // (os botões das notas mudam com o papel)
+                    acessoRapido.atualizar(); // (as fichas que esta pessoa vê mudam com o papel)
                     aviso.mostrar(evento.mestre ? "Você agora é mestre." : "Você deixou de ser mestre.", {
                         duracaoMs: TEMPO_AVISO_MAPA_MS,
                     });
@@ -3010,6 +3049,7 @@ async function iniciar(): Promise<void> {
                     bolsa.atualizarFichas();
                     for (const token of sincronizarValoresDaFicha(evento.ficha.id)) tokens.redesenhar(token); // (o texto novo pode ter mudado o intervalo de uma variável que muda)
                     editorFicha.fichaMudou(evento.ficha);
+                    acessoRapido.atualizar(); // (a ficha pode ter mudado de nome, ou ter passado a ser vista por esta pessoa)
                     return;
                 case "ficha_conflito":
                     receberFicha(evento.ficha); // a versão ATUAL: a grade também se corrige
@@ -3019,6 +3059,7 @@ async function iniciar(): Promise<void> {
                 case "ficha_criada":
                     receberFicha(evento.ficha); // já está gravada no disco do servidor
                     bolsa.fichaSalva(estado.fichas.find((f) => f.id === evento.ficha.id)); // (quem a pediu já a vê abrir)
+                    acessoRapido.atualizar();
                     return;
                 case "mensagem":
                     receberMensagem(evento.mensagem); // já vem pronta do servidor (com id e hora dele)

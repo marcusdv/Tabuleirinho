@@ -23,7 +23,9 @@ import {
     TIPOS_DE_NOTA,
     type AcessoDaNota,
     type MudancasDaNota,
+    type NivelNaNota,
     type Nota,
+    type PessoaDaNota,
     type QuemNaNota,
     type TipoDeNota,
 } from "../notas";
@@ -31,6 +33,8 @@ import {
 export interface OpcoesNotas {
     /** Quem está usando agora (o id de usuário e se é mestre): muda ao entrar e ao ganhar/perder o poder de mestre. */
     quem(): QuemNaNota;
+    /** Os jogadores que podem ganhar acesso individual (os conhecidos: para o mestre, também os que não estão online). */
+    jogadores(): { usuario: string; nome: string }[];
     aoCriar(tipo: TipoDeNota): void;
     aoSalvar(id: number, mudancas: MudancasDaNota): void;
     aoExcluir(id: number): void;
@@ -74,6 +78,9 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
     const campoTexto = pegar<HTMLTextAreaElement>("notas-campo-texto");
     const botaoExcluir = pegar<HTMLButtonElement>("notas-excluir");
     const botaoCancelar = pegar<HTMLButtonElement>("notas-cancelar");
+    const caixaPessoas = pegar<HTMLFieldSetElement>("notas-pessoas");
+    const listaPessoas = pegar("notas-pessoas-lista");
+    const pessoasVazio = pegar("notas-pessoas-vazio");
 
     campoTitulo.maxLength = MAX_TITULO_NOTA;
     campoTexto.maxLength = MAX_TEXTO_NOTA;
@@ -85,6 +92,40 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
     let aberta: number | null = null; // a nota da JANELA (null = janela fechada)
     let editando = false;
     let abrirAProximaMinha = false; // acabei de pedir uma nota nova: quando ela chegar, abre direto na edição
+    let pessoasEditadas = new Map<string, { nome: string; nivel: NivelNaNota }>(); // as escolhas da edição (usuário -> nível); só viram pedido ao salvar
+
+    /** A lista "Jogadores (um a um)" da edição: os conhecidos e os que já estão na nota (menos eu e o dono), cada um com "—", "Lê" ou "Edita". */
+    function desenharPessoas(nota: Nota, podeGerenciar: boolean): void {
+        const eu = opcoes.quem().usuario;
+        const todos = new Map<string, string>();
+        for (const j of opcoes.jogadores()) todos.set(j.usuario, j.nome);
+        for (const [usuario, p] of pessoasEditadas) if (!todos.has(usuario)) todos.set(usuario, p.nome);
+        todos.delete(eu);
+        if (nota.dono !== null) todos.delete(nota.dono);
+        listaPessoas.replaceChildren();
+        for (const [usuario, nome] of [...todos].sort((a, b) => a[1].localeCompare(b[1]))) {
+            const linha = document.createElement("label");
+            linha.className = "nota-pessoa";
+            const rotulo = document.createElement("span");
+            rotulo.textContent = nome;
+            const escolha = document.createElement("select");
+            escolha.add(new Option("Sem acesso", ""));
+            escolha.add(new Option("Lê", "leitor"));
+            escolha.add(new Option("Edita", "editor"));
+            escolha.value = pessoasEditadas.get(usuario)?.nivel ?? "";
+            escolha.disabled = !podeGerenciar;
+            escolha.setAttribute("aria-label", `Acesso de ${nome} a esta nota`);
+            escolha.addEventListener("change", () => {
+                if (escolha.value === "") pessoasEditadas.delete(usuario);
+                else pessoasEditadas.set(usuario, { nome, nivel: escolha.value as NivelNaNota });
+            });
+            linha.append(rotulo, escolha);
+            listaPessoas.appendChild(linha);
+        }
+        pessoasVazio.hidden = todos.size > 0;
+        caixaPessoas.title = podeGerenciar ? "Passe a nota para jogadores específicos" : "Só quem criou a nota (ou o mestre) escolhe os jogadores";
+    }
+    const pessoasDaEdicao = (): PessoaDaNota[] => [...pessoasEditadas].map(([usuario, p]) => ({ usuario, nome: p.nome, nivel: p.nivel }));
 
     function abrir(id: number | null, editar = false): void {
         const estavaFechada = aberta === null;
@@ -136,7 +177,8 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
             const info = document.createElement("span");
             info.className = "nota-item-info";
             const dono = eDonoDaNota(nota, quem) ? "sua" : nota.dono === null ? "do mestre" : `de ${nota.donoNome || "um jogador"}`;
-            info.textContent = `${nomeDoTipo(nota.tipo)} · ${dono} · ${nomeDoAcesso(nota.acesso)}`;
+            const marcados = nota.pessoas.length > 0 ? ` + ${nota.pessoas.length}` : "";
+            info.textContent = `${nomeDoTipo(nota.tipo)} · ${dono} · ${nomeDoAcesso(nota.acesso)}${marcados}`;
             botao.append(titulo, info);
             botao.addEventListener("click", () => abrir(nota.id));
             item.appendChild(botao);
@@ -159,13 +201,17 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
         const podeGerenciar = podeGerenciarNota(nota, quem);
         if (editando && !podeEditar) editando = false; // (perdeu a permissão enquanto editava)
         const dono = eDonoDaNota(nota, quem) ? "Sua" : nota.dono === null ? "Do mestre" : `De ${nota.donoNome || "um jogador"}`;
-        rotuloQuem.textContent = `${nomeDoTipo(nota.tipo)} · ${dono} · ${nomeDoAcesso(nota.acesso)}`;
+        const marcados = nota.pessoas.length > 0 ? ` + ${nota.pessoas.length} ${nota.pessoas.length === 1 ? "jogador" : "jogadores"}` : "";
+        rotuloQuem.textContent = `${nomeDoTipo(nota.tipo)} · ${dono} · ${nomeDoAcesso(nota.acesso)}${marcados}`;
         botaoEditar.hidden = editando || !podeEditar;
         leitura.hidden = editando;
         campos.hidden = !editando;
         form.hidden = !editando;
         vestirFolha(editando ? (campoTipo.value as TipoDeNota) : nota.tipo);
-        if (editando) crescerTexto();
+        if (editando) {
+            crescerTexto();
+            desenharPessoas(nota, podeGerenciar);
+        }
         if (!editando) {
             leitura.replaceChildren();
             const h = document.createElement("h2");
@@ -194,6 +240,7 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
         campoTipo.value = nota.tipo;
         campoAcesso.value = nota.acesso;
         campoTexto.value = nota.texto;
+        pessoasEditadas = new Map(nota.pessoas.map((p) => [p.usuario, { nome: p.nome, nivel: p.nivel }]));
     }
 
     botaoCriar.addEventListener("click", () => {
@@ -257,6 +304,8 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
         if (campoTipo.value !== nota.tipo) mudancas.tipo = campoTipo.value as TipoDeNota;
         if (campoTexto.value !== nota.texto) mudancas.texto = campoTexto.value;
         if (!campoAcesso.disabled && campoAcesso.value !== nota.acesso) mudancas.acesso = campoAcesso.value as AcessoDaNota;
+        const pessoas = pessoasDaEdicao();
+        if (podeGerenciarNota(nota, opcoes.quem()) && JSON.stringify(pessoas) !== JSON.stringify(nota.pessoas)) mudancas.pessoas = pessoas;
         if (Object.keys(mudancas).length > 0) opcoes.aoSalvar(nota.id, mudancas);
         editando = false; // (volta à leitura; o texto novo aparece quando o servidor confirmar)
         desenhar();

@@ -51,3 +51,18 @@ test("limparNota: aceita a nota certa e recusa tipo, acesso ou id inválidos (e 
     assert.equal(limparNota({ ...certa, texto: "x".repeat(20001) }), null);
     assert.equal(tituloDaNota(limpa), "Carta sem título");
 });
+
+test("jogadores INDIVIDUAIS: numa nota privada, o leitor marcado lê (não edita), o editor edita, e só o dono ou o mestre mudam a lista", () => {
+    const base = novaNota(4, "carta", null, "", 0); // (do mestre)
+    const comAna = mudarNota(base, { pessoas: [{ usuario: "ana", nome: "Ana", nivel: "leitor" }] }, mestre, 1);
+    assert.ok(comAna.ok);
+    assert.equal(podeLerNota(comAna.nota, ana), true, "a Ana foi marcada: lê");
+    assert.equal(podeEditarNota(comAna.nota, ana), false, "leitora não edita");
+    assert.equal(podeLerNota(comAna.nota, beto), false, "o Beto não foi marcado");
+    const anaEditora = mudarNota(comAna.nota, { pessoas: [{ usuario: "ana", nome: "Ana", nivel: "editor" }] }, mestre, 2);
+    assert.ok(anaEditora.ok);
+    assert.equal(podeEditarNota(anaEditora.nota, ana), true);
+    assert.equal(mudarNota(anaEditora.nota, { pessoas: [] }, ana, 3).ok, false, "a Ana edita o texto, mas não muda quem tem acesso");
+    assert.equal(limparNota({ ...anaEditora.nota, pessoas: [{ usuario: "ana", nome: "Ana", nivel: "dono" }] }), null, "nível estranho: recusado");
+    assert.deepEqual(limparNota({ ...base, pessoas: undefined })?.pessoas, [], "arquivo antigo, sem a lista: vale lista vazia");
+});

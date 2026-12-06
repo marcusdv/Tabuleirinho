@@ -11,13 +11,13 @@
 // =====================================================================
 
 import { limparDadosDaArea, limparEmanacao, type DadosDaArea } from "./areas.ts";
-import { FORMAS_DE_PING, MAX_ABAS_FICHA, MAX_CASAS, MAX_PONTOS_REGUA, MAX_ACOES_MESA, MAX_CARACTERES_APELIDO, MAX_CARACTERES_IMAGEM_TOKEN, MAX_CARACTERES_NOME_VARIAVEL, MAX_CARACTERES_QUANTIA_ACAO, MAX_CARACTERES_TEXTO_FICHA, MAX_GRUPOS, MAX_STATUS_TOKEN, MAX_TOKENS_ACAO_EM_GRUPO, MAX_VALOR_VARIAVEL_QUE_MUDA, MAX_TEXTO_NOTA, MAX_TITULO_NOTA } from "./config.ts";
+import { FORMAS_DE_PING, MAX_ABAS_FICHA, MAX_CASAS, MAX_PONTOS_REGUA, MAX_ACOES_MESA, MAX_CARACTERES_APELIDO, MAX_CARACTERES_IMAGEM_TOKEN, MAX_CARACTERES_NOME_VARIAVEL, MAX_CARACTERES_QUANTIA_ACAO, MAX_CARACTERES_TEXTO_FICHA, MAX_GRUPOS, MAX_STATUS_TOKEN, MAX_TOKENS_ACAO_EM_GRUPO, MAX_VALOR_VARIAVEL_QUE_MUDA, MAX_TEXTO_NOTA, MAX_TITULO_NOTA, MAX_CARACTERES_NOME_ROLAGEM } from "./config.ts";
 import { lerAcaoDaIniciativa, type AcaoDaIniciativa, type Iniciativa } from "./iniciativa.ts";
 import { idDeUsuarioValido, LIMITE_MAXIMO_POR_JOGADOR, type NivelDeAcesso, type Permissoes, type TipoDeItem } from "./permissoes.ts";
 import { limparCondicao, type Condicao } from "./condicoes.ts";
 import { limparDesenho, type Desenho, type NovoDesenho } from "./estado.ts";
 import { limparTraco, MAX_TRACOS_FOG, type TracoDeFog } from "./fog.ts";
-import { eAcessoDeNota, eTipoDeNota, type AcessoDaNota, type Nota, type TipoDeNota } from "./notas.ts";
+import { eAcessoDeNota, eTipoDeNota, limparPessoas, type AcessoDaNota, type Nota, type PessoaDaNota, type TipoDeNota } from "./notas.ts";
 import type { AbaFicha, AcaoDaMesa, AcaoNova, Ficha, GradeDaMesa, Grupo, Mensagem, MudancasToken, Pasta, StatusDoToken, StatusNovo, Token, ValorDeStatus } from "./estado.ts";
 
 /** Os tipos de ping: ponto comum, "?" (Sumiu), "X" (Perigo), duas setas (Avançar), escudo (Ajuda) e os outros que estão em `DADOS_DAS_FORMAS_DE_PING` (config.ts). */
@@ -109,13 +109,13 @@ export type PedidoDoCliente =
     | { tipo: "duplicar_ficha"; id: number } // DUPLICA uma ficha (mesmo texto e páginas, sem o favorito e SEM tokens ligados): o SERVIDOR cria o arquivo e responde com "ficha_criada"
     | { tipo: "excluir_ficha"; id: number } // apaga a ficha E o arquivo dela
     | { tipo: "criar_nota"; tipoNota: TipoDeNota } // NOTAS (06/12/2026): o SERVIDOR dá o id, grava `dados/notas/<id>.json` e devolve "nota" (nasce privada, de quem pediu)
-    | { tipo: "editar_nota"; id: number; titulo?: string; tipoNota?: TipoDeNota; texto?: string; acesso?: AcessoDaNota } // o servidor confere a permissão (`mudarNota`, notas.ts)
+    | { tipo: "editar_nota"; id: number; titulo?: string; tipoNota?: TipoDeNota; texto?: string; acesso?: AcessoDaNota; pessoas?: PessoaDaNota[] } // `pessoas`: os jogadores com acesso individual (a lista inteira); o servidor confere a permissão (`mudarNota`, notas.ts)
     | { tipo: "excluir_nota"; id: number } // só o dono e o mestre
     | { tipo: "marcar_ficha"; id: number; favorito?: boolean; grupos?: number[] } // estrela e/ou grupos da ficha: NÃO sobe a versão (não é o conteúdo)
     | { tipo: "criar_grupo"; nome: string; cor: number } // o SERVIDOR dá o id e cria o arquivo em dados/grupos/
     | { tipo: "editar_grupo"; id: number; nome?: string; cor?: number }
     | { tipo: "excluir_grupo"; id: number } // apaga o grupo E a marca dele em todos os tokens e fichas (os itens ficam)
-    | { tipo: "rolar_ficha"; id: number; versao: number; aba: number; indice: number; token?: number | null; secreta?: boolean } // rola a rolagem de posição `indice` da ABA `aba` da ficha SALVA (na versão `versao`)
+    | { tipo: "rolar_ficha"; id: number; versao: number; aba: number; indice: number; token?: number | null; secreta?: boolean; nome?: string } // `nome` (06/12/2026): o botão de ENCADEAMENTO do chat e o ACESSO RÁPIDO mandam o nome, e o servidor confere (ou acha a rolagem pelo nome, se ela mudou de lugar) // rola a rolagem de posição `indice` da ABA `aba` da ficha SALVA (na versão `versao`)
     | { tipo: "definir_mapa"; id: string | null; colunas?: number; linhas?: number } // o MESTRE troca o mapa atual (null = nenhum); o servidor confere que ele existe e avisa todos
     | { tipo: "desenhar"; desenho: NovoDesenho; ref?: string } // um desenho novo (lápis ou forma) no mapa atual; o SERVIDOR confere, dá o id e o autor e avisa todos (`ref` volta junto, para quem desenhou reconhecer o seu)
     | { tipo: "apagar_desenhos"; ids: number[] } // apagar desenhos (a borracha, o Ctrl+Z, "Apagar tudo"): o servidor apaga só os que a pessoa pode (o mestre, todos; os outros, os próprios)
@@ -483,7 +483,9 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
             return eInteiro(p.id) ? { tipo: "duplicar_ficha", id: p.id } : null;
         case "criar_nota":
             return eTipoDeNota(p.tipoNota) ? { tipo: "criar_nota", tipoNota: p.tipoNota } : null;
-        case "editar_nota":
+        case "editar_nota": {
+            const pessoas = p.pessoas === undefined ? undefined : limparPessoas(p.pessoas);
+            if (pessoas === null) return null;
             return eInteiro(p.id) &&
                 (p.titulo === undefined || eTexto(p.titulo, MAX_TITULO_NOTA)) &&
                 (p.texto === undefined || eTexto(p.texto, MAX_TEXTO_NOTA)) &&
@@ -496,15 +498,17 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
                       ...(p.texto !== undefined && { texto: p.texto }),
                       ...(p.tipoNota !== undefined && { tipoNota: p.tipoNota }),
                       ...(p.acesso !== undefined && { acesso: p.acesso }),
+                      ...(pessoas !== undefined && { pessoas }),
                   }
                 : null;
+        }
         case "excluir_nota":
             return eInteiro(p.id) ? { tipo: "excluir_nota", id: p.id } : null;
         case "excluir_ficha":
             return eInteiro(p.id) ? { tipo: "excluir_ficha", id: p.id } : null;
         case "rolar_ficha":
             return eInteiro(p.id) && eInteiro(p.versao) && eInteiro(p.aba) && eInteiro(p.indice) && (p.token === undefined || p.token === null || eInteiro(p.token)) && eSecretaValida(p.secreta)
-                ? { tipo: "rolar_ficha", id: p.id, versao: p.versao, aba: p.aba, indice: p.indice, ...(p.token !== undefined && { token: p.token }), ...(p.secreta === true && { secreta: true }) }
+                ? { tipo: "rolar_ficha", id: p.id, versao: p.versao, aba: p.aba, indice: p.indice, ...(p.token !== undefined && { token: p.token }), ...(p.secreta === true && { secreta: true }), ...(eTexto(p.nome, MAX_CARACTERES_NOME_ROLAGEM) && { nome: p.nome }) }
                 : null;
         case "usar_cartao":
             return eInteiro(p.id) && eInteiro(p.versao) && eInteiro(p.aba) && eInteiro(p.indice) && (p.token === undefined || p.token === null || eInteiro(p.token)) && eSecretaValida(p.secreta)

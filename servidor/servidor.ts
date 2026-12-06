@@ -83,6 +83,7 @@ import {
     aplicarAcaoEmVarios,
     definirCondicao,
     aplicarResultado,
+    rolarDaFichaComSeguinte,
     aplicarResultadoEmVarios,
     avisoDosPulados,
     frasePraChatDeDano,
@@ -152,7 +153,6 @@ import {
     analisarAbas,
     rolarCartaoDaAnalise,
     rolarConta,
-    rolarDaAnalise,
     type AnaliseDaFicha,
 } from "../src/formulas.ts";
 import type { ValorDeStatus } from "../src/estado.ts";
@@ -1704,7 +1704,7 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
                 return erro(c.ws, "Esta ficha foi alterada. Feche e abra de novo para rolar.");
             const analise = analiseDaFicha(ficha, pedido.aba);
             if (!analise) return erro(c.ws, "Essa página não existe.");
-            const resultado = rolarDaAnalise(analise, pedido.indice, ficha.nome, sortear); // o SERVIDOR sorteia
+            const resultado = rolarDaFichaComSeguinte(analise, pedido.indice, pedido.nome, ficha, sortear); // o SERVIDOR sorteia (e prepara o botão da rolagem ENCADEADA, se houver)
             if (!resultado.ok) return erro(c.ws, resultado.erro);
             if (!podeRolar(c)) return erro(c.ws, "Calma! Você está rolando rápido demais."); // (só gasta ficha do balde numa rolagem que de fato vai acontecer)
             // O token que "rolou": só vale se existe e tem ESTA ficha (se não, a mensagem sai sem token e o chat usa o ícone padrão).
