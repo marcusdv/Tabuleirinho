@@ -11,12 +11,13 @@
 // =====================================================================
 
 import { limparDadosDaArea, limparEmanacao, type DadosDaArea } from "./areas.ts";
-import { FORMAS_DE_PING, MAX_ABAS_FICHA, MAX_CASAS, MAX_PONTOS_REGUA, MAX_ACOES_MESA, MAX_CARACTERES_APELIDO, MAX_CARACTERES_IMAGEM_TOKEN, MAX_CARACTERES_NOME_VARIAVEL, MAX_CARACTERES_QUANTIA_ACAO, MAX_CARACTERES_TEXTO_FICHA, MAX_GRUPOS, MAX_STATUS_TOKEN, MAX_TOKENS_ACAO_EM_GRUPO, MAX_VALOR_VARIAVEL_QUE_MUDA } from "./config.ts";
+import { FORMAS_DE_PING, MAX_ABAS_FICHA, MAX_CASAS, MAX_PONTOS_REGUA, MAX_ACOES_MESA, MAX_CARACTERES_APELIDO, MAX_CARACTERES_IMAGEM_TOKEN, MAX_CARACTERES_NOME_VARIAVEL, MAX_CARACTERES_QUANTIA_ACAO, MAX_CARACTERES_TEXTO_FICHA, MAX_GRUPOS, MAX_STATUS_TOKEN, MAX_TOKENS_ACAO_EM_GRUPO, MAX_VALOR_VARIAVEL_QUE_MUDA, MAX_TEXTO_NOTA, MAX_TITULO_NOTA } from "./config.ts";
 import { lerAcaoDaIniciativa, type AcaoDaIniciativa, type Iniciativa } from "./iniciativa.ts";
 import { idDeUsuarioValido, LIMITE_MAXIMO_POR_JOGADOR, type NivelDeAcesso, type Permissoes, type TipoDeItem } from "./permissoes.ts";
 import { limparCondicao, type Condicao } from "./condicoes.ts";
 import { limparDesenho, type Desenho, type NovoDesenho } from "./estado.ts";
 import { limparTraco, MAX_TRACOS_FOG, type TracoDeFog } from "./fog.ts";
+import { eAcessoDeNota, eTipoDeNota, type AcessoDaNota, type Nota, type TipoDeNota } from "./notas.ts";
 import type { AbaFicha, AcaoDaMesa, AcaoNova, Ficha, GradeDaMesa, Grupo, Mensagem, MudancasToken, Pasta, StatusDoToken, StatusNovo, Token, ValorDeStatus } from "./estado.ts";
 
 /** Os tipos de ping: ponto comum, "?" (Sumiu), "X" (Perigo), duas setas (Avançar), escudo (Ajuda) e os outros que estão em `DADOS_DAS_FORMAS_DE_PING` (config.ts). */
@@ -107,6 +108,9 @@ export type PedidoDoCliente =
     | { tipo: "editar_ficha"; id: number; versao: number; nome?: string; abas?: AbaFicha[] } // `versao` = a que a pessoa tinha na tela ao abrir; `abas` = a lista INTEIRA de abas (1 a 6)
     | { tipo: "duplicar_ficha"; id: number } // DUPLICA uma ficha (mesmo texto e páginas, sem o favorito e SEM tokens ligados): o SERVIDOR cria o arquivo e responde com "ficha_criada"
     | { tipo: "excluir_ficha"; id: number } // apaga a ficha E o arquivo dela
+    | { tipo: "criar_nota"; tipoNota: TipoDeNota } // NOTAS (06/12/2026): o SERVIDOR dá o id, grava `dados/notas/<id>.json` e devolve "nota" (nasce privada, de quem pediu)
+    | { tipo: "editar_nota"; id: number; titulo?: string; tipoNota?: TipoDeNota; texto?: string; acesso?: AcessoDaNota } // o servidor confere a permissão (`mudarNota`, notas.ts)
+    | { tipo: "excluir_nota"; id: number } // só o dono e o mestre
     | { tipo: "marcar_ficha"; id: number; favorito?: boolean; grupos?: number[] } // estrela e/ou grupos da ficha: NÃO sobe a versão (não é o conteúdo)
     | { tipo: "criar_grupo"; nome: string; cor: number } // o SERVIDOR dá o id e cria o arquivo em dados/grupos/
     | { tipo: "editar_grupo"; id: number; nome?: string; cor?: number }
@@ -140,7 +144,9 @@ export type PedidoDoCliente =
 
 /** O que o servidor AVISA aos navegadores. */
 export type EventoDoServidor =
-    | { tipo: "estado_inicial"; voce: Jogador; colunas: number; linhas: number; status: StatusDoToken[]; acoes: AcaoDaMesa[]; tokens: Token[]; mensagens: Mensagem[]; fichas: Ficha[]; grupos: Grupo[]; valores: Record<string, Record<string, number>>; iniciativa: Iniciativa; mestre: boolean; direto?: boolean; mapa: string | null; mapas: RegistroDeMapa[]; grade: GradeDaMesa; permissoes: Permissoes | null; desenhos: Desenho[]; semPermissao?: boolean; pastas?: Pasta[]; condicoes?: Condicao[] } // `condicoes`: a lista de condições da mesa (sem ela valem as de fábrica); `permissoes`: o documento inteiro, SÓ para o mestre (null para os jogadores);  `grade`: a espessura e a cor da grade da mesa; `mestre`: esta conexão é a do MESTRE (por enquanto: a do computador do servidor); `mapa`: o id do mapa atual; `mapas`: a biblioteca
+    | { tipo: "estado_inicial"; voce: Jogador; colunas: number; linhas: number; status: StatusDoToken[]; acoes: AcaoDaMesa[]; tokens: Token[]; mensagens: Mensagem[]; fichas: Ficha[]; grupos: Grupo[]; valores: Record<string, Record<string, number>>; iniciativa: Iniciativa; mestre: boolean; direto?: boolean; mapa: string | null; mapas: RegistroDeMapa[]; grade: GradeDaMesa; permissoes: Permissoes | null; desenhos: Desenho[]; semPermissao?: boolean; pastas?: Pasta[]; condicoes?: Condicao[]; notas?: Nota[] } // `condicoes`: a lista de condições da mesa (sem ela valem as de fábrica); `permissoes`: o documento inteiro, SÓ para o mestre (null para os jogadores);  `grade`: a espessura e a cor da grade da mesa; `mestre`: esta conexão é a do MESTRE (por enquanto: a do computador do servidor); `mapa`: o id do mapa atual; `mapas`: a biblioteca
+    | { tipo: "nota"; nota: Nota } // uma NOTA criada ou mudada (ou que esta pessoa passou a poder ler): quem recebe cria ou troca a dela
+    | { tipo: "nota_excluida"; id: number } // a nota foi apagada (ou esta pessoa deixou de poder lê-la)
     | { tipo: "token_criado"; token: Token } // já gravado no disco do servidor; nasce guardado na bolsa
     | { tipo: "condicoes_definidas"; condicoes: Condicao[] } // a lista INTEIRA de condições da mesa (depois de "restaurar")
     | { tipo: "condicao_salva"; condicao: Condicao } // uma condição criada ou editada pelo mestre (quem recebe a põe na lista e a ordena)
@@ -475,6 +481,25 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
             return { tipo: "criar_ficha", ...(p.token !== undefined && { token: p.token }) }; // qualquer outro campo que venha junto é descartado
         case "duplicar_ficha":
             return eInteiro(p.id) ? { tipo: "duplicar_ficha", id: p.id } : null;
+        case "criar_nota":
+            return eTipoDeNota(p.tipoNota) ? { tipo: "criar_nota", tipoNota: p.tipoNota } : null;
+        case "editar_nota":
+            return eInteiro(p.id) &&
+                (p.titulo === undefined || eTexto(p.titulo, MAX_TITULO_NOTA)) &&
+                (p.texto === undefined || eTexto(p.texto, MAX_TEXTO_NOTA)) &&
+                (p.tipoNota === undefined || eTipoDeNota(p.tipoNota)) &&
+                (p.acesso === undefined || eAcessoDeNota(p.acesso))
+                ? {
+                      tipo: "editar_nota",
+                      id: p.id,
+                      ...(p.titulo !== undefined && { titulo: p.titulo }),
+                      ...(p.texto !== undefined && { texto: p.texto }),
+                      ...(p.tipoNota !== undefined && { tipoNota: p.tipoNota }),
+                      ...(p.acesso !== undefined && { acesso: p.acesso }),
+                  }
+                : null;
+        case "excluir_nota":
+            return eInteiro(p.id) ? { tipo: "excluir_nota", id: p.id } : null;
         case "excluir_ficha":
             return eInteiro(p.id) ? { tipo: "excluir_ficha", id: p.id } : null;
         case "rolar_ficha":

@@ -33,4 +33,8 @@ select {
     width: 100%;
     height: 100%;
 }
+/* No toque, o mapa trata TODOS os gestos (um dedo move, a pinça dá zoom, segurar = botão direito): o navegador não pode rolar nem dar zoom na página por cima. */
+#app canvas {
+    touch-action: none;
+}
 

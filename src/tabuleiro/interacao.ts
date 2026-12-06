@@ -20,7 +20,7 @@ import { Application, FederatedPointerEvent } from "pixi.js";
 import type { FerramentaDeArrasto } from "./ferramenta";
 import type { Camera } from "./camera";
 import type { CamadaTokens } from "./tokens";
-import { FATOR_INERCIA_PAN, MS_JANELA_VELOCIDADE_PAN, TAMANHO_CASA, VELOCIDADE_MIN_INERCIA_PAN } from "../config";
+import { FATOR_INERCIA_PAN, MS_JANELA_VELOCIDADE_PAN, MS_SEGURAR_TOQUE, PX_TOLERANCIA_SEGURAR, TAMANHO_CASA, VELOCIDADE_MIN_INERCIA_PAN } from "../config";
 
 export interface OpcoesInteracao {
     /** Clicou (com qualquer botão) num espaço vazio do tabuleiro. */
@@ -267,4 +267,87 @@ export function ativarInteracao(
     // do canvas (ex.: o mouse saiu da janela). Tratamos os dois igual.
     app.stage.on("pointerup", soltar);
     app.stage.on("pointerupoutside", soltar);
+
+    // -----------------------------------------------------------------
+    // GESTOS DE TOQUE (06/12/2026, 1ª etapa do celular). Ouvidos direto no <canvas> (antes do PixiJS), só para dedos (`pointerType === "touch"`):
+    //   - DOIS DEDOS: a PINÇA muda o zoom (com o ponto entre os dedos parado) e o meio dos dedos ARRASTA a visão. O 2º dedo encerra o que o 1º começou
+    //     (mover a visão, arrastar um token) e NÃO chega ao PixiJS, para não começar outra coisa.
+    //   - SEGURAR um dedo parado (MS_SEGURAR_TOQUE): vale o BOTÃO DIREITO ali (o menu do mapa no vazio, o menu do token em cima de um token). Para isso,
+    //     encerra o gesto do dedo e manda ao canvas um clique direito simulado no mesmo ponto, que segue o caminho normal do mouse.
+    // -----------------------------------------------------------------
+    const toques = new Map<number, { x: number; y: number }>();
+    let pinca: { distancia: number; meio: { x: number; y: number } } | null = null;
+    let segurar: { relogio: number; x: number; y: number } | null = null;
+    const pontoNoCanvas = (e: PointerEvent): { x: number; y: number } => {
+        const caixa = app.canvas.getBoundingClientRect();
+        return { x: e.clientX - caixa.left, y: e.clientY - caixa.top };
+    };
+    function medirPinca(): { distancia: number; meio: { x: number; y: number } } {
+        const [a, b] = [...toques.values()];
+        return { distancia: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), meio: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+    }
+    function pararDeSegurar(): void {
+        if (!segurar) return;
+        clearTimeout(segurar.relogio);
+        segurar = null;
+    }
+    /** O clique DIREITO simulado (depois de segurar o dedo): desce e sobe no mesmo ponto, como um mouse. */
+    function cliqueDireitoSimulado(clientX: number, clientY: number): void {
+        const comum = { clientX, clientY, button: 2, pointerId: 9999, pointerType: "mouse", isPrimary: true, bubbles: true, cancelable: true };
+        app.canvas.dispatchEvent(new PointerEvent("pointerdown", { ...comum, buttons: 2 }));
+        app.canvas.dispatchEvent(new PointerEvent("pointerup", { ...comum, buttons: 0 }));
+    }
+    app.canvas.addEventListener(
+        "pointerdown",
+        (e) => {
+            if (e.pointerType !== "touch") return;
+            toques.set(e.pointerId, pontoNoCanvas(e));
+            if (toques.size === 1) {
+                const { clientX, clientY } = e;
+                const p = pontoNoCanvas(e);
+                segurar = {
+                    x: p.x,
+                    y: p.y,
+                    relogio: window.setTimeout(() => {
+                        segurar = null;
+                        soltar(); // (encerra o que o dedo começou: mover a visão ou arrastar o token, que fica onde estava)
+                        cliqueDireitoSimulado(clientX, clientY);
+                    }, MS_SEGURAR_TOQUE),
+                };
+                return;
+            }
+            // O 2º dedo (ou mais): começa a PINÇA. Este toque não vai ao PixiJS.
+            pararDeSegurar();
+            e.stopImmediatePropagation();
+            if (!pinca) {
+                soltar();
+                camera.pararDeslize();
+            }
+            pinca = medirPinca();
+        },
+        { capture: true },
+    );
+    app.canvas.addEventListener(
+        "pointermove",
+        (e) => {
+            if (e.pointerType !== "touch" || !toques.has(e.pointerId)) return;
+            const p = pontoNoCanvas(e);
+            toques.set(e.pointerId, p);
+            if (segurar && Math.hypot(p.x - segurar.x, p.y - segurar.y) > PX_TOLERANCIA_SEGURAR) pararDeSegurar();
+            if (!pinca || toques.size < 2) return;
+            const agora = medirPinca();
+            camera.aplicarZoom(camera.zoom * (agora.distancia / pinca.distancia), agora.meio);
+            camera.moverPor(agora.meio.x - pinca.meio.x, agora.meio.y - pinca.meio.y);
+            pinca = agora;
+        },
+        { capture: true },
+    );
+    const tirarDedo = (e: PointerEvent): void => {
+        if (e.pointerType !== "touch") return;
+        toques.delete(e.pointerId);
+        pararDeSegurar();
+        if (toques.size < 2) pinca = null; // (sobrou um dedo: ele não faz nada até sair; um toque novo começa do zero)
+    };
+    window.addEventListener("pointerup", tirarDedo, { capture: true });
+    window.addEventListener("pointercancel", tirarDedo, { capture: true });
 }

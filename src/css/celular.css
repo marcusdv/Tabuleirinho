@@ -1,0 +1,77 @@
+/* LAYOUT DO CELULAR, 1ª etapa (06/12/2026; ui/celular.ts). Na camada "estados" (vence os componentes sem !important) e quase tudo dentro do @media: no computador nada muda.
+   No celular: a BARRA de baixo alterna Mapa / Chat / Bolsa / Notas (cada um em tela cheia); a pilha da esquerda vira uma GAVETA (botão Ferramentas); a janela da nota cobre a tela. */
+#barra-celular {
+    display: none; /* (só no celular) */
+}
+@media (max-width: 700px) {
+    :root {
+        --altura-barra-celular: 52px;
+    }
+    #barra-celular {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 60;
+        height: var(--altura-barra-celular);
+        display: flex;
+        background: rgba(28, 28, 35, 0.98);
+        border-top: 1px solid #3a3a45;
+    }
+    #barra-celular button {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 0 2px;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        color: #9a9aa8;
+        background: transparent;
+        border: 0;
+        border-top: 2px solid transparent;
+    }
+    #barra-celular button[aria-pressed="true"] {
+        color: #ffd54f;
+        border-top-color: #ffd54f;
+    }
+    /* MAPA: a coluna some (o mapa fica com a tela toda). */
+    body[data-celular-vista="mapa"] #chat {
+        display: none;
+    }
+    /* CHAT, BOLSA ou NOTAS: a coluna cobre a tela inteira, acima da barra. A linha de abas dela some (a barra de baixo faz o papel). */
+    body:not([data-celular-vista="mapa"]) #chat {
+        top: 0;
+        bottom: var(--altura-barra-celular);
+        left: 0;
+        right: 0;
+        width: auto;
+        height: auto;
+        max-height: none;
+        border: 0;
+        border-radius: 0;
+        z-index: 40;
+    }
+    #lateral-abas,
+    #chat-redimensionar {
+        display: none;
+    }
+    /* A pilha da esquerda (Desenho, Tabuleiro, Iniciativa, zoom) é uma GAVETA: só com o botão Ferramentas. */
+    body:not(.celular-ferramentas) #pilha {
+        display: none;
+    }
+    body.celular-ferramentas #pilha {
+        bottom: calc(var(--altura-barra-celular) + 8px);
+        overflow-y: auto;
+        z-index: 45;
+    }
+    /* A janela da NOTA cobre a tela (acima da barra). */
+    #nota-janela-painel {
+        left: 0;
+        top: 0;
+        width: 100vw;
+        height: calc(100vh - var(--altura-barra-celular));
+        min-height: 0;
+        border-radius: 0;
+        border: 0;
+    }
+}
