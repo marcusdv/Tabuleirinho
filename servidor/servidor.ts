@@ -236,6 +236,7 @@ import {
 } from "./dados.ts";
 
 import { filaDeArquivos, naFilaDeArquivos } from "./fila.ts";
+import { carregarNotas, notasPara, tratarPedidoDeNota } from "./notas.ts";
 import {
     type Conexao,
     SEM_LIMITE_SPAM,
@@ -1284,6 +1285,7 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             desenhos: desenhosVisiveisPara(c, mapaDaConexao(c)),
             ...(semPermissaoNoMapa(c) && { semPermissao: true }),
             pastas: estado.pastas.flatMap((p) => pastaParaConexao(c, p) ?? []),
+            notas: notasPara(c), // (só as que esta pessoa pode ler)
         });
         enviarFogDe(c);
         avisarJogadores(); // (também manda a lista de contas ao mestre direto)
@@ -2252,6 +2254,15 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             naFilaDeArquivos(() => excluirFichaNoServidor(c, id));
             return;
         }
+        case "criar_nota":
+        case "editar_nota":
+        case "excluir_nota":
+            // NOTAS (06/12/2026; servidor/notas.ts): na fila de arquivos, como as fichas (o arquivo é gravado antes de avisar).
+            naFilaDeArquivos(async () => {
+                const recusa = await tratarPedidoDeNota(c, pedido, autor).catch(() => "Não consegui gravar a nota.");
+                if (recusa) erro(c.ws, recusa);
+            });
+            return;
     }
 }
 
@@ -2393,6 +2404,7 @@ try {
     await carregarContas(); // (as contas e as sessões: `dados/contas.json`)
     await carregarPreferencias(); // (os favoritos de cada usuário: `dados/usuarios.json`; migra do permissoes.json na 1ª vez)
     await carregarDesenhos(); // (os desenhos de cada mapa: `dados/desenhos.json`)
+    await carregarNotas(); // (as NOTAS: `dados/notas/`)
     const fichasLidas = await carregarPasta("fichas", fichaValida, TAMANHO_MAX_ARQUIVO_FICHA);
     const tokensLidos = await carregarPasta("tokens", tokenValido, TAMANHO_MAX_ARQUIVO_TOKEN);
     const pecasLidas = await carregarPasta("pecas", tokenValido, TAMANHO_MAX_ARQUIVO_TOKEN);

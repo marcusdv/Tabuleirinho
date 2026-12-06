@@ -403,7 +403,7 @@
 
         <!-- A COLUNA da direita (altura toda): no alto, as ABAS "Chat" e "Bolsa"; embaixo, o painel da aba escolhida. O chat e a bolsa têm o MESMO tamanho
              (o da coluna). A classe `aba-bolsa` do #chat diz qual está à vista. Ids usados no ui/lateral.ts, ui/chat.ts e ui/bolsa.ts. -->
-        <section id="chat" aria-label="Chat e bolsa">
+        <section id="chat" aria-label="Chat, bolsa e notas">
             <!-- O CANTO de cima à esquerda: arrastar diminui (ou aumenta) a coluna em largura e altura. Ver ui/redimensionarColuna.ts. -->
             <div id="chat-redimensionar" role="separator" aria-label="Arraste para mudar o tamanho da coluna" title="Arraste para diminuir ou aumentar a coluna (largura e altura)"></div>
             <div id="lateral-abas" role="tablist" aria-label="Painéis da coluna da direita">
@@ -411,6 +411,7 @@
                     Chat<span id="lateral-novas" hidden></span>
                 </button>
                 <button id="lateral-aba-bolsa" class="lateral-aba" role="tab" data-aba="bolsa" aria-selected="true" aria-controls="bolsa">Bolsa</button>
+                <button id="lateral-aba-notas" class="lateral-aba" role="tab" data-aba="notas" aria-selected="false" aria-controls="notas" tabindex="-1">Notas</button>
                 <button id="lateral-minimizar" type="button" title="Minimizar o chat e a bolsa" aria-label="Minimizar o chat e a bolsa" aria-expanded="true"><span class="seta">▴</span></button>
             </div>
             <!-- Painel do CHAT: mensagens de cima para baixo, a mais nova embaixo. -->
@@ -576,6 +577,17 @@
                 <!-- "Abrir bolsa": abre a bolsa em TELA CHEIA (criar e editar tokens, fichas e mapas). Fica no PÉ da bolsa do canto, fora da linha das abas e dos filtros; na tela cheia some (ela tem o botão Fechar). -->
                 <button id="bolsa-gerenciar" type="button" class="bolsa-botao-pequeno" title="Abrir a bolsa em tela cheia (criar e editar tokens e fichas) (Q)" aria-label="Abrir a bolsa em tela cheia">⤢ Abrir bolsa</button>
             </aside>
+            <!-- A aba NOTAS (06/12/2026): cartas, pergaminhos e anotações. Aqui fica a LISTA; clicar numa nota abre a JANELA da nota (#nota-janela, perto da janela da ficha). Ids usados no ui/notas.ts. -->
+            <section id="notas" aria-label="Notas">
+                <div id="notas-tela-lista">
+                    <div class="notas-topo">
+                        <label class="notas-rotulo">Nova: <select id="notas-novo-tipo" aria-label="Tipo da nota nova"></select></label>
+                        <button id="notas-criar" type="button" class="notas-botao notas-botao-principal">+ Nova nota</button>
+                    </div>
+                    <ul id="notas-lista"></ul>
+                    <p id="notas-vazio">Nenhuma nota ainda. Crie uma anotação, uma carta ou um pergaminho: começa só sua, e você escolhe se os outros podem ler.</p>
+                </div>
+            </section>
                     <!-- Painel de DADOS: uma BARRA da coluna da direita, entre as mensagens do chat e o campo de mensagem (na aba Bolsa, no pé da coluna). Clicar nela expande a caixa de dados ali mesmo (para cima). Ids usados no ui/painelDados.ts. -->
             <aside id="dados" aria-label="Dados">
                 <div class="cabecalho">
@@ -848,6 +860,42 @@
         </div>
 
         <!-- Editor de FICHA: abre ao clicar num documento da grade da aba Fichas (nome e texto; salvar sobe a versão). Janela flutuante e arrastável, sem escurecer o fundo. Ids usados no ui/editorFicha.ts. -->
+        <!-- A BARRA DO CELULAR (06/12/2026; ui/celular.ts e css/celular.css): só aparece em telas estreitas. Alterna o que ocupa a tela (Mapa, Chat, Bolsa, Notas) e abre a gaveta das ferramentas. -->
+        <nav id="barra-celular" aria-label="Navegação do celular">
+            <button type="button" data-vista="mapa" aria-pressed="true">Mapa</button>
+            <button type="button" data-vista="chat" aria-pressed="false">Chat</button>
+            <button type="button" data-vista="bolsa" aria-pressed="false">Bolsa</button>
+            <button type="button" data-vista="notas" aria-pressed="false">Notas</button>
+            <button type="button" id="celular-ferramentas" aria-pressed="false" title="Abrir as ferramentas do mapa">Ferramentas</button>
+        </nav>
+        <!-- A JANELA DA NOTA (06/12/2026; ui/notas.ts): parecida com a da ficha (arrasta-se pela barra de cima; ✕ ou Esc fecha). A FOLHA tem o visual do TIPO (anotação, carta, pergaminho)
+             na leitura E na edição: editar acontece em cima do mesmo papel (o título centralizado e o texto na mesma letra), para a nota já parecer o que vai ser. -->
+        <div id="nota-janela" hidden role="dialog" aria-modal="false" aria-label="Nota">
+            <div id="nota-janela-painel" tabindex="-1">
+                <div id="nota-janela-topo" title="Arraste para mover a janela">
+                    <span id="notas-info"></span>
+                    <button id="notas-editar" type="button" class="notas-botao notas-botao-principal">Editar</button>
+                    <button id="nota-janela-fechar" type="button" class="notas-botao" title="Fechar (Esc)" aria-label="Fechar a nota">✕</button>
+                </div>
+                <div id="nota-folha" class="nota-papel">
+                    <article id="notas-leitura"></article>
+                    <div id="notas-campos" hidden>
+                        <input id="notas-campo-titulo" class="nota-titulo" type="text" form="notas-edicao" placeholder="Título" aria-label="Título da nota" />
+                        <textarea id="notas-campo-texto" class="nota-corpo" form="notas-edicao" spellcheck="true" placeholder="Escreva aqui. # título, **negrito**, *itálico*" aria-label="Texto da nota"></textarea>
+                    </div>
+                </div>
+                <form id="notas-edicao" hidden autocomplete="off">
+                    <label class="notas-campo">Tipo <select id="notas-campo-tipo"></select></label>
+                    <label class="notas-campo">Quem vê <select id="notas-campo-acesso"></select></label>
+                    <span class="notas-dica"># título, **negrito**, *itálico*</span>
+                    <div class="notas-botoes">
+                        <button id="notas-excluir" type="button" class="notas-botao notas-botao-perigo">Apagar</button>
+                        <button id="notas-cancelar" type="button" class="notas-botao" title="Cancelar (Esc)">Cancelar</button>
+                        <button type="submit" class="notas-botao notas-botao-principal" title="Salvar (Ctrl+Enter)">Salvar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
         <div id="editor-ficha" hidden role="dialog" aria-modal="false" aria-label="Ficha">
             <div id="editor-ficha-painel">
                 <div id="editor-ficha-topo">
@@ -1329,8 +1377,15 @@ Uma vez por descanso, ilumina 9 m de raio por 1 hora.
                 setTimeout(function () { document.body.classList.add("mesa-pronta"); }, 4000);
                 marcar("bolsa", "aba-fichas", ler("tabuleirinho.bolsa.aba") === "fichas");
                 // A aba da coluna da direita ("Chat" ou "Bolsa"): sem escolha guardada, a BOLSA (a mesma regra do src/ui/lateral.ts).
-                var abaLateral = ler("tabuleirinho.lateral.aba") === "chat" ? "chat" : "bolsa";
+                var abaGuardada = ler("tabuleirinho.lateral.aba");
+                var abaLateral = abaGuardada === "chat" || abaGuardada === "notas" ? abaGuardada : "bolsa";
                 marcar("chat", "aba-bolsa", abaLateral === "bolsa");
+                marcar("chat", "aba-notas", abaLateral === "notas");
+                var botaoNotas = document.getElementById("lateral-aba-notas");
+                if (botaoNotas) {
+                    botaoNotas.setAttribute("aria-selected", String(abaLateral === "notas"));
+                    botaoNotas.tabIndex = abaLateral === "notas" ? 0 : -1;
+                }
                 var botaoBolsa = document.getElementById("lateral-aba-bolsa");
                 var botaoChat = document.getElementById("lateral-aba-chat");
                 if (botaoBolsa && botaoChat) {

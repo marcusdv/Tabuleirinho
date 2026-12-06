@@ -17,6 +17,7 @@ import { type RegistroDeMapa, type ResumoDaConta } from "../src/protocolo.ts";
 import { listaDeContas } from "./contas.ts";
 import { listaDeMapas } from "./mapas.ts";
 import { type Conexao, conexoes, enviar, erro, avisarCada, avisarTodos } from "./conexoes.ts";
+import { reenviarNotasDe } from "./notas.ts";
 import { mapaAtual, mapaDaConexao, tamanhoDoMapa, gradeDoMapa, registroComCena } from "./cenas.ts";
 import { ehFavoritoDe } from "./preferencias.ts";
 
@@ -325,6 +326,7 @@ export function atualizarPapeisConectados(): void {
             enviar(c.ws, { tipo: "papel", mestre: c.mestre });
             sincronizarVisaoDe(c.usuario, estado.tokens.filter((t) => t.copiaDe === null).map((t) => t.id), estado.fichas.map((f) => f.id));
             if (c.mestre) enviar(c.ws, { tipo: "permissoes", permissoes });
+            reenviarNotasDe(c); // (o mestre lê todas as notas; quem deixou de ser mestre perde as privadas dos outros)
         }
     }
     avisarJogadores();

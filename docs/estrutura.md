@@ -11,6 +11,7 @@ sessao.ts             o token de login guardado no navegador (localStorage ou se
 config.ts             todas as constantes (tamanho da casa, limites de zoom, ícones, menus, balão...)
 condicoes.ts          as CONDIÇÕES: o catálogo de fábrica (18) e a lista EM USO, que o mestre edita (criar, editar, excluir: `definirCondicoes`, `limparCondicao(s)`, `ordenarCondicoes`); COMPARTILHADO com o servidor, só dados, sem PixiJS
 areas.ts              COMPARTILHADO: a geometria das ÁREAS DE EFEITO (as casas que cada forma cobre, o encaixe da origem, o contorno) e a EMANAÇÃO DO TOKEN (`EmanacaoDoToken`, `limparEmanacao`); sem PixiJS
+notas.ts              (COMPARTILHADO) as NOTAS: o tipo, a limpeza do que vem de fora e as regras de quem lê, edita e exclui (o servidor decide com elas: servidor/notas.ts, `dados/notas/`)
 desenhos.ts           geometria pura dos desenhos e da régua (os desenhos em si são COMPARTILHADOS: servidor/desenhos.ts guarda `dados/desenhos.json`, um conjunto por mapa; Ctrl+Z e Ctrl+Y no main.ts) (borracha, distância, texto "4 □ = 6 m")
 dados.ts              lógica pura das rolagens (rolarDados, fórmula, detalhe); SEM imports, testável direto no Node
 limite.ts            COMPARTILHADO: o "balde que enche aos poucos" do limite anti-spam (rolagens e chat), valido no servidor
@@ -69,7 +70,9 @@ ui/
   ajudaFichas.ts      a janela "Instruções" das fichas (variáveis, recursos, rolagens, páginas, formatação, tipos de ficha, status), aberta pelo botão da aba Fichas
   confirmar.ts        a caixa de confirmar do jogo, no lugar da do navegador ("Excluir token?", "Fechar sem salvar?")
   aviso.ts            o cartão curto do canto de baixo (com botão de ação opcional: "Desfazer", "Editar token")
-  lateral.ts          as abas "Chat" e "Bolsa" da coluna da direita (e o contador de mensagens não lidas)
+  lateral.ts          as abas "Chat", "Bolsa" e "Notas" da coluna da direita (e o contador de mensagens não lidas); avisa a troca de aba (`aoMudarAba`)
+  notas.ts            a aba NOTAS (a lista) e a JANELA DA NOTA (arrastável; leitura e edição em cima do papel do tipo: anotação, carta, pergaminho)
+  celular.ts          o LAYOUT DO CELULAR (1ª etapa): a barra de baixo (Mapa / Chat / Bolsa / Notas em tela cheia) e a gaveta das ferramentas; CSS em css/celular.css
   pilha.ts            a pilha de barras da esquerda (Desenho, Área, Iniciativa e Fog: abrem PARA BAIXO e empurram as de baixo; abrir uma fecha a outra; a ORDEM é FIXA, não se arrasta mais desde 19/11/2026)
   animarPainel.ts     a animação de altura/clip das gavetas e caixas retráteis
   preferencias.ts     ler/guardar preferências no localStorage (com try/catch)
@@ -80,7 +83,7 @@ ui/
   dicaCondicao.ts     balão com a DESCRIÇÃO de uma condição (compartilhado)
   login.ts            a TELA DE LOGIN (nome + senha curta; "Entrar" ou "Criar conta" conforme o nome existe; senha provisória; `sairDaMesa`); a regra de verdade é do servidor
   statusRede.ts       a pílula de status do modo online ("● Online: Ana · Na mesa: Ana, Beto")
-servidor/              o servidor do jogo (Node + ws). Desde 17/11/2026 dividido por assunto: contas.ts (as CONTAS: nome + senha em scrypt, sessões por token, regra do mestre, trava de tentativas; `dados/contas.json`), condicoes.ts (a lista de condições da mesa em `dados/condicoes.json`), conexoes.ts (quem está ligado, enviar/avisar), visao.ts (a regra ÚNICA de "quem vê o quê": o que cada conexão recebe e pode fazer; todo aviso que depende de quem recebe passa por aqui), cenas.ts (em que mapa cada um está, `comCenaDe`, e o tamanho e a grade de cada cena em `dados/cenas.json`), preferencias.ts (favoritos por usuário em `dados/usuarios.json`), fila.ts (a fila de gravação), migracoes.ts (o `formato` de cada arquivo de dados e as conversões, num lugar só), backup.ts (o .zip da campanha); e servidor.ts (os pedidos), dados.ts (as fichas e os tokens em arquivos JSON), mapas.ts (a biblioteca de mapas: tipo e pixels lidos dos bytes, limites, arquivos em dados/mapas/) e o tsconfig próprio; importa o código compartilhado de src/
+servidor/              o servidor do jogo (Node + ws). Desde 17/11/2026 dividido por assunto: contas.ts (as CONTAS: nome + senha em scrypt, sessões por token, regra do mestre, trava de tentativas; `dados/contas.json`), condicoes.ts (a lista de condições da mesa em `dados/condicoes.json`), conexoes.ts (quem está ligado, enviar/avisar), visao.ts (a regra ÚNICA de "quem vê o quê": o que cada conexão recebe e pode fazer; todo aviso que depende de quem recebe passa por aqui), cenas.ts (em que mapa cada um está, `comCenaDe`, e o tamanho e a grade de cada cena em `dados/cenas.json`), preferencias.ts (favoritos por usuário em `dados/usuarios.json`), fila.ts (a fila de gravação), migracoes.ts (o `formato` de cada arquivo de dados e as conversões, num lugar só), backup.ts (o .zip da campanha), notas.ts (as NOTAS: `dados/notas/<id>.json` e quem recebe cada uma); e servidor.ts (os pedidos), dados.ts (as fichas e os tokens em arquivos JSON), mapas.ts (a biblioteca de mapas: tipo e pixels lidos dos bytes, limites, arquivos em dados/mapas/) e o tsconfig próprio; importa o código compartilhado de src/
 dados/                 a pasta do DONO DO SERVIDOR (fichas/, tokens/, pecas/, grupos/ e o arquivo mesa.json): as PASTAS vão no git e no pacote, o CONTEÚDO nunca (ver .gitignore e "Fichas = DOCUMENTOS")
 vite.config.ts        no desenvolvimento, o Vite repassa /ws ao servidor
 public/images/condicoes/   ícones PNG 256×256 das condições (o nome do arquivo é o id da condição)

@@ -215,6 +215,9 @@ import { cabecalhoDaSessao, lerSessao, modoOnline, type Sessao } from "./sessao"
 import { entrarNaMesa, sairDaMesa, validarSessao } from "./ui/login";
 import { criarChat } from "./ui/chat";
 import { criarLateral } from "./ui/lateral";
+import { criarNotas } from "./ui/notas";
+import { criarCelular } from "./ui/celular";
+import { mudarNota, novaNota, type Nota } from "./notas";
 import { criarAviso } from "./ui/aviso";
 import { criarModalAcao } from "./ui/modalAcao";
 import { criarModalAcoes } from "./ui/modalAcoes";
@@ -468,6 +471,43 @@ async function iniciar(): Promise<void> {
     // A COLUNA da direita tem duas abas, "Chat" e "Bolsa" (ver ui/lateral.ts). O chat e a lateral dependem um do outro: cada um recebe uma função que só
     // roda depois de os dois existirem.
     const lateral = criarLateral({ aoMostrarChat: () => chat.mostrou() });
+    criarCelular(lateral); // (o layout do celular: a barra de baixo e a gaveta das ferramentas; no computador não aparece)
+    let meuUsuario: string | null = null; // o id de usuário desta pessoa (o servidor o manda ao entrar; declarado aqui em cima porque as notas o leem já na criação)
+    // A aba NOTAS (06/12/2026): online, cada pedido vai ao SERVIDOR e a nota volta pelo evento "nota" (nada muda antes); no modo local, as notas vivem só nesta aba do navegador.
+    let notasLocais: Nota[] = [];
+    let proximaNotaLocal = 1;
+    const quemNasNotas = () => ({ usuario: meuUsuario ?? "local", mestre: estado.mestre });
+    const notas = criarNotas({
+        quem: quemNasNotas,
+        aoCriar(tipo) {
+            if (rede?.ativa) return rede.enviar({ tipo: "criar_nota", tipoNota: tipo });
+            const nota = novaNota(proximaNotaLocal++, tipo, estado.mestre ? null : "local", "", Date.now());
+            notasLocais.push(nota);
+            notas.receber(nota);
+        },
+        aoSalvar(id, mudancas) {
+            if (rede?.ativa)
+                return rede.enviar({
+                    tipo: "editar_nota",
+                    id,
+                    ...(mudancas.titulo !== undefined && { titulo: mudancas.titulo }),
+                    ...(mudancas.tipo !== undefined && { tipoNota: mudancas.tipo }),
+                    ...(mudancas.texto !== undefined && { texto: mudancas.texto }),
+                    ...(mudancas.acesso !== undefined && { acesso: mudancas.acesso }),
+                });
+            const atual = notasLocais.find((n) => n.id === id);
+            if (!atual) return;
+            const feito = mudarNota(atual, mudancas, quemNasNotas(), Date.now());
+            if (!feito.ok) return aviso.mostrar(feito.erro, { duracaoMs: TEMPO_AVISO_MAPA_MS });
+            notasLocais = notasLocais.map((n) => (n.id === id ? feito.nota : n));
+            notas.receber(feito.nota);
+        },
+        aoExcluir(id) {
+            if (rede?.ativa) return rede.enviar({ tipo: "excluir_nota", id });
+            notasLocais = notasLocais.filter((n) => n.id !== id);
+            notas.remover(id);
+        },
+    });
     // O chat (coluna da direita). Local: enviar guarda a mensagem no estado e refaz a lista. Online: o servidor cria e avisa.
     const chat = criarChat({
         visivel: () => lateral.chatVisivel(),
@@ -1642,7 +1682,6 @@ async function iniciar(): Promise<void> {
 
     // A aba MAPAS da bolsa (a biblioteca de mapas do servidor; só o MESTRE envia, troca e apaga). Sem servidor (modo local) ela só explica. Quem barra de verdade é o servidor: aqui só se decide o que mostrar.
     // A aba "Jogadores" e a janela "Compartilhar" (só do mestre): os pedidos vão ao servidor, que confere o papel de novo e devolve o documento de permissões.
-    let meuUsuario: string | null = null; // o id de usuário desta pessoa (o servidor o manda ao entrar)
     const jogadores = criarJogadores({
         aoDefinirMestre: (usuario, mestre) => rede?.enviar({ tipo: "definir_mestre", usuario, mestre }),
         aoDefinirLimites: (tokens, fichas) => rede?.enviar({ tipo: "definir_limites", tokens, fichas }),
@@ -2800,6 +2839,7 @@ async function iniciar(): Promise<void> {
                     aplicarPapel();
                     barra.aplicarGradeDaMesa(definirGradeDaMesa(evento.grade)); // a espessura e a cor da grade também são da mesa (depois do `mestre`: os controles dependem dele)
                     definirPastas(evento.pastas ?? []); // (as PASTAS da bolsa que esta pessoa vê)
+                    notas.receberTodas(evento.notas ?? []); // (as NOTAS que esta pessoa pode ler)
                     definirBiblioteca(evento.mapas);
                     void trocarMapa(evento.mapa); // (baixa a imagem e só então a põe; até lá o mapa de antes continua à vista)
                     mostrarSemPermissao(evento.semPermissao === true);
@@ -2911,6 +2951,7 @@ async function iniciar(): Promise<void> {
                 case "papel":
                     estado.mestre = evento.mestre; // foi promovido ou rebaixado
                     aplicarPapel();
+                    notas.atualizar(); // (os botões das notas mudam com o papel)
                     aviso.mostrar(evento.mestre ? "Você agora é mestre." : "Você deixou de ser mestre.", {
                         duracaoMs: TEMPO_AVISO_MAPA_MS,
                     });
@@ -2957,6 +2998,12 @@ async function iniciar(): Promise<void> {
                     return;
                 case "ficha_excluida":
                     removerFichaDoJogo(evento.id);
+                    return;
+                case "nota":
+                    notas.receber(evento.nota);
+                    return;
+                case "nota_excluida":
+                    notas.remover(evento.id);
                     return;
                 case "ficha_editada":
                     receberFicha(evento.ficha); // já está gravada no disco do servidor (com a versão nova)

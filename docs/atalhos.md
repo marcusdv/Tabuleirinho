@@ -21,6 +21,9 @@ Atalhos de uma letra só moram em `src/ui/atalhos.ts` (não valem enquanto se di
 
 | Tecla | O que faz | Onde |
 |---|---|---|
+| **Esc** (janela da nota) | Lendo: fecha a janela. Editando: cancela sem salvar | `ui/notas.ts` |
+| **Ctrl+Enter** (janela da nota, editando) | Salva a nota | `ui/notas.ts` |
+| **← →** nas abas da coluna (Chat, Bolsa, Notas) | Passa para a aba vizinha (dá a volta) | `ui/lateral.ts` |
 | **Ctrl+A** | Seleciona tudo na bolsa em tela cheia | `ui/bolsa.ts` |
 | **Esc** | Na bolsa em tela cheia: limpa a pesquisa, depois a seleção, depois fecha | `ui/bolsa.ts` |
 | **Ctrl+S** | Salva a ficha aberta | `ui/editorFicha.ts` |
@@ -53,7 +56,7 @@ Atalhos de uma letra só moram em `src/ui/atalhos.ts` (não valem enquanto se di
 
 ### Toque (celular)
 
-Um dedo arrastando o espaço vazio move a visão. Com uma ferramenta ligada o dedo é dela (volte a Mover pelo ponteiro do Acesso rápido). Zoom por pinça e dois dedos: ainda não existem.
+Um dedo arrastando o espaço vazio move a visão. Com uma ferramenta ligada o dedo é dela (volte a Mover pelo ponteiro do Acesso rápido). Desde 06/12/2026 (`tabuleiro/interacao.ts`): **pinça** = zoom (o ponto entre os dedos fica parado); **dois dedos** arrastando = move a visão; **segurar um dedo parado** (0,55 s) = **botão direito** ali (menu do mapa no vazio, menu do token em cima de um token). No celular, a **barra de baixo** alterna Mapa / Chat / Bolsa / Notas e o botão **Ferramentas** abre a pilha da esquerda (`ui/celular.ts`).
 
 ## Ideias para depois (ainda NÃO feitas)
 

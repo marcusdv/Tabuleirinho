@@ -13,6 +13,7 @@
 @import "./css/pilha.css" layer(componentes); /* A PILHA DE BARRAS da esquerda: zoom rápido, gavetas, aviso do canto, setas de recolher, controles e a calibragem da grade. */
 @import "./css/painelDesenho.css" layer(componentes); /* O painel de DESENHO (esquerda). */
 @import "./css/chatColuna.css" layer(componentes); /* O CHAT: a coluna fixa da direita, as abas Chat/Bolsa e o aviso de mensagens não lidas. */
+@import "./css/notas.css" layer(componentes); /* A aba NOTAS da coluna (lista, leitura com o papel do tipo, edição). */
 @import "./css/dados.css" layer(componentes); /* O painel de DADOS (no pé da coluna) e o comportamento da coluna em janelas estreitas e no celular. */
 @import "./css/chatMensagens.css" layer(componentes); /* As MENSAGENS do chat: cartões de rolagem (dados e ficha), peças em forma de dado, lista e campo de enviar. */
 @import "./css/canto.css" layer(componentes); /* O canto inferior direito (calibragem) e o conteúdo criado pelo app. */
@@ -45,4 +46,5 @@
 @import "./css/seletorDeCor.css" layer(componentes); /* o seletor de cor próprio, com a transparência dentro da caixa */
 @import "./css/modoTeste.css" layer(componentes); /* o aviso "Modo teste" no alto da tela (só no modo local, sem servidor) */
 @import "./css/estados.css" layer(estados); /* os modos que precisam vencer (abas da bolsa, ficha minimizada, celular...) */
+@import "./css/celular.css" layer(estados); /* o LAYOUT DO CELULAR (barra de baixo, gaveta das ferramentas, painéis em tela cheia) */
 @import "./css/utilitarios.css" layer(utilitarios); /* [hidden] e o que é só do mestre */

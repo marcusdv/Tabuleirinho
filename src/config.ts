@@ -48,7 +48,7 @@ export const CHAVE_PASTAS_FICHAS = "tabuleirinho.bolsa.pastas.fichas"; // idem n
 export const CHAVE_ORDEM_TOKENS = "tabuleirinho.bolsa.ordem.tokens"; // a ordem escolhida na aba Tokens (ver ORDENS em ui/bolsa.ts)
 export const CHAVE_ORDEM_FICHAS = "tabuleirinho.bolsa.ordem.fichas"; // idem na aba Fichas
 export const CHAVE_STATUS_AJUDA = "tabuleirinho.status.ajuda.v2"; // "1" = a pessoa deixou à MOSTRA as instruções dos status (o "?"); sem escolha guardada: OCULTAS (pedido do dono; a chave é nova de propósito: a escolha antiga, de quando o padrão era à mostra, não vale mais)
-export const CHAVE_ABA_LATERAL = "tabuleirinho.lateral.aba"; // "chat" ou "bolsa": a aba da coluna da direita (sem escolha guardada: "bolsa"; o index.html repete a regra)
+export const CHAVE_ABA_LATERAL = "tabuleirinho.lateral.aba"; // "chat", "bolsa" ou "notas": a aba da coluna da direita (sem escolha guardada: "bolsa"; o index.html repete a regra)
 export const CHAVE_COLUNA_MINIMIZADA = "tabuleirinho.lateral.minimizada"; // "1" = a coluna da direita (chat e bolsa) está minimizada: só sobra a linha das abas (sem escolha guardada: aberta)
 export const CHAVE_DADOS_RECOLHIDO = "tabuleirinho.dados.recolhido"; // "1" = a barra de dados está recolhida, "0" = aberta (sem valor: abre, salvo em janela baixa)
 // (O index.html repete estas chaves num script que roda ANTES da primeira pintura: se mudar uma aqui, mude lá também.)
@@ -371,3 +371,18 @@ export const ALTURA_MIN_PAINEL = 140;
 export const ALTURA_MAX_BALAO = 260;
 // Altura mínima (px) que o balão mantém ao se espremer para caber acima ou abaixo do token.
 export const ALTURA_MIN_BALAO = 90;
+
+// ---------------------------------------------------------------------
+// ABA DE NOTAS (06/12/2026): cartas, pergaminhos e anotações (ver src/notas.ts)
+// ---------------------------------------------------------------------
+export const MAX_TITULO_NOTA = 80; // caracteres do título de uma nota
+export const MAX_TEXTO_NOTA = 20000; // caracteres do texto de uma nota (a ficha aceita 25000)
+export const LIMITE_NOTAS_POR_JOGADOR = 30; // quantas notas um jogador pode ter (o mestre não tem limite)
+export const TAMANHO_MAX_ARQUIVO_NOTA = 98304; // bytes (96 KB): ao ligar, o servidor ignora arquivos de nota maiores (20000 caracteres valem até ~60 KB em UTF-8)
+
+// ---------------------------------------------------------------------
+// CELULAR (06/12/2026, 1ª etapa do layout do celular: ver ui/celular.ts e os gestos em tabuleiro/interacao.ts)
+// ---------------------------------------------------------------------
+export const LARGURA_MAX_CELULAR = 700; // px: até esta largura vale o layout de celular (o CSS repete o número no @media)
+export const MS_SEGURAR_TOQUE = 550; // segurar o dedo parado por este tempo no mapa = botão DIREITO (menu do mapa ou do token)
+export const PX_TOLERANCIA_SEGURAR = 10; // se o dedo andar mais que isto, não é "segurar" (é arrastar)
