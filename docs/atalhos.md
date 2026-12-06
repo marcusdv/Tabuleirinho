@@ -9,6 +9,8 @@ Atalhos de uma letra só moram em `src/ui/atalhos.ts` (não valem enquanto se di
 |---|---|---|
 | **R** | Liga a régua; de novo, volta a Mover | `ui/atalhos.ts` |
 | **A** | Liga a ferramenta de **Área** (com a última forma escolhida); de novo, volta a Mover | `ui/atalhos.ts` |
+| **1** a **9** (fila de cima ou teclado numérico) | Rola o espaço com esse número da **barra de acesso rápido** (rolagens), no pé do mapa: rolagem livre. Espaço vazio: nada | `ui/atalhos.ts`, `ui/acessoRapido.ts` |
+| **Shift + 1** a **9** | O mesmo, como **rolagem de mestre** (secreta) | `ui/atalhos.ts`, `ui/acessoRapido.ts` |
 | **Q** | Abre a bolsa em tela cheia (mesmo com a aba "Chat" à frente: a coluna troca sozinha para a "Bolsa"); de novo, fecha | `ui/atalhos.ts` |
 | **← ↑ → ↓** | Move a visão **1 casa** por toque, no sentido da seta (segurar repete). Só com o foco no mapa (não num campo, botão ou janela) | `tabuleiro/interacao.ts` |
 | **Espaço** (segurado) + botão esquerdo | Arrasta a tela | `tabuleiro/interacao.ts` |
@@ -23,7 +25,6 @@ Atalhos de uma letra só moram em `src/ui/atalhos.ts` (não valem enquanto se di
 |---|---|---|
 | **Esc** (janela da nota) | Lendo: fecha a janela. Editando: cancela sem salvar | `ui/notas.ts` |
 | **Ctrl+Enter** (janela da nota, editando) | Salva a nota | `ui/notas.ts` |
-| **← →** nas abas da coluna (Chat, Bolsa, Notas) | Passa para a aba vizinha (dá a volta) | `ui/lateral.ts` |
 | **Ctrl+A** | Seleciona tudo na bolsa em tela cheia | `ui/bolsa.ts` |
 | **Esc** | Na bolsa em tela cheia: limpa a pesquisa, depois a seleção, depois fecha | `ui/bolsa.ts` |
 | **Ctrl+S** | Salva a ficha aberta | `ui/editorFicha.ts` |
@@ -52,11 +53,15 @@ Atalhos de uma letra só moram em `src/ui/atalhos.ts` (não valem enquanto se di
 | **Direito** com uma área sendo posicionada | Cancela a área (o menu não abre) |
 | **Arrastar o número** (ou um dado) de uma rolagem do chat até um token | Dano no token (com `{cura}`, cura). Solto num token que faz parte de uma **seleção de 2 ou mais**, vale para **todos os selecionados** (todos crescem enquanto se arrasta; uma frase por token no chat; quem não tem o status é pulado) | `ui/chat.ts`, `main.ts` |
 | **Duplo clique** no **ícone de um token** numa mensagem do chat (rolagem feita pela ficha aberta por esse token) | Abre a ficha do token, se a pessoa tiver acesso a ela (senão, um aviso explica) | `ui/chat.ts`, `main.ts` (`abrirFichaDoToken`) |
-| **Direito** num dado do painel de **Dados**, ou numa **rolagem/cartão da ficha** (no texto, nos nomes coloridos ou na lista lateral) | Menu de rolagem (mestre e jogador): **Rolagem de mestre** (a 1ª; secreta: só o mestre e quem rolou veem, com a cara "secreta" e o marcador "Secreta" no chat) ou **Rolagem livre** (todos veem) | `ui/menuRolagem.ts`, `ui/painelDados.ts`, `ui/editorFicha.ts` |
+| **Direito** num dado do painel de **Dados**, ou numa **rolagem/cartão da ficha** (no texto, nos nomes coloridos ou na lista lateral) | Menu de rolagem (mestre e jogador): **Rolagem de mestre** (a 1ª; secreta: só o mestre e quem rolou veem, com a cara "secreta" e o marcador "Secreta" no chat) ou **Rolagem livre** (todos veem). Numa **rolagem da ficha** (não nos cartões nem nos dados), um 3º item: **Adicionar ao acesso rápido** (vai para o 1º espaço vazio da barra; até 9) ou **Tirar do acesso rápido** | `ui/menuRolagem.ts`, `ui/painelDados.ts`, `ui/editorFicha.ts` |
+| **Clique** num espaço da **barra de acesso rápido** (pé do mapa) | Rolagem livre daquela rolagem da ficha. **Shift + clique**: rolagem de mestre. **Direito**: menu de rolagem, **Tirar do acesso rápido** (o espaço fica vazio; os outros não mudam de número), a **Cor** do espaço (cores fixas, mesma transparência) e o **Ícone** (os dos pings, no canto de cima à direita) | `ui/acessoRapido.ts` |
+| **Clique** na **seta** da ponta esquerda da barra de acesso rápido | Oculta a barra (sobra só a seta) ou a mostra de novo; o navegador lembra. Oculta, as teclas 1 a 9 continuam rolando | `ui/acessoRapido.ts` |
+| **Arrastar** um espaço da barra de acesso rápido até outro | Troca os dois de lugar (o número e a tecla ficam com o lugar); num espaço vazio, a rolagem só muda de lugar | `ui/acessoRapido.ts` |
+| **Clique** no botão **"Rolar <próxima>"** de um cartão de rolagem no chat (rolagens ENCADEADAS: `(Ataque)[..](Dano)[..]` coladas na ficha) | Rola a próxima da corrente, com o mesmo token e do mesmo jeito (de mestre ou livre) da que a criou | `ui/chat.ts`, `main.ts` (`rolarRolagemDeFicha`) |
 
 ### Toque (celular)
 
-Um dedo arrastando o espaço vazio move a visão. Com uma ferramenta ligada o dedo é dela (volte a Mover pelo ponteiro do Acesso rápido). Desde 06/12/2026 (`tabuleiro/interacao.ts`): **pinça** = zoom (o ponto entre os dedos fica parado); **dois dedos** arrastando = move a visão; **segurar um dedo parado** (0,55 s) = **botão direito** ali (menu do mapa no vazio, menu do token em cima de um token). No celular, a **barra de baixo** alterna Mapa / Chat / Bolsa / Notas e o botão **Ferramentas** abre a pilha da esquerda (`ui/celular.ts`).
+Um dedo arrastando o espaço vazio move a visão. Com uma ferramenta ligada o dedo é dela (volte a Mover pelo ponteiro do Acesso rápido das FERRAMENTAS, abaixo do zoom; não confundir com a barra de acesso rápido das ROLAGENS, no pé do mapa). Desde 06/12/2026 (`tabuleiro/interacao.ts`): **pinça** = zoom (o ponto entre os dedos fica parado); **dois dedos** arrastando = move a visão; **segurar um dedo parado** (0,55 s) = **botão direito** ali (menu do mapa no vazio, menu do token em cima de um token). No celular, a **barra de baixo** alterna Mapa / Chat / Bolsa (as Notas são uma subaba da Bolsa) e o botão **Ferramentas** abre a pilha da esquerda (`ui/celular.ts`).
 
 ## Ideias para depois (ainda NÃO feitas)
 

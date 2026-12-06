@@ -1,7 +1,7 @@
 // Teste e2e: a aba NOTAS e a JANELA DA NOTA (06/12/2026). Rodar: npm run test:e2e -- notas
 // (precisa do servidor: npm run dev). Modo local (sem servidor do jogo): as notas vivem só nesta aba do navegador.
 //
-// A aba "Notas" da coluna mostra a lista; "+ Nova nota" cria uma e abre a JANELA já na edição, EM CIMA DO PAPEL do tipo (a folha tem a classe do tipo
+// A subaba "Notas" da BOLSA mostra a lista; "+ Nova nota" cria uma e abre a JANELA já na edição, EM CIMA DO PAPEL do tipo (a folha tem a classe do tipo
 // também na edição). Trocar o tipo na edição troca o papel na hora. Salvar volta à leitura com o texto formatado; Esc fecha a janela.
 import { abrirPagina, lancar, ok, terminar } from "./ajuda.mjs";
 
@@ -11,9 +11,9 @@ const erros = [];
 p.on("pageerror", (e) => erros.push(String(e)));
 await abrirPagina(p);
 
-// 1) a aba Notas: a lista vazia com o aviso
-await p.click("#lateral-aba-notas");
-ok("1a) clicar em 'Notas' mostra o painel de notas (e esconde a bolsa)", (await p.locator("#notas").isVisible()) && !(await p.locator("#bolsa").isVisible()));
+// 1) a subaba Notas da bolsa: a lista vazia com o aviso
+await p.click("#bolsa-aba-notas");
+ok("1a) clicar em 'Notas' (na bolsa) mostra a lista de notas e esconde os tokens", (await p.locator("#notas").isVisible()) && (await p.locator("#bolsa-conteudo").isHidden()));
 ok("1b) sem notas, aparece o aviso de lista vazia", await p.locator("#notas-vazio").isVisible());
 
 // 2) criar uma CARTA: a janela abre na edição, com o papel da carta
@@ -36,12 +36,28 @@ ok("4a) a leitura mostra o título", (await p.locator("#notas-leitura .nota-titu
 ok("4b) o texto sai formatado (# vira título, ** vira negrito)", (await p.locator("#notas-leitura h3").innerText()) === "Ilha" && (await p.locator("#notas-leitura strong").innerText()) === "X");
 ok("4c) a lista mostra a nota com o tipo novo", (await p.locator("#notas-lista .nota-item").count()) === 1 && (await p.locator("#notas-lista .nota-item-info").innerText()).startsWith("Pergaminho"));
 
+// 4d) a lista de JOGADORES (um a um) aparece na edição
+await p.click("#notas-editar");
+ok("4d) na edição aparece a caixa 'Jogadores (um a um)'", await p.locator("#notas-pessoas").isVisible());
+await p.click("#notas-cancelar");
+
 // 5) Esc fecha a janela
 await p.locator("#nota-janela-painel").focus();
 await p.keyboard.press("Escape");
 ok("5) Esc fecha a janela da nota", await p.locator("#nota-janela").isHidden());
 
-ok("6) nenhum erro de JavaScript durante o teste", erros.length === 0, erros.join(" | "));
+// 6) o botão FILTROS da bolsinha: esconde a pesquisa e a linha de ordem/grupos, e o navegador lembra ao recarregar
+await p.click("#bolsa-aba-tokens");
+ok("6a) com os filtros à vista, a pesquisa aparece", await p.locator("#bolsa-busca").isVisible());
+await p.click("#bolsa-filtros-botao");
+ok("6b) 'Filtros' esconde a pesquisa e a linha de ordem/grupos", (await p.locator("#bolsa-busca").isHidden()) && (await p.locator("#bolsa-organizar").isHidden()));
+await p.reload();
+await p.waitForFunction(() => window.__tabuleirinho?.pronto);
+ok("6c) depois de recarregar, os filtros continuam escondidos", (await p.locator("#bolsa-busca").isHidden()) && (await p.locator("#bolsa-filtros-botao").getAttribute("aria-pressed")) === "false");
+await p.click("#bolsa-filtros-botao");
+ok("6d) clicar de novo mostra os filtros", await p.locator("#bolsa-busca").isVisible());
+
+ok("7) nenhum erro de JavaScript durante o teste", erros.length === 0, erros.join(" | "));
 const codigo = terminar(erros);
 await navegador.close();
 process.exitCode = codigo;

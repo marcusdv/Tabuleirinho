@@ -403,7 +403,7 @@
 
         <!-- A COLUNA da direita (altura toda): no alto, as ABAS "Chat" e "Bolsa"; embaixo, o painel da aba escolhida. O chat e a bolsa têm o MESMO tamanho
              (o da coluna). A classe `aba-bolsa` do #chat diz qual está à vista. Ids usados no ui/lateral.ts, ui/chat.ts e ui/bolsa.ts. -->
-        <section id="chat" aria-label="Chat, bolsa e notas">
+        <section id="chat" aria-label="Chat e bolsa">
             <!-- O CANTO de cima à esquerda: arrastar diminui (ou aumenta) a coluna em largura e altura. Ver ui/redimensionarColuna.ts. -->
             <div id="chat-redimensionar" role="separator" aria-label="Arraste para mudar o tamanho da coluna" title="Arraste para diminuir ou aumentar a coluna (largura e altura)"></div>
             <div id="lateral-abas" role="tablist" aria-label="Painéis da coluna da direita">
@@ -411,7 +411,6 @@
                     Chat<span id="lateral-novas" hidden></span>
                 </button>
                 <button id="lateral-aba-bolsa" class="lateral-aba" role="tab" data-aba="bolsa" aria-selected="true" aria-controls="bolsa">Bolsa</button>
-                <button id="lateral-aba-notas" class="lateral-aba" role="tab" data-aba="notas" aria-selected="false" aria-controls="notas" tabindex="-1">Notas</button>
                 <button id="lateral-minimizar" type="button" title="Minimizar o chat e a bolsa" aria-label="Minimizar o chat e a bolsa" aria-expanded="true"><span class="seta">▴</span></button>
             </div>
             <!-- Painel do CHAT: mensagens de cima para baixo, a mais nova embaixo. -->
@@ -424,6 +423,9 @@
             <aside id="bolsa" aria-label="Bolsa de tokens">
                 <div class="bolsa-topo">
                     <span class="bolsa-titulo">Bolsa</span>
+                    <!-- FILTROS (06/12/2026, pedido do dono): só um ÍCONE (o funil), como o 📁 das pastas, no topo da área dos tokens e das fichas, à esquerda da pesquisa.
+                         Mostra ou esconde a pesquisa, a ordem, os favoritos e os grupos da bolsinha (abas Tokens e Fichas). O navegador lembra (ui/bolsa.ts). -->
+                    <button id="bolsa-filtros-botao" type="button" aria-pressed="true" aria-controls="bolsa-organizar" aria-label="Mostrar ou esconder os filtros"><span class="icone-svg icone-filtro" aria-hidden="true"></span></button>
                     <!-- Pesquisa as fichas pelo nome (ou pelo tamanho, ex.: 3x3). -->
                     <input type="search" id="bolsa-busca" placeholder="Pesquisar token…" aria-label="Pesquisar token" autocomplete="off" />
                     <!-- A pesquisa da aba FICHAS: é outro campo, independente da dos tokens (cada aba tem o seu texto e o seu filtro). -->
@@ -456,6 +458,8 @@
                     <div id="bolsa-abas" role="tablist" aria-label="Seções da bolsa">
                         <button id="bolsa-aba-tokens" class="bolsa-aba" role="tab" data-aba="tokens" aria-selected="true" aria-controls="bolsa-conteudo">Tokens</button>
                         <button id="bolsa-aba-fichas" class="bolsa-aba" role="tab" data-aba="fichas" aria-selected="false" aria-controls="bolsa-fichas" tabindex="-1">Fichas</button>
+                        <!-- Subaba NOTAS (06/12/2026): para todos, na bolsinha e na tela cheia. -->
+                        <button id="bolsa-aba-notas" class="bolsa-aba" role="tab" data-aba="notas" aria-selected="false" aria-controls="notas" tabindex="-1">Notas</button>
                         <!-- Aba STATUS (só do mestre, e só na bolsa em TELA CHEIA, como a Condições): os status da mesa (as barras dos tokens: HP, mana...). Pedido do dono, 06/12/2026. -->
                         <button id="bolsa-aba-status" class="bolsa-aba so-mestre" role="tab" data-aba="status" aria-selected="false" aria-controls="bolsa-status-aba" tabindex="-1">Status</button>
                         <button id="bolsa-aba-mapas" class="bolsa-aba so-mestre" role="tab" data-aba="mapas" aria-selected="false" aria-controls="bolsa-mapas" tabindex="-1">Mapas</button>
@@ -574,20 +578,20 @@
                         <span id="bolsa-limites-salvo" role="status" aria-live="polite" hidden>✓ Salvo</span>
                     </div>
                 </section>
+                <!-- A subaba NOTAS da bolsa (06/12/2026; pedido do dono: "uma subaba da bolsinha"): cartas, pergaminhos e anotações. Aqui fica a LISTA; clicar numa nota abre a JANELA da nota (#nota-janela, perto da janela da ficha). Ids usados no ui/notas.ts. -->
+                <section id="notas" aria-label="Notas">
+                    <div id="notas-tela-lista">
+                        <div class="notas-topo">
+                            <label class="notas-rotulo">Nova: <select id="notas-novo-tipo" aria-label="Tipo da nota nova"></select></label>
+                            <button id="notas-criar" type="button" class="notas-botao notas-botao-principal">+ Nova nota</button>
+                        </div>
+                        <ul id="notas-lista"></ul>
+                        <p id="notas-vazio">Nenhuma nota ainda. Crie uma anotação, uma carta ou um pergaminho: começa só sua, e você escolhe se os outros podem ler.</p>
+                    </div>
+                </section>
                 <!-- "Abrir bolsa": abre a bolsa em TELA CHEIA (criar e editar tokens, fichas e mapas). Fica no PÉ da bolsa do canto, fora da linha das abas e dos filtros; na tela cheia some (ela tem o botão Fechar). -->
                 <button id="bolsa-gerenciar" type="button" class="bolsa-botao-pequeno" title="Abrir a bolsa em tela cheia (criar e editar tokens e fichas) (Q)" aria-label="Abrir a bolsa em tela cheia">⤢ Abrir bolsa</button>
             </aside>
-            <!-- A aba NOTAS (06/12/2026): cartas, pergaminhos e anotações. Aqui fica a LISTA; clicar numa nota abre a JANELA da nota (#nota-janela, perto da janela da ficha). Ids usados no ui/notas.ts. -->
-            <section id="notas" aria-label="Notas">
-                <div id="notas-tela-lista">
-                    <div class="notas-topo">
-                        <label class="notas-rotulo">Nova: <select id="notas-novo-tipo" aria-label="Tipo da nota nova"></select></label>
-                        <button id="notas-criar" type="button" class="notas-botao notas-botao-principal">+ Nova nota</button>
-                    </div>
-                    <ul id="notas-lista"></ul>
-                    <p id="notas-vazio">Nenhuma nota ainda. Crie uma anotação, uma carta ou um pergaminho: começa só sua, e você escolhe se os outros podem ler.</p>
-                </div>
-            </section>
                     <!-- Painel de DADOS: uma BARRA da coluna da direita, entre as mensagens do chat e o campo de mensagem (na aba Bolsa, no pé da coluna). Clicar nela expande a caixa de dados ali mesmo (para cima). Ids usados no ui/painelDados.ts. -->
             <aside id="dados" aria-label="Dados">
                 <div class="cabecalho">
@@ -860,12 +864,17 @@
         </div>
 
         <!-- Editor de FICHA: abre ao clicar num documento da grade da aba Fichas (nome e texto; salvar sobe a versão). Janela flutuante e arrastável, sem escurecer o fundo. Ids usados no ui/editorFicha.ts. -->
-        <!-- A BARRA DO CELULAR (06/12/2026; ui/celular.ts e css/celular.css): só aparece em telas estreitas. Alterna o que ocupa a tela (Mapa, Chat, Bolsa, Notas) e abre a gaveta das ferramentas. -->
+        <!-- O ACESSO RÁPIDO (06/12/2026; ui/acessoRapido.ts, css/acessoRapido.css): uma BARRA DE HABILIDADES no pé do mapa, com 9 espaços numerados (teclas 1 a 9). -->
+        <!-- O botão da seta OCULTA a barra (sobra só ele), como as gavetas da pilha e a coluna da direita; a escolha fica guardada no navegador. -->
+        <div id="acesso-rapido">
+            <button id="acesso-rapido-alternar" type="button" title="Ocultar a barra de acesso rápido" aria-label="Ocultar a barra de acesso rápido" aria-expanded="true" aria-controls="acesso-rapido-espacos"><span class="seta" aria-hidden="true">▴</span></button>
+            <div id="acesso-rapido-espacos" role="toolbar" aria-label="Acesso rápido: rolagens favoritas (teclas 1 a 9)"></div>
+        </div>
+        <!-- A BARRA DO CELULAR (06/12/2026; ui/celular.ts e css/celular.css): só aparece em telas estreitas. Alterna o que ocupa a tela (Mapa, Chat, Bolsa; as Notas são uma subaba da Bolsa) e abre a gaveta das ferramentas. -->
         <nav id="barra-celular" aria-label="Navegação do celular">
             <button type="button" data-vista="mapa" aria-pressed="true">Mapa</button>
             <button type="button" data-vista="chat" aria-pressed="false">Chat</button>
             <button type="button" data-vista="bolsa" aria-pressed="false">Bolsa</button>
-            <button type="button" data-vista="notas" aria-pressed="false">Notas</button>
             <button type="button" id="celular-ferramentas" aria-pressed="false" title="Abrir as ferramentas do mapa">Ferramentas</button>
         </nav>
         <!-- A JANELA DA NOTA (06/12/2026; ui/notas.ts): parecida com a da ficha (arrasta-se pela barra de cima; ✕ ou Esc fecha). A FOLHA tem o visual do TIPO (anotação, carta, pergaminho)
@@ -888,6 +897,12 @@
                     <label class="notas-campo">Tipo <select id="notas-campo-tipo"></select></label>
                     <label class="notas-campo">Quem vê <select id="notas-campo-acesso"></select></label>
                     <span class="notas-dica"># título, **negrito**, *itálico*</span>
+                    <!-- JOGADORES INDIVIDUAIS (06/12/2026): o dono ou o mestre passa a nota para um jogador (Lê ou Edita), somado ao "Quem vê". -->
+                    <fieldset id="notas-pessoas">
+                        <legend>Jogadores (um a um)</legend>
+                        <div id="notas-pessoas-lista"></div>
+                        <p id="notas-pessoas-vazio">Nenhum outro jogador conhecido ainda (aparecem os que já entraram na mesa).</p>
+                    </fieldset>
                     <div class="notas-botoes">
                         <button id="notas-excluir" type="button" class="notas-botao notas-botao-perigo">Apagar</button>
                         <button id="notas-cancelar" type="button" class="notas-botao" title="Cancelar (Esc)">Cancelar</button>
@@ -999,6 +1014,7 @@
                     <button type="button" data-ir="ajuda-sec-rolagens">Rolagens</button>
                     <button type="button" data-ir="ajuda-sec-recomendadas">Variáveis recomendadas</button>
                     <button type="button" data-ir="ajuda-sec-cura-e-dano">Cura e dano</button>
+                    <button type="button" data-ir="ajuda-sec-encadeadas">Rolagens encadeadas</button>
                     <button type="button" data-ir="ajuda-sec-cartoes">Cartões</button>
                     <button type="button" data-ir="ajuda-sec-paginas">Páginas</button>
                     <button type="button" data-ir="ajuda-sec-formatacao">Formatação</button>
@@ -1049,6 +1065,7 @@
                         <li>a caixa da <b>Iniciativa</b>: é incluído na iniciativa;</li>
                         <li>os <b>dados</b> do resultado também podem ser arrastados.</li>
                     </ul>
+                    <p class="ajuda-dica"><b>Dica:</b> acesso rápido. Clique com o <b>botão direito</b> numa rolagem e escolha <b>Adicionar ao acesso rápido</b>: ela vai para a <b>barra de acesso rápido</b>, no pé do mapa (9 espaços), para rolar sem abrir a ficha. Clique no espaço ou aperte a <b>tecla do número</b> (1 a 9) para rolar; com <b>Shift</b>, é rolagem de mestre; botão direito no espaço para mais opções (inclusive tirá-la).</p>
 
                     <!-- VARIÁVEIS RECOMENDADAS (06/12/2026, pedido do dono): os nomes que o PRÓPRIO SISTEMA lê nas fichas. Hoje são só dois: a variável PV (STATUS_PADRAO_VARIAVEL no config.ts) e a rolagem (Iniciativa). -->
                     <h4 id="ajuda-sec-recomendadas">Variáveis recomendadas</h4>
@@ -1076,6 +1093,20 @@ Todos recuperam <span class="trecho cartao-formula">[2d6 + MOD_SAB]{cura}</span>
                     <p class="ajuda-dica"><b>Dica:</b> a criatura que recebe a cura precisa ter uma barra de vida (a variável <span class="trecho variavel-nome">PV</span>).</p>
 <pre><span class="trecho variavel-nome">PV</span>:: <span class="trecho variavel-valor">22</span>
 <span class="trecho rolagem-nome">(Poção de cura)</span><span class="trecho rolagem-formula">[2d4 + 2]{cura}</span></pre>
+
+                    <!-- ROLAGENS ENCADEADAS (06/12/2026, pedido do dono; formulas.ts `encadearRolagens`, botão no chat em ui/chat.ts). -->
+                    <h4 id="ajuda-sec-encadeadas">Rolagens encadeadas</h4>
+                    <p>Para não rolar o ataque e depois procurar o dano: escreva as rolagens <b>coladas</b>, uma logo depois da outra, sem espaço. O cartão de cada rolagem no chat ganha um botão para rolar a próxima.</p>
+                    <ul>
+                        <li>O <code>(</code> do nome da próxima vem <b>colado</b> no <code>]</code> da anterior (ou no <code>}</code> da etiqueta). Com um espaço no meio, elas ficam separadas.</li>
+                        <li>Dá para encadear quantas quiser: cada rolagem tem o botão da que vem depois dela.</li>
+                        <li>As etiquetas <code>{dano}</code> e <code>{cura}</code> podem ficar entre elas, ou ser omitidas.</li>
+                        <li>Clicar numa rolagem do meio rola só ela, e o encadeamento segue dali para a direita. Ex.: clicar no dano rola só o dano.</li>
+                        <li>O botão do chat rola com o mesmo token e do mesmo jeito (de mestre ou livre) da rolagem de onde veio.</li>
+                    </ul>
+<pre><span class="trecho rolagem-nome">(Ataque da Clava)</span><span class="trecho rolagem-formula">[1d20 + MOD_FOR]</span><span class="trecho rolagem-nome">(Dano da Clava)</span><span class="trecho rolagem-formula">[2d8 + MOD_FOR]{dano}</span>
+<span class="trecho rolagem-nome">(Espada Flamejante)</span><span class="trecho rolagem-formula">[1d20 + MOD_FOR + PROF]</span><span class="trecho rolagem-nome">(Corte)</span><span class="trecho rolagem-formula">[1d8 + MOD_FOR]{dano}</span><span class="trecho rolagem-nome">(Fogo)</span><span class="trecho rolagem-formula">[1d6]{dano}</span>
+<span class="trecho rolagem-nome">(Ataque)</span><span class="trecho rolagem-formula">[1d20 + 5]</span> <span class="trecho rolagem-nome">(Dano)</span><span class="trecho rolagem-formula">[1d6]</span>   &lt;- com espaço: NÃO encadeia</pre>
 
                     <h4 id="ajuda-sec-cartoes">Cartões</h4>
                     <ul>
@@ -1376,16 +1407,11 @@ Uma vez por descanso, ilumina 9 m de raio por 1 hora.
                 // para a página não "piscar" nem pular enquanto carrega. Se algo travar ou o servidor não responder, este limite de tempo mostra a tela mesmo assim.
                 setTimeout(function () { document.body.classList.add("mesa-pronta"); }, 4000);
                 marcar("bolsa", "aba-fichas", ler("tabuleirinho.bolsa.aba") === "fichas");
+                // Os FILTROS da bolsinha escondidos (o botão "Filtros"): a mesma regra do src/ui/bolsa.ts.
+                marcar("bolsa", "filtros-ocultos", ler("tabuleirinho.bolsa.filtrosOcultos") === "1");
                 // A aba da coluna da direita ("Chat" ou "Bolsa"): sem escolha guardada, a BOLSA (a mesma regra do src/ui/lateral.ts).
-                var abaGuardada = ler("tabuleirinho.lateral.aba");
-                var abaLateral = abaGuardada === "chat" || abaGuardada === "notas" ? abaGuardada : "bolsa";
+                var abaLateral = ler("tabuleirinho.lateral.aba") === "chat" ? "chat" : "bolsa";
                 marcar("chat", "aba-bolsa", abaLateral === "bolsa");
-                marcar("chat", "aba-notas", abaLateral === "notas");
-                var botaoNotas = document.getElementById("lateral-aba-notas");
-                if (botaoNotas) {
-                    botaoNotas.setAttribute("aria-selected", String(abaLateral === "notas"));
-                    botaoNotas.tabIndex = abaLateral === "notas" ? 0 : -1;
-                }
                 var botaoBolsa = document.getElementById("lateral-aba-bolsa");
                 var botaoChat = document.getElementById("lateral-aba-chat");
                 if (botaoBolsa && botaoChat) {
@@ -1401,6 +1427,11 @@ Uma vez por descanso, ilumina 9 m de raio por 1 hora.
                 if (botaoMin) {
                     botaoMin.setAttribute("aria-expanded", String(!minimizada));
                     if (minimizada) botaoMin.classList.add("recolhido"); // (a seta ▾ quando minimizada: ver .seta no CSS)
+                }
+                // A barra de ACESSO RÁPIDO oculta (só o botão da seta): a mesma regra do src/ui/acessoRapido.ts.
+                if (ler("tabuleirinho.acessoRapidoOculto") === "1") {
+                    marcar("acesso-rapido", "recolhida", true);
+                    marcarSeta("#acesso-rapido-alternar");
                 }
                 var dados = ler("tabuleirinho.dados.recolhido") !== "0";
                 marcar("dados", "recolhida", dados);

@@ -6,6 +6,7 @@
 // --- Preferências guardadas no navegador (localStorage; ver ui/preferencias.ts) ---
 export const CHAVE_VISOES = "tabuleirinho.camera.visoes"; // JSON { [id do mapa]: { z: zoom, x, y } }: o zoom e a posição da câmera em cada mapa, para voltar como estava
 export const CHAVE_ABA_BOLSA = "tabuleirinho.bolsa.aba"; // "tokens" ou "fichas": a última aba escolhida na bolsa
+export const CHAVE_FILTROS_OCULTOS = "tabuleirinho.bolsa.filtrosOcultos"; // "1" = os FILTROS da bolsinha (pesquisa, ordem, favoritos, grupos) escondidos pelo botão "Filtros" (o index.html repete a chave)
 export const CHAVE_INICIATIVA_RECOLHIDA = "tabuleirinho.iniciativa.recolhida"; // "1" = a gaveta da Iniciativa está recolhida
 export const CHAVE_FOG_RECOLHIDO = "tabuleirinho.fog.recolhido"; // "1" = a gaveta do Fog está recolhida
 /**
@@ -48,7 +49,7 @@ export const CHAVE_PASTAS_FICHAS = "tabuleirinho.bolsa.pastas.fichas"; // idem n
 export const CHAVE_ORDEM_TOKENS = "tabuleirinho.bolsa.ordem.tokens"; // a ordem escolhida na aba Tokens (ver ORDENS em ui/bolsa.ts)
 export const CHAVE_ORDEM_FICHAS = "tabuleirinho.bolsa.ordem.fichas"; // idem na aba Fichas
 export const CHAVE_STATUS_AJUDA = "tabuleirinho.status.ajuda.v2"; // "1" = a pessoa deixou à MOSTRA as instruções dos status (o "?"); sem escolha guardada: OCULTAS (pedido do dono; a chave é nova de propósito: a escolha antiga, de quando o padrão era à mostra, não vale mais)
-export const CHAVE_ABA_LATERAL = "tabuleirinho.lateral.aba"; // "chat", "bolsa" ou "notas": a aba da coluna da direita (sem escolha guardada: "bolsa"; o index.html repete a regra)
+export const CHAVE_ABA_LATERAL = "tabuleirinho.lateral.aba"; // "chat" ou "bolsa": a aba da coluna da direita (sem escolha guardada: "bolsa"; o index.html repete a regra)
 export const CHAVE_COLUNA_MINIMIZADA = "tabuleirinho.lateral.minimizada"; // "1" = a coluna da direita (chat e bolsa) está minimizada: só sobra a linha das abas (sem escolha guardada: aberta)
 export const CHAVE_DADOS_RECOLHIDO = "tabuleirinho.dados.recolhido"; // "1" = a barra de dados está recolhida, "0" = aberta (sem valor: abre, salvo em janela baixa)
 // (O index.html repete estas chaves num script que roda ANTES da primeira pintura: se mudar uma aqui, mude lá também.)
@@ -386,3 +387,9 @@ export const TAMANHO_MAX_ARQUIVO_NOTA = 98304; // bytes (96 KB): ao ligar, o ser
 export const LARGURA_MAX_CELULAR = 700; // px: até esta largura vale o layout de celular (o CSS repete o número no @media)
 export const MS_SEGURAR_TOQUE = 550; // segurar o dedo parado por este tempo no mapa = botão DIREITO (menu do mapa ou do token)
 export const PX_TOLERANCIA_SEGURAR = 10; // se o dedo andar mais que isto, não é "segurar" (é arrastar)
+export const MAX_PESSOAS_NOTA = 50; // quantos jogadores, um a um, podem ganhar acesso a uma nota
+export const MAX_ACESSO_RAPIDO = 9; // quantas rolagens cabem no ACESSO RÁPIDO (pedido do dono, 06/12/2026)
+export const CHAVE_ACESSO_RAPIDO_OCULTO = "tabuleirinho.acessoRapidoOculto"; // "1" = a barra de acesso rápido OCULTA (só o botão da seta); o script do index.html lê a mesma chave antes da 1ª pintura
+export const CHAVE_ACESSO_RAPIDO = "tabuleirinho.acessoRapido"; // + "." + o usuário: as rolagens do acesso rápido de cada conta, neste navegador
+export const CORES_ACESSO_RAPIDO = [0xe5484d, 0xff7a45, 0xf5b83d, 0x9bd448, 0x2fc28a, 0x1fb5c9, 0x4f8cff, 0x7c6cf6, 0xb05ce8, 0xf06aa8]; // as cores FIXAS de um espaço do acesso rápido (as de CORES_TOKEN, sem o branco e o preto)
+export const ALFA_COR_ACESSO_RAPIDO = 0.5; // a MESMA transparência para todas as cores do acesso rápido (o fundo escuro aparece por trás e o nome continua legível)

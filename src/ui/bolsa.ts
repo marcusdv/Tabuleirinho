@@ -33,6 +33,7 @@ import {
     MAX_TOKENS,
     TAMANHO_INICIAL_TOKEN,
     CHAVE_ABA_BOLSA,
+    CHAVE_FILTROS_OCULTOS,
     CHAVE_ORDEM_FICHAS,
     CHAVE_ORDEM_TOKENS,
     MAX_GRUPOS,
@@ -134,7 +135,10 @@ export interface OpcoesBolsa {
 /** As seções da carteira: os tokens guardados (o que a bolsa já era) e as fichas de personagem (em construção). */
 export type AbaBolsa = "tokens" | "fichas";
 /** As abas que são um MODO À PARTE da bolsa (o CSS esconde o que é de tokens e fichas e mostra o painel delas): "condicoes" e "status" só existem na bolsa em tela cheia. */
-export type AbaExtra = "mapas" | "jogadores" | "condicoes" | "status";
+export type AbaExtra = "mapas" | "jogadores" | "condicoes" | "status" | "notas"; // "notas": a subaba NOTAS (06/12/2026; o painel é o ui/notas.ts)
+const ABAS_EXTRAS: readonly AbaExtra[] = ["mapas", "jogadores", "condicoes", "status", "notas"];
+const CLASSES_DAS_ABAS_EXTRAS = ABAS_EXTRAS.map((a) => `aba-${a}`);
+const eAbaExtra = (aba: string): aba is AbaExtra => (ABAS_EXTRAS as readonly string[]).includes(aba);
 
 export interface Bolsa {
     /** A aba aberta agora. */
@@ -195,7 +199,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     const caixaDeFiltros = pegar("bolsa-organizar");
     const lugarDoOrganizar = { pai: caixaDeFiltros.parentElement as HTMLElement, depois: caixaDeFiltros.nextSibling };
     function posicionarOrganizar(): void {
-        const juntoDosTokens = expandida && !bolsa.classList.contains("aba-mapas") && !bolsa.classList.contains("aba-jogadores") && !bolsa.classList.contains("aba-condicoes") && !bolsa.classList.contains("aba-status");
+        const juntoDosTokens = expandida && !CLASSES_DAS_ABAS_EXTRAS.some((c) => bolsa.classList.contains(c));
         const tipo = aba === "fichas" ? "fichas" : "tokens";
         const vazia = tipo === "fichas" ? fichasVazia : pegar("bolsa-vazia");
         // (os filtros ficam logo ANTES do aviso de lista vazia, que vem antes da grade)
@@ -294,6 +298,30 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     const botaoCriarFicha = pegar<HTMLButtonElement>("bolsa-ficha-criar-botao");
     const avisoFicha = pegar("bolsa-ficha-aviso");
     const listaAbas = pegar("bolsa-abas");
+
+    // O botão FILTROS (06/12/2026, pedido do dono): mostra ou esconde a pesquisa, a ordem, os favoritos e os grupos da BOLSINHA (a tela cheia mostra sempre).
+    // Só liga a classe `filtros-ocultos` na bolsa (o CSS esconde, em estados.css) e lembra a escolha no navegador.
+    const botaoFiltros = pegar<HTMLButtonElement>("bolsa-filtros-botao");
+    function mostrarFiltros(visiveis: boolean): void {
+        bolsa.classList.toggle("filtros-ocultos", !visiveis);
+        botaoFiltros.setAttribute("aria-pressed", String(visiveis));
+        botaoFiltros.title = visiveis ? "Ocultar os filtros (pesquisa, ordem, favoritos e grupos)" : "Mostrar os filtros (pesquisa, ordem, favoritos e grupos)";
+    }
+    mostrarFiltros(lerPreferencia(CHAVE_FILTROS_OCULTOS) !== "1");
+    botaoFiltros.addEventListener("click", () => {
+        const visiveis = bolsa.classList.contains("filtros-ocultos");
+        if (!visiveis) {
+            // Escondendo: a pesquisa que estava escrita deixa de valer (senão a lista ficaria filtrada sem a pessoa ver por quê).
+            if (campoBusca.value || campoBuscaFichas.value) {
+                campoBusca.value = "";
+                campoBuscaFichas.value = "";
+                atualizar();
+                atualizarFichas();
+            }
+        }
+        mostrarFiltros(visiveis);
+        guardarPreferencia(CHAVE_FILTROS_OCULTOS, visiveis ? "0" : "1");
+    });
     const selectOrdem = pegar<HTMLSelectElement>("bolsa-ordem");
     const botaoFiltroFavoritos = pegar<HTMLButtonElement>("bolsa-filtro-favoritos");
     // A visão em PASTAS é um TOGGLE por aba (lembrado; o padrão é ligada). Desligada, os itens aparecem todos juntos e a barra do caminho some.
@@ -1440,8 +1468,8 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
      * fichas). `focar` leva o foco do teclado ao botão da aba (usado pelas setas, como nas abas de qualquer programa).
      */
     function escolherAba(nova: AbaBolsa | AbaExtra, focar = false): void {
-        if (nova === "mapas" || nova === "jogadores" || nova === "condicoes" || nova === "status") return mostrarAbaExtra(nova, focar);
-        bolsa.classList.remove("aba-mapas", "aba-jogadores", "aba-condicoes", "aba-status"); // (voltando de Mapas, Jogadores, Condições ou Status para Tokens ou Fichas)
+        if (eAbaExtra(nova)) return mostrarAbaExtra(nova, focar);
+        bolsa.classList.remove(...CLASSES_DAS_ABAS_EXTRAS); // (voltando de Mapas, Contas, Condições, Status ou Notas para Tokens ou Fichas)
         aba = nova;
         guardarPreferencia(CHAVE_ABA_BOLSA, nova); // a última aba clicada volta ao recarregar a página
         fecharMenuFicha(); // o menu do clique direito é das fichinhas de token: não pode ficar solto sobre a outra aba
@@ -1463,7 +1491,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
      */
     function mostrarAbaExtra(qual: AbaExtra, focar: boolean): void {
         fecharMenuFicha();
-        bolsa.classList.remove("aba-fichas", "aba-mapas", "aba-jogadores", "aba-condicoes", "aba-status");
+        bolsa.classList.remove("aba-fichas", ...CLASSES_DAS_ABAS_EXTRAS);
         bolsa.classList.add(`aba-${qual}`);
         posicionarOrganizar();
         for (const botao of botoesAba) {

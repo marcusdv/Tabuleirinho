@@ -31,6 +31,10 @@ export interface OpcoesChat {
     aoSoltarResultado(idDaMensagem: number, ponto: { x: number; y: number }, indice?: number, dado?: number): void;
     /** DUPLO CLIQUE no ÍCONE de um token numa mensagem (a rolagem foi feita por ele): abrir a ficha dele. Quem recebe confere se a pessoa pode (sem acesso, um aviso explica). */
     aoAbrirFichaDoToken(idDoToken: number): void;
+    /** ROLAGENS ENCADEADAS (06/12/2026): esta pessoa pode rolar a ficha `idDaFicha`? (Só então o cartão mostra o botão "Rolar <próxima>"; o servidor confere de novo.) */
+    podeRolarFicha(idDaFicha: number): boolean;
+    /** Clicou no botão "Rolar <próxima>" do cartão: rola a rolagem encadeada, com o mesmo token e o mesmo modo (secreta ou livre) da mensagem. */
+    aoRolarSeguinte(mensagem: Mensagem): void;
 }
 
 export interface Chat {
@@ -387,6 +391,16 @@ export function criarChat(opcoes: OpcoesChat): Chat {
             aplicarMarca(cartao, marcaDoCartao(grupos));
             cartao.append(avatar(), cabecalho, titulo, criatura, linha);
             cartao.append(detalhe); // a conta (com os bônus fixos) fica embaixo, em cinza
+            // ROLAGEM ENCADEADA (06/12/2026): na ficha, outra rolagem COLADA depois desta, ex. (Ataque)[1d20 + FOR](Dano)[2d8 + FOR]{dano}: o botão rola a próxima.
+            if (r.seguinte && opcoes.podeRolarFicha(r.seguinte.ficha)) {
+                const botao = document.createElement("button");
+                botao.type = "button";
+                botao.className = "chat-seguinte";
+                botao.textContent = `Rolar ${r.seguinte.nome}`;
+                botao.title = `Rolar "${r.seguinte.nome}", a rolagem que vem colada depois desta na ficha${mensagem.secreta ? " (também secreta)" : ""}`;
+                botao.addEventListener("click", () => opcoes.aoRolarSeguinte(mensagem));
+                cartao.append(botao);
+            }
             return cartao;
         }
 

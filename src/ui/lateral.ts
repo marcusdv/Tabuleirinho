@@ -10,8 +10,8 @@
 import { CHAVE_ABA_LATERAL, CHAVE_COLUNA_MINIMIZADA } from "../config";
 import { guardarPreferencia, lerPreferencia } from "./preferencias";
 
-export type AbaLateral = "chat" | "bolsa" | "notas"; // "notas": a aba de NOTAS (06/12/2026; a classe `aba-notas` do #chat)
-const ABAS: readonly AbaLateral[] = ["chat", "bolsa", "notas"];
+export type AbaLateral = "chat" | "bolsa";
+const ABAS: readonly AbaLateral[] = ["chat", "bolsa"]; // (as NOTAS são uma subaba da bolsa desde 06/12/2026)
 
 export interface OpcoesLateral {
     /** A aba "Chat" passou a ficar à vista (o chat leva a lista ao fim: ela não pôde ser rolada enquanto estava escondida). */
@@ -40,18 +40,16 @@ function pegar<T extends HTMLElement>(id: string): T {
 
 export function criarLateral(opcoes: OpcoesLateral): Lateral {
     const coluna = pegar("chat");
-    const botoes: Record<AbaLateral, HTMLButtonElement> = { chat: pegar("lateral-aba-chat"), bolsa: pegar("lateral-aba-bolsa"), notas: pegar("lateral-aba-notas") };
+    const botoes: Record<AbaLateral, HTMLButtonElement> = { chat: pegar("lateral-aba-chat"), bolsa: pegar("lateral-aba-bolsa") };
     const contador = pegar("lateral-novas");
     const botaoMinimizar = pegar<HTMLButtonElement>("lateral-minimizar");
     let minimizada = lerPreferencia(CHAVE_COLUNA_MINIMIZADA) === "1"; // sem escolha guardada: aberta
-    const guardada = lerPreferencia(CHAVE_ABA_LATERAL);
-    let aba: AbaLateral = guardada === "chat" || guardada === "notas" ? guardada : "bolsa"; // sem escolha guardada: a bolsa
+    let aba: AbaLateral = lerPreferencia(CHAVE_ABA_LATERAL) === "chat" ? "chat" : "bolsa"; // sem escolha guardada: a bolsa
     let naoLidas = 0;
 
     /** Aplica a aba escolhida na tela. `avisarChat` é falso na criação (o chat ainda não existe nessa hora e a lista vazia não precisa ir ao fim). */
     function mostrar(avisarChat: boolean): void {
         coluna.classList.toggle("aba-bolsa", aba === "bolsa");
-        coluna.classList.toggle("aba-notas", aba === "notas");
         for (const nome of ABAS) {
             botoes[nome].setAttribute("aria-selected", String(nome === aba));
             botoes[nome].tabIndex = nome === aba ? 0 : -1; // (só a aba ativa entra na ordem do Tab; ← → passeiam entre elas)

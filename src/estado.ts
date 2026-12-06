@@ -42,7 +42,7 @@ import { COR_STATUS_HP, DADOS_DISPONIVEIS, LIMITE_COORDENADA_DESENHO, MAX_ACOES_
 import { buscarCondicao } from "./condicoes.ts";
 import { limitar } from "./coordenadas.ts";
 import { formulaDosDados, rolarDados, type Rolagem } from "./dados.ts";
-import { analisarAbas, rolarDaAnalise, type CartaoRolado, type EfeitoDeRolagem, type RolagemDeFicha } from "./formulas.ts";
+import { analisarAbas, rolarDaAnalise, type AnaliseDaFicha, type CartaoRolado, type EfeitoDeRolagem, type Resultado, type RolagemDeFicha } from "./formulas.ts";
 
 /** Quantas casas (por lado) um token ocupa: 1 = 1x1, 2 = 2x2, 3 = 3x3, 4 = 4x4. */
 export type TamanhoToken = 1 | 2 | 3 | 4;
@@ -262,6 +262,24 @@ export function adicionarCartaoDeFicha(autor: string, cartaoFicha: CartaoRolado,
 export function adicionarRolagemDeFicha(autor: string, rolagemFicha: RolagemDeFicha, token?: number, secreta = false): Mensagem {
     const texto = `${rolagemFicha.nome}: ${rolagemFicha.formula} = ${rolagemFicha.total}`;
     return guardarMensagem({ id: proximoIdMensagem++, autor, texto, rolagemFicha, hora: Date.now(), ...(token !== undefined && { token }), ...(secreta && { secreta: true }) });
+}
+
+/**
+ * Rola a rolagem `indice` de uma página já analisada de uma ficha e prepara o botão da rolagem ENCADEADA (`seguinte`, ver formulas.ts). Servidor e modo local usam esta função.
+ * `nome` (opcional) confere que a rolagem ainda é a mesma: vem do botão do chat e do acesso rápido, que guardam onde a rolagem estava. Se ela mudou de lugar (a ficha foi editada),
+ * é procurada PELO NOME na mesma página; se não existe mais, erro com o motivo.
+ */
+export function rolarDaFichaComSeguinte(analise: AnaliseDaFicha, indice: number, nome: string | undefined, ficha: { id: number; nome: string }, sortear: () => number): Resultado<RolagemDeFicha> {
+    let posicao = indice;
+    if (nome !== undefined && analise.rolagens[posicao]?.nome !== nome) {
+        posicao = analise.rolagens.findIndex((r) => r.nome === nome);
+        if (posicao < 0) return { ok: false, erro: `A rolagem "${nome}" não existe mais na ficha "${ficha.nome}".` };
+    }
+    const rolado = rolarDaAnalise(analise, posicao, ficha.nome, sortear);
+    if (!rolado.ok) return rolado;
+    const i = analise.rolagens[posicao]?.seguinte ?? null;
+    const proxima = i === null ? undefined : analise.rolagens[i];
+    return proxima && i !== null ? { ok: true, valor: { ...rolado.valor, seguinte: { nome: proxima.nome, ficha: ficha.id, aba: analise.aba, indice: i } } } : rolado;
 }
 
 /**

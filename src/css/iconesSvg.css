@@ -10,6 +10,11 @@
     -webkit-mask: center / contain no-repeat;
     mask: center / contain no-repeat;
 }
+.icone-filtro {
+    /* o FUNIL do botão que mostra/esconde os filtros da bolsinha (06/12/2026) */
+    -webkit-mask-image: url("/images/svgs/filtro.svg");
+    mask-image: url("/images/svgs/filtro.svg");
+}
 .icone-pincel {
     -webkit-mask-image: url("/images/svgs/pincel.svg");
     mask-image: url("/images/svgs/pincel.svg");

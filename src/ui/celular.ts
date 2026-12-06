@@ -1,8 +1,8 @@
 // =====================================================================
 // LAYOUT DO CELULAR, 1ª etapa (06/12/2026, decisão do dono: "navegação + gestos"). Vale até LARGURA_MAX_CELULAR (o CSS repete o número no @media).
 //
-// No celular, uma BARRA no pé da tela alterna o que ocupa a tela INTEIRA: o MAPA, o CHAT, a BOLSA ou as NOTAS (as três últimas são as abas da coluna
-// da direita, que no celular cobre a tela; a linha de abas dela some, porque a barra faz o papel). O botão FERRAMENTAS abre e fecha a pilha de barras
+// No celular, uma BARRA no pé da tela alterna o que ocupa a tela INTEIRA: o MAPA, o CHAT ou a BOLSA (as duas últimas são as abas da coluna
+// da direita, que no celular cobre a tela; as Notas são uma subaba da Bolsa; a linha de abas dela some, porque a barra faz o papel). O botão FERRAMENTAS abre e fecha a pilha de barras
 // da esquerda (Desenho, Tabuleiro, Iniciativa, zoom) como uma GAVETA por cima do mapa. Os GESTOS do mapa (pinça, dois dedos, segurar) ficam no
 // tabuleiro/interacao.ts.
 //

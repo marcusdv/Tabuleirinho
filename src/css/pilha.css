@@ -108,11 +108,12 @@
     text-transform: uppercase;
     color: #c9c9d4;
 }
-/* O AVISO curto (ui/aviso.ts): um cartão no canto de baixo, à esquerda da coluna da direita, que some sozinho; pode ter um botão de ação ("Desfazer"). */
+/* O AVISO curto (ui/aviso.ts): um cartão no canto de baixo, à esquerda da coluna da direita, que some sozinho; pode ter um botão de ação ("Desfazer").
+   Desde 06/12/2026 fica ACIMA da barra de acesso rápido (64 px de altura + 12 de margem + folga), para não cobrir os espaços. */
 #aviso {
     position: fixed;
     left: 12px;
-    bottom: 12px;
+    bottom: 84px;
     z-index: 30;
     display: flex;
     align-items: center;

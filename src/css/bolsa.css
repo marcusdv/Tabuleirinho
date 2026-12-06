@@ -78,9 +78,10 @@
 #bolsa:not(.expandida) .bolsa-titulo {
     display: none; /* na coluna a aba "Bolsa" já diz o nome */
 }
-/* Na coluna: as abas Tokens/Fichas/Mapas ocupam a linha toda (o "Abrir bolsa" fica no PÉ da bolsa). */
+/* Na coluna: as abas Tokens/Fichas/Notas/Mapas ocupam a linha toda (o "Abrir bolsa" fica no PÉ da bolsa). A base é 100% (e não 0): assim NADA cabe ao lado delas e a linha
+   seguinte ([funil][pesquisa][+ Criar]) começa sempre EMBAIXO das abas (06/12/2026: com base 0, o funil e a pesquisa subiram para a linha das abas e as espremeram numa coluna). */
 #bolsa:not(.expandida) #bolsa-abas {
-    flex: 1 1 0;
+    flex: 1 1 100%;
     min-width: 0;
 }
 /* Pesquisa: numa linha só dela, abaixo do título e das abas (na tela cheia fica ao lado do título; ver abaixo). */
@@ -95,6 +96,45 @@
 #bolsa-criar-token-botao,
 #bolsa-ficha-criar-botao {
     order: 10;
+}
+/* O botão FILTROS (06/12/2026): só o ÍCONE do funil num quadrado, como o 📁 das pastas (mesmas cores: dourado sobre o fundo escuro). Fica no topo da área dos itens,
+   à esquerda da pesquisa (order 8; a pesquisa é 9 e o "+ Criar" é 10). Só na BOLSINHA e só nas abas Tokens e Fichas (a tela cheia mostra os filtros sempre).
+   Ligado (filtros à vista) = borda dourada cheia; desligado = apagado. */
+#bolsa-filtros-botao {
+    order: 8;
+    flex: none;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    color: #ffd54f;
+    background: #2f2f3a;
+    border: 1px solid #6b5a2a;
+    border-radius: 6px;
+    cursor: pointer;
+}
+#bolsa-filtros-botao:hover {
+    background: #3b3b49;
+    border-color: #ffd54f;
+}
+#bolsa-filtros-botao[aria-pressed="false"] {
+    color: #9a9aa8;
+    border-color: #4a4a58;
+}
+#bolsa.expandida #bolsa-filtros-botao,
+#bolsa.aba-mapas #bolsa-filtros-botao,
+#bolsa.aba-jogadores #bolsa-filtros-botao,
+#bolsa.aba-condicoes #bolsa-filtros-botao,
+#bolsa.aba-status #bolsa-filtros-botao,
+#bolsa.aba-notas #bolsa-filtros-botao {
+    display: none;
+}
+/* Na BOLSINHA, a linha [funil][pesquisa][+ Criar] vem logo abaixo das abas e a de ordem/favoritos/grupos vai para BAIXO dela: assim o funil fica sempre no mesmo lugar (no topo da área dos itens), com os filtros à vista ou não. */
+#bolsa:not(.expandida) #bolsa-organizar {
+    order: 11;
 }
 .bolsa-botao-pequeno:disabled {
     opacity: 0.5;

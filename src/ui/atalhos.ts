@@ -13,6 +13,8 @@ export interface OpcoesAtalhos {
     aoAlternarArea(): void;
     /** Q: abre a bolsa em tela cheia, ou a fecha se já estava aberta. */
     aoAlternarBolsa(): void;
+    /** 1 a 9: rola o espaço do ACESSO RÁPIDO (06/12/2026); com Shift, rolagem de mestre. */
+    aoNumero(numero: number, secreta: boolean): void;
 }
 
 export function criarAtalhos(opcoes: OpcoesAtalhos): void {
@@ -20,6 +22,13 @@ export function criarAtalhos(opcoes: OpcoesAtalhos): void {
         if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.defaultPrevented) return;
         const alvo = e.target as HTMLElement | null;
         if (alvo?.closest("input, textarea, select, [contenteditable=true], [contenteditable='']")) return; // (digitando: a letra é do texto)
+        // 1 a 9 (fila de cima ou teclado numérico): o ACESSO RÁPIDO. Pelo `code` (a tecla física): com Shift, o `key` vira "!", "@"... e o Shift aqui quer dizer "de mestre".
+        const numero = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
+        if (numero) {
+            e.preventDefault();
+            opcoes.aoNumero(Number(numero), e.shiftKey);
+            return;
+        }
         const tecla = e.key.toLowerCase();
         if (tecla === "r") {
             e.preventDefault();

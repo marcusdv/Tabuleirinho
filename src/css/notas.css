@@ -1,12 +1,15 @@
-/* A aba NOTAS da coluna da direita (06/12/2026; ui/notas.ts): a lista, a LEITURA (um "papel" com o visual do tipo: anotação, carta ou pergaminho) e a edição.
+/* A subaba NOTAS da BOLSA (06/12/2026; ui/notas.ts): a lista, a LEITURA (um "papel" com o visual do tipo: anotação, carta ou pergaminho) e a edição.
    As cores dos papéis são claras de propósito: a nota parece um documento do jogo em cima da mesa escura. */
 #notas {
+    display: none; /* (só na subaba Notas: o que ela esconde do resto da bolsa está em estados.css) */
+}
+#bolsa.aba-notas #notas {
     flex: 1 1 auto;
     min-height: 0;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    padding: 10px 14px 14px;
+    padding: 4px 0 0;
 }
 #notas-tela-lista {
     flex: 1 1 auto;
@@ -338,4 +341,44 @@
 }
 .notas-botoes .notas-botao-perigo {
     margin-right: auto;
+}
+/* JOGADORES INDIVIDUAIS (06/12/2026): a lista da edição, na largura toda da barra, com rolagem se houver muitos. */
+#notas-pessoas {
+    flex: 1 1 100%;
+    margin: 0;
+    padding: 6px 8px 8px;
+    border: 1px solid #3a3a45;
+    border-radius: 6px;
+    min-width: 0;
+}
+#notas-pessoas legend {
+    padding: 0 4px;
+    font-size: 12px;
+    color: #9a9aa8;
+}
+#notas-pessoas-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 4px 10px;
+    max-height: 96px;
+    overflow-y: auto;
+}
+.nota-pessoa {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 12px;
+    color: #d8d8e0;
+    min-width: 0;
+}
+.nota-pessoa span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#notas-pessoas-vazio {
+    margin: 0;
+    font-size: 11px;
+    color: #6f6f7c;
 }

@@ -55,6 +55,29 @@
     display: none;
 }
 
+/* FILTROS OCULTOS (06/12/2026; o botão "Filtros" da bolsinha, ui/bolsa.ts): some a pesquisa e a linha de ordem, favoritos e grupos. Só na bolsinha (a tela cheia mostra sempre). */
+#bolsa.filtros-ocultos:not(.expandida) #bolsa-busca,
+#bolsa.filtros-ocultos:not(.expandida) #bolsa-fichas-busca,
+#bolsa.filtros-ocultos:not(.expandida) #bolsa-organizar {
+    display: none;
+}
+
+/* A subaba NOTAS (06/12/2026; notas.css) é um modo à parte da bolsa, como a Status: esconde o que é de tokens e de fichas, e os painéis das outras abas extras. */
+#bolsa.aba-notas #bolsa-conteudo,
+#bolsa.aba-notas #bolsa-criar,
+#bolsa.aba-notas #bolsa-busca,
+#bolsa.aba-notas #bolsa-fichas,
+#bolsa.aba-notas #bolsa-fichas-busca,
+#bolsa.aba-notas #bolsa-organizar,
+#bolsa.aba-notas #bolsa-criar-token-botao,
+#bolsa.aba-notas #bolsa-ficha-criar-botao,
+#bolsa.aba-notas #bolsa-mapas,
+#bolsa.aba-notas #bolsa-jogadores,
+#bolsa.aba-notas #bolsa-condicoes,
+#bolsa.aba-notas #bolsa-status-aba {
+    display: none;
+}
+
 /* A aba JOGADORES é um modo à parte da bolsa: esconde o que é de tokens e de fichas (as regras de tela cheia definem o display dessas partes). (bolsaJogadores.css) */
 #bolsa.aba-jogadores #bolsa-conteudo,
 #bolsa.aba-jogadores #bolsa-criar,
@@ -112,4 +135,9 @@
    (modo local: o app montou; online: o servidor mandou o estado inicial) ou, no pior caso, pelo script do index.html depois de 4 s. */
 body:not(.mesa-pronta) > :not(#app):not(#login):not(script):not(style) {
     visibility: hidden;
+}
+
+/* A barra de ACESSO RÁPIDO OCULTA (o botão da seta; ui/acessoRapido.ts): sobra só o botão. */
+#acesso-rapido.recolhida #acesso-rapido-espacos {
+    display: none;
 }

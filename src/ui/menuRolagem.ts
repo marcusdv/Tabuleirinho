@@ -19,11 +19,20 @@ export function fecharMenuDeRolagem(): void {
     aoFechar = null;
 }
 
+/** Um item EXTRA do menu, depois das duas formas de rolar (ex.: "Adicionar ao acesso rápido", 06/12/2026). `dica`: só a dica do mouse (o menu mostra só o título). */
+export interface ItemExtraDoMenuDeRolagem {
+    titulo: string;
+    dica?: string;
+    acao(): void;
+}
+
 /**
  * Abre o menu junto ao ponto (x, y) da tela (o do clique direito); `aoEscolher(secreta)` roda UMA vez com a escolha (`true` = modo mestre).
- * Fica sempre dentro da janela do navegador.
+ * `extras` entram embaixo, separados por um traço; `rodape` (opcional) é um conteúdo pronto que vai no fim (ex.: a cor e o ícone de um espaço do acesso rápido; clicar
+ * nele NÃO fecha o menu). Fica sempre dentro da janela do navegador.
+ * Desde 06/12/2026 (pedido do dono: "muita informação") cada item mostra SÓ o título; a explicação fica na dica do mouse.
  */
-export function abrirMenuDeRolagem(x: number, y: number, aoEscolher: (secreta: boolean) => void): void {
+export function abrirMenuDeRolagem(x: number, y: number, aoEscolher: (secreta: boolean) => void, extras: readonly ItemExtraDoMenuDeRolagem[] = [], rodape?: HTMLElement): void {
     fecharMenuDeRolagem();
     if (!menu) {
         menu = document.createElement("div");
@@ -33,29 +42,30 @@ export function abrirMenuDeRolagem(x: number, y: number, aoEscolher: (secreta: b
         document.body.append(menu);
     }
     const caixa = menu;
-    const item = (titulo: string, detalhe: string, secreta: boolean): HTMLButtonElement => {
+    const item = (titulo: string, dica: string | undefined, secreta: boolean | ItemExtraDoMenuDeRolagem): HTMLButtonElement => {
         const botao = document.createElement("button");
         botao.type = "button";
         botao.setAttribute("role", "menuitem");
-        botao.dataset.modo = secreta ? "mestre" : "livre";
+        botao.dataset.modo = typeof secreta === "boolean" ? (secreta ? "mestre" : "livre") : "extra";
         const t = document.createElement("span");
         t.className = "menu-rolagem-titulo";
         t.textContent = titulo;
-        const d = document.createElement("span");
-        d.className = "menu-rolagem-detalhe";
-        d.textContent = detalhe;
-        botao.append(t, d);
+        botao.append(t);
+        if (dica) botao.title = dica;
         botao.addEventListener("click", () => {
             fecharMenuDeRolagem();
-            aoEscolher(secreta);
+            if (typeof secreta === "boolean") aoEscolher(secreta);
+            else secreta.acao();
         });
         return botao;
     };
     // A ROLAGEM DE MESTRE vem PRIMEIRO (pedido do dono, 06/12/2026), para o mestre e para o jogador; no chat ela aparece com a cara "secreta" e o marcador "Secreta" (ui/chat.ts).
     caixa.replaceChildren(
-        item("Rolagem de mestre", souMestre() ? "secreta: só você vê o resultado" : "secreta: só o mestre e você veem o resultado", true),
-        item("Rolagem livre", "todos veem o resultado", false),
+        item("Rolagem de mestre", souMestre() ? "Secreta: só você vê o resultado" : "Secreta: só o mestre e você veem o resultado", true),
+        item("Rolagem livre", "Todos veem o resultado", false),
+        ...extras.map((extra) => item(extra.titulo, extra.dica, extra)),
     );
+    if (rodape) caixa.append(rodape);
     // Põe o menu: mede com ele visível e depois o encosta no ponto do clique, sem passar das bordas da janela.
     caixa.style.left = "0px";
     caixa.style.top = "0px";

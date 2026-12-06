@@ -345,6 +345,12 @@ export interface RolagemFicha {
     posFormula: PosicaoNoTexto;
     /** A etiqueta `{cura}` ou `{dano}` escrita depois dos colchetes; null = sem etiqueta (o número arrastado dá dano, como sempre). */
     efeito: EfeitoDeRolagem | null;
+    /**
+     * ROLAGENS ENCADEADAS (06/12/2026, pedido do dono): a posição (nesta mesma lista) da rolagem COLADA logo depois desta, ou null. "Colada" = o "(" do nome dela começa
+     * exatamente onde esta termina (no "]" ou no "}" da etiqueta), sem espaço: `(Ataque)[1d20 + FOR](Dano)[2d8 + FOR]{dano}`. No chat, o cartão desta rolagem ganha
+     * o botão "Rolar <seguinte>"; e cada elo tem o seu (o encadeamento continua para a direita).
+     */
+    seguinte: number | null;
 }
 
 /** Um [cálculo ou rolagem] escrito DENTRO de um cartão (ex.: o "[2d6 + 3]" de "Dano: [2d6 + 3]"). */
@@ -602,8 +608,9 @@ export function analisarFicha(texto: string, atuais?: ReadonlyMap<string, number
                 else erro = escrita.erro;
             }
         }
-        rolagens.push({ nome, formula, resolvida, erro, posNome, posFormula, efeito });
+        rolagens.push({ nome, formula, resolvida, erro, posNome, posFormula, efeito, seguinte: null });
     }
+    encadearRolagens(rolagens);
 
     // --- 4) avalia cada CARTÃO: confere as [expressões] de dentro (as contas, as variáveis e os dados), sem rolar nada ainda
     const cartoes: CartaoFicha[] = [];
@@ -657,6 +664,17 @@ export function analisarFicha(texto: string, atuais?: ReadonlyMap<string, number
 }
 
 /**
+ * Marca as ROLAGENS ENCADEADAS (`seguinte`): uma rolagem cujo começo (o "(" do nome; sem nome, o "[") é exatamente o fim da anterior está COLADA nela. Só olha a vizinha da
+ * lista (uma rolagem "[x]" sem dado no meio não entra na lista, mas também quebra a colagem, porque as posições deixam de se encostar). Muda a lista no lugar.
+ */
+function encadearRolagens(rolagens: RolagemFicha[]): void {
+    for (let i = 0; i < rolagens.length; i++) {
+        const proxima = rolagens[i + 1];
+        rolagens[i].seguinte = proxima && (proxima.posNome ?? proxima.posFormula).inicio === rolagens[i].posFormula.fim ? i + 1 : null;
+    }
+}
+
+/**
  * Analisa as ABAS de uma ficha (`textos` = o texto de cada aba, na ordem). As VARIÁVEIS valem para a ficha inteira (uma definida numa aba pode ser
  * usada nas outras), por isso o texto de todas as abas é analisado JUNTO (separado por uma quebra de linha: nenhuma variável nem rolagem
  * atravessa linhas, então nada se mistura entre abas). As ROLAGENS, ao contrário, são de cada aba: a análise da aba N só tem as rolagens que estão
@@ -684,9 +702,13 @@ export function analisarAbas(textos: readonly string[], atuais?: ReadonlyMap<str
     return textos.map((_, aba) => ({
         aba,
         variaveis,
-        rolagens: juntada.rolagens
-            .filter((r) => abaDe(r.posFormula.inicio) === aba)
-            .map((r): RolagemFicha => ({ ...r, posNome: r.posNome && deslocar(r.posNome, inicios[aba]), posFormula: deslocar(r.posFormula, inicios[aba]) })),
+        rolagens: (() => {
+            const daAba = juntada.rolagens
+                .filter((r) => abaDe(r.posFormula.inicio) === aba)
+                .map((r): RolagemFicha => ({ ...r, posNome: r.posNome && deslocar(r.posNome, inicios[aba]), posFormula: deslocar(r.posFormula, inicios[aba]) }));
+            encadearRolagens(daAba); // (refeito na lista DA ABA: as posições na lista mudam ao separar as abas)
+            return daAba;
+        })(),
         // (um cartão que começa numa aba e termina em outra não vale: o texto de cada aba é separado dos outros)
         cartoes: juntada.cartoes
             .filter((c) => abaDe(c.posTotal.inicio) === aba && abaDe(Math.max(c.posTotal.inicio, c.posTotal.fim - 1)) === aba)
@@ -773,6 +795,16 @@ export interface RolagemDeFicha {
     total: number;
     /** A etiqueta de efeito da rolagem (`{cura}` ou `{dano}`), se tinha; sem ela o campo nem existe (e o número arrastado dá dano). */
     efeito?: EfeitoDeRolagem;
+    /** A rolagem ENCADEADA logo depois desta na ficha (o botão "Rolar <nome>" do cartão no chat): onde ela está. Sem encadeamento, o campo nem existe. */
+    seguinte?: SeguinteDaRolagem;
+}
+
+/** Onde está uma rolagem de ficha (para rolá-la de FORA da janela da ficha: o botão de encadeamento do chat e o acesso rápido). O `nome` confere se ela ainda é a mesma. */
+export interface SeguinteDaRolagem {
+    nome: string;
+    ficha: number;
+    aba: number;
+    indice: number;
 }
 
 /**

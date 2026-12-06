@@ -64,6 +64,28 @@
         overflow-y: auto;
         z-index: 45;
     }
+    /* A barra de ACESSO RÁPIDO: a largura toda, logo acima da barra de baixo, com espaços menores (9 de 34 px cabem em 360 px). Só na vista do mapa. */
+    #acesso-rapido {
+        --tamanho-espaco: 34px;
+        left: 50%;
+        max-width: calc(100vw - 8px);
+        bottom: calc(var(--altura-barra-celular) + 6px);
+        gap: 2px; /* (9 x 34 + o botão de ocultar de 18 + os vãos = 350 px: cabe em 360) */
+        padding: 3px;
+    }
+    body:not([data-celular-vista="mapa"]) #acesso-rapido {
+        display: none;
+    }
+    .acesso-rapido-nome {
+        font-size: 8px;
+    }
+    #acesso-rapido-alternar {
+        width: 18px;
+    }
+    /* O AVISO curto sobe para cima da barra de acesso rápido (34 px + 8 de bordas e folga). */
+    #aviso {
+        bottom: calc(var(--altura-barra-celular) + 56px);
+    }
     /* A janela da NOTA cobre a tela (acima da barra). */
     #nota-janela-painel {
         left: 0;

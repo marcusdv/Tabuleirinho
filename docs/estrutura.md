@@ -70,9 +70,10 @@ ui/
   ajudaFichas.ts      a janela "Instruções" das fichas (variáveis, recursos, rolagens, páginas, formatação, tipos de ficha, status), aberta pelo botão da aba Fichas
   confirmar.ts        a caixa de confirmar do jogo, no lugar da do navegador ("Excluir token?", "Fechar sem salvar?")
   aviso.ts            o cartão curto do canto de baixo (com botão de ação opcional: "Desfazer", "Editar token")
-  lateral.ts          as abas "Chat", "Bolsa" e "Notas" da coluna da direita (e o contador de mensagens não lidas); avisa a troca de aba (`aoMudarAba`)
-  notas.ts            a aba NOTAS (a lista) e a JANELA DA NOTA (arrastável; leitura e edição em cima do papel do tipo: anotação, carta, pergaminho)
-  celular.ts          o LAYOUT DO CELULAR (1ª etapa): a barra de baixo (Mapa / Chat / Bolsa / Notas em tela cheia) e a gaveta das ferramentas; CSS em css/celular.css
+  lateral.ts          as abas "Chat" e "Bolsa" da coluna da direita (e o contador de mensagens não lidas); avisa a troca de aba (`aoMudarAba`)
+  notas.ts            a subaba NOTAS da bolsa (a lista) e a JANELA DA NOTA (com os JOGADORES INDIVIDUAIS: Lê/Edita) (arrastável; leitura e edição em cima do papel do tipo: anotação, carta, pergaminho)
+  acessoRapido.ts     a BARRA DE ACESSO RÁPIDO (06/12/2026): 9 espaços fixos no pé do mapa com rolagens de ficha (teclas 1 a 9; Shift = de mestre), guardada no navegador por conta; CSS em css/acessoRapido.css
+  celular.ts          o LAYOUT DO CELULAR (1ª etapa): a barra de baixo (Mapa / Chat / Bolsa em tela cheia) e a gaveta das ferramentas; CSS em css/celular.css
   pilha.ts            a pilha de barras da esquerda (Desenho, Área, Iniciativa e Fog: abrem PARA BAIXO e empurram as de baixo; abrir uma fecha a outra; a ORDEM é FIXA, não se arrasta mais desde 19/11/2026)
   animarPainel.ts     a animação de altura/clip das gavetas e caixas retráteis
   preferencias.ts     ler/guardar preferências no localStorage (com try/catch)

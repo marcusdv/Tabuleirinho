@@ -466,3 +466,28 @@
     border-color: #b8913a;
     font-family: ui-monospace, monospace;
 }
+/* ROLAGEM ENCADEADA (06/12/2026; ui/chat.ts): o botão "Rolar <próxima>" no pé do cartão de uma rolagem de ficha que tem outra COLADA depois dela na ficha. */
+.chat-seguinte {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    padding: 4px 8px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    color: #d8d8e0;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid #4a4a58;
+    border-radius: 6px;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.chat-seguinte:hover,
+.chat-seguinte:focus-visible {
+    color: #ffd54f;
+    border-color: #ffd54f;
+    background: rgba(255, 213, 79, 0.08);
+}
