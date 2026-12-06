@@ -182,6 +182,7 @@ export function criarTokens(
     const views = new Map<number, ViewToken>();
     let vezDestacada: number | null = null; // o token que tem a vez na iniciativa (ver `destacarVez`)
     let alvoDestacado: number | null = null; // o token que está crescido por baixo de um resultado de dado arrastado (ver `destacarAlvo`)
+    let destacados: number[] = []; // os que estão crescidos agora: o alvo e, se ele faz parte de uma seleção de 2 ou mais, todos os selecionados (todos recebem o número)
 
     // Os DESLIZES em andamento (id do token -> de onde, até onde e há quanto tempo): quando a posição de um token muda por FORA (outro jogador, o servidor, a régua), ele DESLIZA até lá em vez de pular.
     const deslizes = new Map<number, { x0: number; y0: number; x1: number; y1: number; passado: number; duracao: number }>();
@@ -798,9 +799,11 @@ export function criarTokens(
         destacarAlvo(token) {
             const novoId = token?.id ?? null;
             if (novoId === alvoDestacado) return;
-            if (alvoDestacado !== null) views.get(alvoDestacado)?.raiz.scale.set(1);
+            for (const id of destacados) views.get(id)?.raiz.scale.set(1);
             alvoDestacado = novoId;
-            if (novoId !== null) views.get(novoId)?.raiz.scale.set(1.12);
+            // Solto num token que faz parte de uma SELEÇÃO de 2 ou mais, o número vale para TODOS os selecionados (06/12/2026): todos crescem juntos, para a pessoa ver quem vai receber.
+            destacados = novoId === null ? [] : selecionadosIds.has(novoId) && selecionadosIds.size > 1 ? [...selecionadosIds] : [novoId];
+            for (const id of destacados) views.get(id)?.raiz.scale.set(1.12);
         },
 
         aplicarPosicao(token, deslizeMs = 0) {

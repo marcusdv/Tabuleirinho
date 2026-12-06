@@ -47,6 +47,9 @@ Atalhos de uma letra só moram em `src/ui/atalhos.ts` (não valem enquanto se di
 | **Régua** começando em cima de um **token seu** (que você pode usar) | Seleciona o token; ao soltar, o botão **Mover** aparece junto da ponta: clicar leva o token pelo caminho, deslizando e parando um instante em cada ponto fixado |
 | **Esquerdo** com a ferramenta de **Área** ligada | **Cone, linha e cubo:** clique na origem e depois na direção (a área acompanha o mouse e mostra a medida "6 m = 4 □"; o 2º clique fixa), ou arraste e solte. **Esfera e emanação:** um clique (ou apertar, ajustar e soltar) coloca. **Emanação sobre um token:** o token passa a emanar (clique de novo com os mesmos valores para parar). Antes de clicar, um "fantasma" (sempre apontando para a direita) acompanha o mouse |
 | **Direito** com uma área sendo posicionada | Cancela a área (o menu não abre) |
+| **Arrastar o número** (ou um dado) de uma rolagem do chat até um token | Dano no token (com `{cura}`, cura). Solto num token que faz parte de uma **seleção de 2 ou mais**, vale para **todos os selecionados** (todos crescem enquanto se arrasta; uma frase por token no chat; quem não tem o status é pulado) | `ui/chat.ts`, `main.ts` |
+| **Duplo clique** no **ícone de um token** numa mensagem do chat (rolagem feita pela ficha aberta por esse token) | Abre a ficha do token, se a pessoa tiver acesso a ela (senão, um aviso explica) | `ui/chat.ts`, `main.ts` (`abrirFichaDoToken`) |
+| **Direito** num dado do painel de **Dados**, ou numa **rolagem/cartão da ficha** (no texto, nos nomes coloridos ou na lista lateral) | Menu de rolagem (mestre e jogador): **Rolagem de mestre** (a 1ª; secreta: só o mestre e quem rolou veem, com a cara "secreta" e o marcador "Secreta" no chat) ou **Rolagem livre** (todos veem) | `ui/menuRolagem.ts`, `ui/painelDados.ts`, `ui/editorFicha.ts` |
 
 ### Toque (celular)
 

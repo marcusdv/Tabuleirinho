@@ -18,7 +18,8 @@
 #bolsa.aba-fichas .bolsa-pastas-barra[data-tipo="tokens"],
 #bolsa.aba-mapas .bolsa-pastas-barra,
 #bolsa.aba-jogadores .bolsa-pastas-barra,
-#bolsa.aba-condicoes .bolsa-pastas-barra {
+#bolsa.aba-condicoes .bolsa-pastas-barra,
+#bolsa.aba-status .bolsa-pastas-barra {
     display: none;
 }
 /* O toggle 📁: um quadrado do tamanho da barra. */
@@ -308,6 +309,13 @@
 #bolsa:not(.expandida) .bolsa-pasta-campo {
     width: 120px;
     height: 100%;
+}
+/* O LADRILHO de pasta na bolsinha (abas Tokens e Fichas): o ícone 📁 MENOR que o da bolsona (pedido do dono, 06/12/2026), para não tomar a lista estreita. */
+#bolsa:not(.expandida) .bolsa-pasta {
+    padding: 6px 4px;
+}
+#bolsa:not(.expandida) .bolsa-pasta-icone {
+    font-size: 28px;
 }
 
 /* ===== BOLSONA (tela cheia): numa linha logo ACIMA dos filtros (ordenar, ★, grupos). Visual neutro, como uma barra de endereço. ===== */

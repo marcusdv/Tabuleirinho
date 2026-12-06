@@ -1149,18 +1149,54 @@
     font-size: 22px;
     font-weight: 700;
 }
-/* O botão de COPIAR todo o texto das instruções (pedido do dono). */
+/* O botão "COPIAR TUDO" das instruções (pedido do dono; estilizado em 06/12/2026): uma pílula com o ícone de copiar (SVG, sem emoji) e o texto, no dourado do app.
+   Copiou: fica verde e diz "Copiado"; não deu: vermelho, "Não copiou". */
 #ajuda-fichas-copiar {
     margin-left: auto;
-    min-width: 30px;
-    height: 28px;
-    padding: 0 8px;
-    font-size: 15px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 30px;
+    padding: 0 14px 0 11px;
+    border: 1px solid #6b5a2a;
+    border-radius: 999px;
+    background: #2f2f3a;
+    color: #ffd54f;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
     line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 120ms, border-color 120ms, color 120ms;
+}
+#ajuda-fichas-copiar:hover {
+    background: #3b3b49;
+    border-color: #ffd54f;
+}
+#ajuda-fichas-copiar:focus-visible {
+    outline: 2px solid #ffd54f;
+    outline-offset: 2px;
+}
+#ajuda-fichas-copiar .icone-svg {
+    width: 15px;
+    height: 15px;
+    vertical-align: 0;
 }
 #ajuda-fichas-copiar.copiado {
     color: #b9f6ca;
     border-color: #66bb6a;
+    background: #23382a;
+}
+#ajuda-fichas-copiar.falhou {
+    color: #ff8a80;
+    border-color: #d46a6a;
+}
+/* O ícone de COPIAR (duas folhas sobrepostas), desenhado aqui mesmo (SVG em data URI), no jeito dos `icone-svg` (a cor vem do texto do botão).
+   Seletor com o id: o `.icone-svg` (iconesSvg.css, importado DEPOIS) usa o atalho `mask:`, que zeraria a imagem de uma regra só com a classe. */
+#ajuda-fichas-copiar .icone-copiar {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12' height='13' rx='2'/%3E%3Cpath d='M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12' height='13' rx='2'/%3E%3Cpath d='M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2'/%3E%3C/svg%3E");
 }
 #ajuda-fichas-corpo ul {
     margin: 0 0 12px;

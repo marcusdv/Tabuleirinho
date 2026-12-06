@@ -37,21 +37,24 @@ export function criarAjudaFichas(): void {
         botaoFechar.focus();
     }
 
-    // O botão ⧉ copia TODO o texto das instruções (para colar numa IA, por exemplo: o rodapé sugere isso). Mostra "✓" por um instante.
+    // O botão "Copiar tudo" copia TODO o texto das instruções (para colar numa IA, por exemplo: o rodapé sugere isso). Mostra "Copiado" (verde) por um instante.
+    // (Só o TEXTO do botão muda: o ícone fica. Sem emojis: regra do dono, 06/12/2026.)
     const botaoCopiar = pegar<HTMLButtonElement>("ajuda-fichas-copiar");
+    const textoCopiar = pegar("ajuda-fichas-copiar-texto");
     const corpo = pegar("ajuda-fichas-corpo");
     let temporizador: number | undefined;
     botaoCopiar.addEventListener("click", () => {
         const texto = `${pegar("ajuda-fichas-titulo").textContent}\n\n${corpo.innerText}`;
         const avisar = (deuCerto: boolean): void => {
-            botaoCopiar.textContent = deuCerto ? "✓" : "!";
+            textoCopiar.textContent = deuCerto ? "Copiado" : "Não copiou";
             botaoCopiar.title = deuCerto ? "Copiado!" : "Não foi possível copiar: selecione o texto e use Ctrl+C";
             botaoCopiar.classList.toggle("copiado", deuCerto);
+            botaoCopiar.classList.toggle("falhou", !deuCerto);
             window.clearTimeout(temporizador);
             temporizador = window.setTimeout(() => {
-                botaoCopiar.textContent = "⧉";
-                botaoCopiar.title = "Copiar todo o texto das instruções";
-                botaoCopiar.classList.remove("copiado");
+                textoCopiar.textContent = "Copiar tudo";
+                botaoCopiar.title = "Copiar todo o texto das instruções (para colar numa IA, por exemplo)";
+                botaoCopiar.classList.remove("copiado", "falhou");
             }, 1800);
         };
         navigator.clipboard.writeText(texto).then(() => avisar(true), () => avisar(false));

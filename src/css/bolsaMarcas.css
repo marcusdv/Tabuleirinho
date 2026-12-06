@@ -3,8 +3,6 @@
    direita. A estrela não depende mais de quantos grupos há (antes ela ficava num lugar que mudava e encostava nas bolinhas). Só valem para a fichinha de TOKEN; o cartão das fichas tem as dele. ===== */
 .ficha .item-ficha-vinculo {
     /* o ARQUIVO: o ícone `public/images/svgs/arquivo.svg` (contorno preto) como máscara, pintado num cinza quase invisível (pedido do dono, 17/11/2026); em DOURADO nas fichas únicas (`.unica`, abaixo) */
-    left: 4px;
-    top: 3px;
     width: 12px;
     height: 12px;
     font-size: 0;
@@ -18,17 +16,8 @@
     background: #ffd54f;
 }
 .ficha .item-estrela {
-    top: 2px;
-    left: 50%;
-    transform: translateX(-50%); /* SEMPRE no centro da faixa */
     padding: 0 1px;
     font-size: 14px;
-}
-.ficha .item-grupos {
-    /* As bolinhas de GRUPO ocupam só o que precisam (uma, duas ou três: cada uma a mais acrescenta um pedaço, em vez de uma área fixa para três): assim o arquivo, o selo e a estrela
-       ficam sempre no mesmo lugar e não se espremem, com 0, 1 ou 3 grupos. */
-    top: 5px;
-    right: 4px;
 }
 .ficha .item-grupos i {
     width: 10px;
@@ -38,20 +27,12 @@
     margin-left: -4px;
 }
 #bolsa.expandida .ficha .item-ficha-vinculo {
-    left: 10px;
-    top: 5px;
-    width: 22px;
-    height: 22px;
+    width: 18px;
+    height: 18px;
 }
 #bolsa.expandida .ficha .item-estrela {
-    top: 4px;
-    left: 50%;
-    padding: 0 4px;
-    font-size: 22px;
-}
-#bolsa.expandida .ficha .item-grupos {
-    top: 8px;
-    right: 12px;
+    padding: 0 2px;
+    font-size: 18px;
 }
 
 /* O botão "Quem vê" de cada mapa (abre o menu de caixas, igual ao dos status). */
@@ -73,30 +54,16 @@
 
 /* ===== AS MARCAS DO TOPO DO CARTÃO DA FICHA, em posições FIXAS (pedido do dono, 17/11/2026): o selo de ficha única e o ⚠ à esquerda, a ESTRELA sempre no centro e os GRUPOS à direita. ===== */
 .bolsa-doc .item-estrela {
-    top: 1px;
-    left: 50%;
-    transform: translateX(-50%);
     padding: 0 2px;
     font-size: 13px;
 }
-.bolsa-doc .item-grupos {
-    top: 4px;
-    right: 6px;
-}
 #bolsa.expandida .bolsa-doc .item-estrela {
-    top: 3px;
-    font-size: 20px;
-    padding: 0 4px;
-}
-#bolsa.expandida .bolsa-doc .item-grupos {
-    top: 6px;
-    right: 10px;
+    font-size: 18px;
+    padding: 0 2px;
 }
 #bolsa.expandida .bolsa-doc-alerta {
-    top: 6px;
-    left: 32px;
-    font-size: 16px;
-    line-height: 18px;
+    font-size: 15px;
+    line-height: 16px;
 }
 
 /* O chip de FICHAS ÚNICAS (filtro): azul, com o selo `unico.svg` (o mesmo do cartão da ficha única). */
@@ -240,4 +207,57 @@
 #mapas-tabuleiro-ok {
     margin-top: 14px;
     font-weight: 600;
+}
+
+/* ===== A LINHA DAS MARCAS, EMBAIXO DO NOME (06/12/2026, pedido do dono; VALE MAIS que as faixas no alto descritas acima): no TOKEN, o tamanho ("3×3"), o selo da ficha, a estrela e os grupos;
+   na FICHA, o selo de ficha única, o aviso vermelho, a estrela e os grupos. Os marcadores não são mais absolutos: fluem nesta linha, centralizada. O alto da miniatura ficou livre, e o ÍCONE do token
+   (e as miniaturas dos tokens na ficha) cresceu. ===== */
+.item-marcas {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 14px;
+    max-width: 100%;
+    line-height: 1;
+}
+#bolsa.expandida .item-marcas {
+    gap: 8px;
+    min-height: 20px;
+}
+.item-marcas > * {
+    flex: none;
+}
+.bolsa-doc .item-marcas {
+    grid-row: 3;
+}
+/* O nome da ficha: até 3 linhas (o resto vai na dica), para os tokens de cima sempre terem lugar. */
+.bolsa-doc .bolsa-doc-nome {
+    max-height: 3.6em;
+}
+/* As miniaturas dos tokens na ficha, maiores (a metade de cima cresceu). */
+.bolsa-doc-tokens[data-quantos="1"] > * {
+    width: 36px;
+    height: 36px;
+}
+#bolsa.expandida .bolsa-doc-tokens > * {
+    width: 36px;
+    height: 36px;
+}
+#bolsa.expandida .bolsa-doc-tokens[data-quantos="1"] > * {
+    width: 52px;
+    height: 52px;
+}
+#bolsa.expandida .bolsa-doc-tokens[data-quantos="2"] > * {
+    width: 42px;
+    height: 42px;
+}
+
+/* SELEÇÃO NA BOLSINHA bem mais FINA (06/12/2026, pedido do dono): 1 px no token e na ficha (na bolsona continua a de sempre). */
+#bolsa:not(.expandida) .ficha.selecionada .disco {
+    box-shadow: 0 0 0 1px #ffd54f;
+}
+#bolsa:not(.expandida) .bolsa-doc.selecionada {
+    outline-width: 1px;
+    outline-offset: -1px;
 }

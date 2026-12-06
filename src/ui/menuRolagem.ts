@@ -1,8 +1,8 @@
 // =====================================================================
 // O MENU DE ROLAGEM (HTML): o que abre com o CLIQUE DIREITO num dado ou numa rolagem (botões de rolagem da ficha e dados do painel de Dados). Oferece as duas formas de rolar:
-//   - LIVRE: como sempre, todos veem o resultado no chat;
-//   - MODO MESTRE: só o(s) mestre(s) e quem rolou veem (para o próprio mestre, só ele vê). Quem decide e filtra é o SERVIDOR (`avisarMensagem`, em servidor/visao.ts);
-//     aqui só se escolhe e se manda `secreta: true` no pedido.
+//   - DE MESTRE (a 1ª opção): só o(s) mestre(s) e quem rolou veem (para o próprio mestre, só ele vê). Quem decide e filtra é o SERVIDOR (`avisarMensagem`, em servidor/visao.ts);
+//     aqui só se escolhe e se manda `secreta: true` no pedido;
+//   - LIVRE: como sempre, todos veem o resultado no chat.
 // Um menu só para o site todo (criado na primeira vez): fecha ao escolher, ao clicar fora, com Esc, ao rolar a tela ou ao mudar o tamanho da janela. Só texto puro (`textContent`).
 // =====================================================================
 
@@ -51,9 +51,10 @@ export function abrirMenuDeRolagem(x: number, y: number, aoEscolher: (secreta: b
         });
         return botao;
     };
+    // A ROLAGEM DE MESTRE vem PRIMEIRO (pedido do dono, 06/12/2026), para o mestre e para o jogador; no chat ela aparece com a cara "secreta" e o marcador "Secreta" (ui/chat.ts).
     caixa.replaceChildren(
-        item("Rolar livre", "todos veem o resultado", false),
-        item("Rolar em modo mestre", souMestre() ? "só você vê o resultado" : "só o mestre e você veem o resultado", true),
+        item("Rolagem de mestre", souMestre() ? "secreta: só você vê o resultado" : "secreta: só o mestre e você veem o resultado", true),
+        item("Rolagem livre", "todos veem o resultado", false),
     );
     // Põe o menu: mede com ele visível e depois o encosta no ponto do clique, sem passar das bordas da janela.
     caixa.style.left = "0px";

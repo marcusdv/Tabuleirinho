@@ -108,7 +108,7 @@ export function valoresParaConexao(c: Conexao, token: Token): ValorDeStatus[] {
     const nivel = nivelNoToken(c, token);
     return token.valores.map((v) => {
         const q = token.status.find((s) => s.id === v.id)?.quemVe;
-        const ve = !q || (nivel === "dono" ? q.dono : nivel === null ? q.outros : q.leitores);
+        const ve = !q || (nivel === null ? q.outros : q.leitores); // (o DONO segue os leitores e editores desde 06/12/2026: não há mais a caixa "Dono do token")
         return ve ? v : { id: v.id, atual: 0, max: 0, oculto: true };
     });
 }

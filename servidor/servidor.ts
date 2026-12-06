@@ -83,6 +83,8 @@ import {
     aplicarAcaoEmVarios,
     definirCondicao,
     aplicarResultado,
+    aplicarResultadoEmVarios,
+    avisoDosPulados,
     frasePraChatDeDano,
     totalDaRolagem,
     efeitoDaRolagem,
@@ -1460,20 +1462,14 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
         }
         case "aplicar_acao_varios": {
             // Dano ou cura em ÁREA: a mesma ação em vários tokens selecionados. Os dados são rolados UMA vez (o mesmo total para todos) e cada token perde ou ganha dentro do status e do máximo DELE.
-            // Qualquer jogador pode (como no dano de um token só); o limite anti-spam gasta UMA rolagem. Uma frase só no chat.
+            // Qualquer jogador pode (como no dano de um token só); o limite anti-spam gasta UMA rolagem. UMA FRASE POR TOKEN no chat (06/12/2026, pedido do dono; antes era um resumo "Dano 8 em 3 tokens").
             const alvos = pedido.tokens.flatMap((id) => buscarToken(id) ?? []);
             if (alvos.length !== pedido.tokens.length || alvos.some((t) => t.guardado))
                 return erro(c.ws, "Algum token não está no tabuleiro.");
             if (!podeRolar(c)) return erro(c.ws, "Calma! Você está agindo rápido demais.");
             const feito = aplicarAcaoEmVarios(alvos, pedido.acao, pedido.valor, sortear);
             if (!feito.ok) return erro(c.ws, feito.erro);
-            for (const { token, resultado } of feito.itens) publicarResultadoDeAcao(autor, token, resultado, null);
-            const acao = estado.acoesDaMesa.find((a) => a.id === pedido.acao);
-            const mensagem = adicionarMensagem(
-                autor,
-                `${acao?.nome ?? "Ação"} ${feito.quantia} em ${feito.itens.length} tokens`,
-            );
-            if (mensagem) avisarTodos({ tipo: "mensagem", mensagem });
+            for (const { token, resultado } of feito.itens) publicarResultadoDeAcao(autor, token, resultado, frasePraChatDaAcao(token, pedido.acao, resultado));
             return;
         }
         case "condicao_varios": {
@@ -1538,6 +1534,21 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             const resultado = aplicarResultado(alvo, total, efeitoDaRolagem(pedido.mensagem, pedido.indice)); // ({cura} soma ao HP; {dano} ou sem etiqueta tira; o efeito vem da MENSAGEM guardada no servidor, não do navegador)
             if (!resultado.ok) return erro(c.ws, resultado.erro);
             publicarResultadoDeAcao(autor, alvo, resultado, frasePraChatDeDano(alvo, resultado));
+            return;
+        }
+        case "arrastar_resultado_varios": {
+            // O TOTAL de uma rolagem do chat solto em VÁRIOS tokens selecionados (06/12/2026): as mesmas regras do de um token só, para cada um. O limite anti-spam gasta UMA vez. Cada token recebe
+            // o total dentro do status e do máximo DELE, e o chat ganha UMA FRASE POR TOKEN (quem perdeu ou ganhou quanto). Quem não tem o status é pulado (e quem arrastou é avisado).
+            const alvos = pedido.tokens.flatMap((id) => buscarToken(id) ?? []);
+            if (alvos.length !== pedido.tokens.length || alvos.some((t) => t.guardado)) return erro(c.ws, "Algum token não está no tabuleiro.");
+            const mensagemArrastada = estado.mensagens.find((m) => m.id === pedido.mensagem);
+            if (mensagemArrastada && !mensagemVisivelPara(c, mensagemArrastada)) return erro(c.ws, "Essa mensagem não é uma rolagem.");
+            const total = totalDaRolagem(pedido.mensagem, pedido.indice, pedido.dado);
+            if (total === null) return erro(c.ws, "Essa mensagem não é uma rolagem.");
+            if (!podeRolar(c)) return erro(c.ws, "Calma! Você está agindo rápido demais.");
+            const feito = aplicarResultadoEmVarios(alvos, total, efeitoDaRolagem(pedido.mensagem, pedido.indice));
+            for (const { token, resultado } of feito.itens) publicarResultadoDeAcao(autor, token, resultado, frasePraChatDeDano(token, resultado));
+            if (feito.pulados.length > 0) return erro(c.ws, feito.itens.length === 0 ? feito.pulados[0].erro : avisoDosPulados(feito.pulados));
             return;
         }
         case "definir_acoes": {

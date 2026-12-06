@@ -455,14 +455,23 @@
                     <div id="bolsa-abas" role="tablist" aria-label="Seções da bolsa">
                         <button id="bolsa-aba-tokens" class="bolsa-aba" role="tab" data-aba="tokens" aria-selected="true" aria-controls="bolsa-conteudo">Tokens</button>
                         <button id="bolsa-aba-fichas" class="bolsa-aba" role="tab" data-aba="fichas" aria-selected="false" aria-controls="bolsa-fichas" tabindex="-1">Fichas</button>
+                        <!-- Aba STATUS (só do mestre, e só na bolsa em TELA CHEIA, como a Condições): os status da mesa (as barras dos tokens: HP, mana...). Pedido do dono, 06/12/2026. -->
+                        <button id="bolsa-aba-status" class="bolsa-aba so-mestre" role="tab" data-aba="status" aria-selected="false" aria-controls="bolsa-status-aba" tabindex="-1">Status</button>
                         <button id="bolsa-aba-mapas" class="bolsa-aba so-mestre" role="tab" data-aba="mapas" aria-selected="false" aria-controls="bolsa-mapas" tabindex="-1">Mapas</button>
-                        <button id="bolsa-aba-jogadores" class="bolsa-aba so-mestre" role="tab" data-aba="jogadores" aria-selected="false" aria-controls="bolsa-jogadores" tabindex="-1">Contas</button>
                         <!-- Aba CONDIÇÕES (só do mestre, e só na bolsa em TELA CHEIA: o CSS a esconde na do canto): criar, editar e excluir as condições da mesa. Ids usados no ui/bolsaCondicoes.ts. -->
                         <button id="bolsa-aba-condicoes" class="bolsa-aba so-mestre" role="tab" data-aba="condicoes" aria-selected="false" aria-controls="bolsa-condicoes" tabindex="-1">Condições</button>
+                        <!-- Aba CONTAS: SEMPRE a ÚLTIMA (pedido do dono, 06/12/2026; Status é a 3ª). -->
+                        <button id="bolsa-aba-jogadores" class="bolsa-aba so-mestre" role="tab" data-aba="jogadores" aria-selected="false" aria-controls="bolsa-jogadores" tabindex="-1">Contas</button>
                     </div>
                 </div>
                 <div id="bolsa-conteudo">
-                    <!-- Prévia GRANDE do token que será criado (só com a bolsa expandida). -->
+                    <p id="bolsa-vazia">Arraste tokens para cá para guardá-los.</p>
+                    <div id="bolsa-itens"></div>
+                </div>
+                <!-- Só aparece com a bolsa expandida: criar tokens novos (tamanho + cor). -->
+                <section id="bolsa-criar" aria-label="Criar token">
+                    <h3>Criar token</h3>
+                    <!-- Prévia GRANDE do token que será criado: na COLUNA de "Criar token" (desde 06/12/2026, pedido do dono), para a lista de tokens tomar a altura toda. -->
                     <div id="bolsa-previa-area">
                         <div id="bolsa-previa-coluna">
                             <p class="bolsa-rotulo">Prévia do token novo</p>
@@ -470,19 +479,9 @@
                                 <span class="disco"></span>
                                 <small></small>
                             </div>
-                            <!-- A prévia das BARRAS de status (só as 3 primeiras; altura fixa): ui/editorStatus.ts a desenha aqui. -->
-                            <p class="bolsa-rotulo" id="bolsa-previa-barras-rotulo">Prévia das barras</p>
-                            <div id="bolsa-previa-barras" aria-hidden="true"></div>
                         </div>
-                        <!-- Os STATUS (barras) do token novo: ui/editorStatus.ts. Ficam AO LADO da prévia (à direita dela), não embaixo. -->
-                        <div id="bolsa-status" class="so-mestre"></div>
+                        <!-- (Os STATUS e a prévia das barras saíram daqui em 06/12/2026: moram na aba STATUS da bolsona, pedido do dono.) -->
                     </div>
-                    <p id="bolsa-vazia">Arraste tokens para cá para guardá-los.</p>
-                    <div id="bolsa-itens"></div>
-                </div>
-                <!-- Só aparece com a bolsa expandida: criar tokens novos (tamanho + cor). -->
-                <section id="bolsa-criar" aria-label="Criar token">
-                    <h3>Criar token</h3>
                     <p class="bolsa-rotulo">Nome</p>
                     <input type="text" id="bolsa-nome" placeholder="Nome do token (opcional)" autocomplete="off" />
                     <p class="bolsa-rotulo">Imagem</p>
@@ -497,12 +496,12 @@
                         <button class="botao-tamanho" data-tamanho="3">3×3</button>
                         <button class="botao-tamanho" data-tamanho="4">4×4</button>
                     </div>
-                    <p class="bolsa-rotulo">Cor do preenchimento</p>
-                    <div id="bolsa-amostras"></div>
-                    <input type="color" id="bolsa-cor" title="Outra cor de preenchimento" aria-label="Outra cor de preenchimento" />
                     <p class="bolsa-rotulo">Cor da borda</p>
                     <div id="bolsa-amostras-borda"></div>
                     <input type="color" id="bolsa-cor-borda" title="Outra cor de borda" aria-label="Outra cor de borda" />
+                    <p class="bolsa-rotulo">Cor do preenchimento</p>
+                    <div id="bolsa-amostras"></div>
+                    <input type="color" id="bolsa-cor" title="Outra cor de preenchimento" aria-label="Outra cor de preenchimento" />
                     <button id="bolsa-criar-botao" class="botao-largo">Criar token</button>
                     <p id="bolsa-aviso" aria-live="polite"></p>
         </section>
@@ -546,6 +545,15 @@
                         <p id="bolsa-condicoes-explicacao">As condições que os tokens podem ter. O texto de cada uma aparece num balão quando se passa o mouse sobre o ícone dela, no token. Excluir uma condição a tira de todos os tokens que a tinham.</p>
                         <ul id="bolsa-condicoes-lista"></ul>
                     </div>
+                </section>
+                <!-- A aba STATUS (só do mestre; só na bolsa em tela cheia): à esquerda a PRÉVIA DAS BARRAS (só as 3 primeiras; altura fixa), à direita o EDITOR DE STATUS (a tabela, que rola por
+                     dentro). Os dois são desenhados pelo ui/editorStatus.ts (criado no ui/bolsa.ts pelos ids). -->
+                <section id="bolsa-status-aba" role="tabpanel" aria-label="Status" aria-labelledby="bolsa-aba-status">
+                    <div id="bolsa-status-previa">
+                        <p class="bolsa-rotulo" id="bolsa-previa-barras-rotulo">Prévia das barras</p>
+                        <div id="bolsa-previa-barras" aria-hidden="true"></div>
+                    </div>
+                    <div id="bolsa-status" class="so-mestre"></div>
                 </section>
                 <!-- Aba CONTAS (só do mestre; o id ainda é "jogadores"): as contas da mesa (online ou não), as ações de cada uma, os banidos, o backup e a configuração da mesa (limites por jogador). Só abre no computador do servidor. Ids usados no ui/jogadores.ts. -->
                 <section id="bolsa-jogadores" role="tabpanel" aria-label="Contas" aria-labelledby="bolsa-aba-jogadores">
@@ -786,16 +794,6 @@
                 </div>
                 <p class="bolsa-rotulo">Nome</p>
                 <input type="text" id="editor-token-nome" placeholder="Nome do token" autocomplete="off" />
-                <p class="bolsa-rotulo">Ficha</p>
-                <!-- A FICHA: um menu suspenso PRÓPRIO. O botão mostra a ficha escolhida; ao abrir, a PESQUISA fica DENTRO do menu, no alto, e a lista abaixo é filtrada a cada letra (sem maiúsculas e acentos). "+ Criar ficha" nasce com o nome do token, já ligada. -->
-                <div id="editor-token-ficha-combo">
-                    <button id="editor-token-ficha" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Ficha atribuída a este token"></button>
-                    <div id="editor-token-ficha-painel" hidden>
-                        <input type="search" id="editor-token-ficha-busca" placeholder="Pesquisar ficha…" aria-label="Pesquisar ficha para este token" autocomplete="off" />
-                        <ul id="editor-token-ficha-lista" role="listbox" aria-label="Fichas"></ul>
-                    </div>
-                </div>
-                <button id="editor-token-ficha-criar" type="button" class="botao-tamanho" title="Salva o token, cria uma ficha com o nome dele e a liga a ele">+ Criar ficha</button>
                 <p class="bolsa-rotulo">Imagem</p>
                 <div class="linha-imagem">
                     <button id="editor-token-imagem" class="botao-tamanho">Escolher imagem…</button>
@@ -809,28 +807,24 @@
                     <button class="botao-tamanho" data-tamanho="3">3×3</button>
                     <button class="botao-tamanho" data-tamanho="4">4×4</button>
                 </div>
-                <p class="bolsa-rotulo">Cor do preenchimento</p>
-                <div id="editor-token-amostras" class="paleta-token"></div>
-                <input type="color" id="editor-token-cor" class="cor-livre" title="Outra cor de preenchimento" aria-label="Outra cor de preenchimento" />
+                <!-- Ordem (pedido do dono, 06/12/2026): a cor da BORDA antes da do preenchimento, e a FICHA no final. -->
                 <p class="bolsa-rotulo">Cor da borda</p>
                 <div id="editor-token-amostras-borda" class="paleta-token"></div>
                 <input type="color" id="editor-token-cor-borda" class="cor-livre" title="Outra cor de borda" aria-label="Outra cor de borda" />
-                <!-- A EMANAÇÃO: o token emana uma área semitransparente (uma aura) em volta do corpo dele, que o acompanha. Alcance em metros (casas inteiras), transparência e cor. Ids usados no ui/editorToken.ts. -->
-                <p class="bolsa-rotulo">Emanação</p>
-                <label id="editor-token-emana-rotulo" title="O token emana uma área semitransparente em volta dele (uma aura), que o acompanha pelo mapa"><input type="checkbox" id="editor-token-emana" /> Emana uma área (aura)</label>
-                <div id="editor-token-emana-opcoes" hidden>
-                    <p class="bolsa-rotulo">Alcance</p>
-                    <div id="editor-token-emana-alcance">
-                        <button type="button" id="editor-token-emana-menos" aria-label="Diminuir o alcance" title="Diminuir 1 casa (1,5 m)">−</button>
-                        <label><input type="number" id="editor-token-emana-metros" min="1.5" max="30" step="1.5" autocomplete="off" aria-label="Alcance da emanação em metros" /><span>m</span></label>
-                        <button type="button" id="editor-token-emana-mais" aria-label="Aumentar o alcance" title="Aumentar 1 casa (1,5 m)">+</button>
+                <p class="bolsa-rotulo">Cor do preenchimento</p>
+                <div id="editor-token-amostras" class="paleta-token"></div>
+                <input type="color" id="editor-token-cor" class="cor-livre" title="Outra cor de preenchimento" aria-label="Outra cor de preenchimento" />
+                <p class="bolsa-rotulo">Ficha</p>
+                <!-- A FICHA: um menu suspenso PRÓPRIO. O botão mostra a ficha escolhida; ao abrir, a PESQUISA fica DENTRO do menu, no alto, e a lista abaixo é filtrada a cada letra (sem maiúsculas e acentos). "+ Criar ficha" nasce com o nome do token, já ligada. -->
+                <div id="editor-token-ficha-combo">
+                    <button id="editor-token-ficha" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Ficha atribuída a este token"></button>
+                    <div id="editor-token-ficha-painel" hidden>
+                        <input type="search" id="editor-token-ficha-busca" placeholder="Pesquisar ficha…" aria-label="Pesquisar ficha para este token" autocomplete="off" />
+                        <ul id="editor-token-ficha-lista" role="listbox" aria-label="Fichas"></ul>
                     </div>
-                    <label class="editor-token-emana-linha"><span>Transparência</span><output id="editor-token-emana-transparencia-valor"></output></label>
-                    <input type="range" id="editor-token-emana-transparencia" min="0" max="99" step="1" aria-label="Transparência da emanação, em porcentagem (0% é opaco)" />
-                    <p class="bolsa-rotulo">Cor da emanação</p>
-                    <div id="editor-token-amostras-emana" class="paleta-token"></div>
-                    <input type="color" id="editor-token-cor-emana" class="cor-livre" title="Outra cor de emanação" aria-label="Outra cor de emanação" />
                 </div>
+                <button id="editor-token-ficha-criar" type="button" class="botao-tamanho" title="Salva o token, cria uma ficha com o nome dele e a liga a ele">+ Criar ficha</button>
+                <!-- (A EMANAÇÃO saiu desta janela em 06/12/2026, pedido do dono: a aura de um token é feita só pela ferramenta Área > Emanação, clicando no token.) -->
                 <div class="editor-imagem-botoes">
                     <button id="editor-token-cancelar">Cancelar</button>
                     <button id="editor-token-salvar">Salvar</button>
@@ -949,13 +943,13 @@
             <div id="ajuda-fichas-painel">
                 <div id="ajuda-fichas-cabecalho">
                     <h3 id="ajuda-fichas-titulo">Instruções: variáveis e rolagens</h3>
-                    <button id="ajuda-fichas-copiar" type="button" title="Copiar todo o texto das instruções" aria-label="Copiar todo o texto das instruções">⧉</button>
+                    <button id="ajuda-fichas-copiar" type="button" title="Copiar todo o texto das instruções (para colar numa IA, por exemplo)"><span class="icone-svg icone-copiar" aria-hidden="true"></span><span id="ajuda-fichas-copiar-texto">Copiar tudo</span></button>
                 </div>
-                <!-- O ÍNDICE: cada botão leva direto a uma parte (ui/ajudaFichas.ts). Fica FORA do corpo, então não entra no texto copiado pelo botão ⧉. -->
+                <!-- O ÍNDICE: cada botão leva direto a uma parte (ui/ajudaFichas.ts). Fica FORA do corpo, então não entra no texto copiado pelo botão Copiar tudo. -->
                 <nav id="ajuda-fichas-indice" aria-label="Partes das instruções">
                     <button type="button" data-ir="ajuda-sec-variaveis">Variáveis</button>
                     <button type="button" data-ir="ajuda-sec-rolagens">Rolagens</button>
-                    <button type="button" data-ir="ajuda-sec-essenciais">Essenciais</button>
+                    <button type="button" data-ir="ajuda-sec-recomendadas">Variáveis recomendadas</button>
                     <button type="button" data-ir="ajuda-sec-cura-e-dano">Cura e dano</button>
                     <button type="button" data-ir="ajuda-sec-cartoes">Cartões</button>
                     <button type="button" data-ir="ajuda-sec-paginas">Páginas</button>
@@ -1008,15 +1002,15 @@
                         <li>os <b>dados</b> do resultado também podem ser arrastados.</li>
                     </ul>
 
-                    <h4 id="ajuda-sec-essenciais">Variáveis e rolagens essenciais</h4>
+                    <!-- VARIÁVEIS RECOMENDADAS (06/12/2026, pedido do dono): os nomes que o PRÓPRIO SISTEMA lê nas fichas. Hoje são só dois: a variável PV (STATUS_PADRAO_VARIAVEL no config.ts) e a rolagem (Iniciativa). -->
+                    <h4 id="ajuda-sec-recomendadas">Variáveis recomendadas</h4>
+                    <p>O jogo procura estes nomes nas fichas. Use estes nomes para tudo funcionar sozinho.</p>
                     <ul>
-                        <li><b>Obrigatória:</b> a variável <span class="trecho variavel-nome">PV</span> (pontos de vida). Sem ela o token não tem barra de vida, e o Dano e a Cura não têm onde agir.</li>
-                        <li><b>Recomendada:</b> uma rolagem chamada <span class="trecho rolagem-nome">(Iniciativa)</span><span class="trecho rolagem-formula">[1d20 + MOD_DES]</span>. É ela que o token usa ao ser adicionado à iniciativa (modo de iniciativa rápida). Sem ela, o token entra com 0.</li>
+                        <li><b>Pontos de vida:</b> a variável <span class="trecho variavel-nome">PV</span>, escrita assim, em maiúsculas. É a base do status de vida: a barra embaixo do token, o Dano e a Cura (inclusive arrastando um número do chat até o token) mudam o valor dela. Sem ela o token não tem barra de vida, e o Dano e a Cura não têm onde agir. (PV é o nome de fábrica: o mestre pode trocá-lo na aba Status da bolsa.)</li>
+                        <li><b>Iniciativa:</b> o <b>obrigatório é só o NOME</b>: uma rolagem chamada <span class="trecho rolagem-nome">(Iniciativa)</span> (maiúsculas e acentos não importam). <b>A fórmula é livre:</b> monte o cálculo como o seu sistema pede, por exemplo <span class="trecho rolagem-formula">[1d20 + MOD_DES]</span> no D&amp;D, <span class="trecho rolagem-formula">[2d6 + AGI]</span> ou <span class="trecho rolagem-formula">[1d10]</span> em outros jogos. Assim a mesa funciona com qualquer sistema. É ela que o token rola ao ser adicionado à iniciativa (modo de iniciativa rápida). Sem ela, o token entra com 0.</li>
                     </ul>
-<pre><span class="trecho variavel-nome">PV</span>:: <span class="trecho variavel-valor">22</span>
-<span class="trecho variavel-nome">DES</span>:: <span class="trecho variavel-valor">14</span>
-<span class="trecho variavel-nome">MOD_DES</span>:: <span class="trecho variavel-valor">(DES - 10) / 2</span>
-<span class="trecho rolagem-nome">(Iniciativa)</span><span class="trecho rolagem-formula">[1d20 + MOD_DES]</span></pre>
+<pre><span class="trecho variavel-nome">PV</span>:: <span class="trecho variavel-valor">22</span>   &lt;- os pontos de vida
+<span class="trecho rolagem-nome">(Iniciativa)</span><span class="trecho rolagem-formula">[1d20 + 2]</span>   &lt;- troque o 2 pelo seu bônus (ou por MOD_DES)</pre>
 
                     <h4 id="ajuda-sec-cura-e-dano">Cura e dano com chaves: {cura} {dano}</h4>
                     <p>Ao arrastar o número de uma rolagem do chat até uma criatura, o jogo precisa saber se é <b>cura</b> ou <b>dano</b>. Escreva uma <b>etiqueta entre chaves</b>, colada ao colchete. Ex.: <code>[1d6]{cura}</code> ou <code>[1d6]{dano}</code>.</p>

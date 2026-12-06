@@ -1,0 +1,5 @@
+# Interface (src/ui/)
+
+Movido do `CLAUDE.md` da raiz em 28/11/2026.
+
+- **Painéis do menu do token abrem PARA CIMA** (acima dos botões), para nunca cobrir o token. **Exceção (pedido do dono, 16/11/2026): o painel de ESCOLHER condição ("Add condição") abre NA FRENTE do token, centralizado sobre ele** (`posicionarNaFrente` no `menuToken.ts`; sempre dentro da janela). A **engrenagem** fica ACIMA do token e a **lista de ações ABAIXO** (pedido do dono, 16/11/2026). Atrás de cada grupo há um **escudo** (`.escudo-menu-token`: em cima, embaixo e o do painel de condições), uma caixa invisível e sólida que engole o mouse nos vãos entre os botões e painéis sem cobrir o token. A altura é limitada ao espaço livre acima, com rolagem se preciso; só vão para baixo se acima não houver espaço útil (`ALTURA_MIN_PAINEL`). **Vale para todo painel novo:** registrá-lo em `paineis` no `menuToken.ts`. O balão do token (ao passar o mouse) segue a mesma ideia: acima, com altura máxima e rolagem, passando para baixo só se faltar espaço.

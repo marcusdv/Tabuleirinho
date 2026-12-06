@@ -109,6 +109,24 @@ await p.mouse.move(2, 2); // (tira o mouse do botão)
 await p.waitForTimeout(50);
 ok("9e) ao tirar o mouse a caixa some", !(await p.locator("#editor-ficha-dica-rolagem").isVisible()));
 
+// CLIQUE DIREITO numa rolagem da ficha (06/12/2026): o menu "Rolagem de mestre" (1ª) / "Rolagem livre"; a de mestre manda a rolagem SECRETA (só o mestre e quem rolou veem).
+const ultimaMensagem = () => p.evaluate(() => { const m = window.__tabuleirinho.estado.mensagens.at(-1); return { titulo: m?.rolagemFicha?.nome ?? null, secreta: m?.secreta === true }; });
+await p.locator("#editor-ficha-previa .rolagem-previa").nth(2).click({ button: "right" });
+await p.waitForTimeout(100);
+ok("10a) o clique direito numa rolagem da leitura abre o menu com as duas opções, a de MESTRE primeiro", (await p.locator("#menu-rolagem").isVisible()) && (await p.locator("#menu-rolagem button").count()) === 2 && (await p.locator("#menu-rolagem button").first().getAttribute("data-modo")) === "mestre");
+await p.click('#menu-rolagem button[data-modo="mestre"]');
+await p.waitForTimeout(150);
+const secreta = await ultimaMensagem();
+ok("10b) 'Rolagem de mestre' rola a rolagem certa como SECRETA", secreta.titulo === "Atletismo" && secreta.secreta, JSON.stringify(secreta));
+const ultimoCartao = p.locator(".chat-mensagem").last();
+ok("10b2) no chat ela tem a cara secreta e o marcador 'Secreta' (sem emoji)", ((await ultimoCartao.getAttribute("class")) ?? "").includes("chat-secreta") && /Secreta/.test(await ultimoCartao.locator(".chat-marca-secreta").textContent()));
+await p.locator("#editor-ficha-rolagens li[data-rolagem]").nth(2).click({ button: "right" });
+await p.waitForTimeout(100);
+await p.click('#menu-rolagem button[data-modo="livre"]');
+await p.waitForTimeout(150);
+const livre = await ultimaMensagem();
+ok("10c) na lista lateral também; 'Rolagem livre' rola para todos (não secreta, sem marcador)", livre.titulo === "Atletismo" && !livre.secreta && (await p.locator(".chat-mensagem").last().locator(".chat-marca-secreta").count()) === 0, JSON.stringify(livre));
+
 ok("7) nenhum erro de JavaScript", erros.length === 0, erros.join(" | "));
 const codigo = terminar(erros);
 await nav.close();

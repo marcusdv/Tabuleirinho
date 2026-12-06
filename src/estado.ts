@@ -51,7 +51,8 @@ export type TamanhoToken = 1 | 2 | 3 | 4;
  * Um STATUS de um token (ex.: a barra de vida "HP"): o nome que aparece, a VARIÁVEL da ficha atribuída de onde vem o valor (ex.: "PV", da linha
  * `PV:: 20`) e a cor da barra. É a DEFINIÇÃO (fica no token); o valor atual existe só enquanto o token está no tabuleiro (`Token.valores`).
  */
-/** QUEM VÊ um status (pedido do dono, 17/11/2026): o MESTRE sempre vê; as caixas dizem se o DONO do token, os LEITORES e EDITORES dele (quem recebeu acesso) e os OUTROS jogadores veem. Tudo marcado = todos veem (o padrão). */
+/** QUEM VÊ um status (pedido do dono, 17/11/2026): o MESTRE sempre vê; as caixas dizem se os LEITORES e EDITORES do token (quem recebeu acesso) e os OUTROS jogadores veem. Tudo marcado = todos veem (o padrão).
+ *  `dono` continua no formato (arquivos e protocolo), mas desde 06/12/2026 é sempre IGUAL a `leitores`: o dono do token segue a caixa "Leitores e editores". */
 export interface QuemVeStatus {
     dono: boolean;
     leitores: boolean;
@@ -60,7 +61,7 @@ export interface QuemVeStatus {
 /** O padrão: todos veem (um objeto novo a cada chamada). */
 export const quemVePadrao = (): QuemVeStatus => ({ dono: true, leitores: true, outros: true });
 /** Todos os jogadores veem este status? (Se algum grupo de quem vê está desmarcado, o chat não mostra os números dele.) */
-export const todosVeemOStatus = (status: { quemVe?: QuemVeStatus }): boolean => !status.quemVe || (status.quemVe.dono && status.quemVe.leitores && status.quemVe.outros);
+export const todosVeemOStatus = (status: { quemVe?: QuemVeStatus }): boolean => !status.quemVe || (status.quemVe.leitores && status.quemVe.outros); // (o dono segue os leitores: ver `limparQuemVe`)
 
 export interface StatusDoToken {
     id: number; // identifica o status dentro do token (não muda ao renomear: os valores dependem dele)
@@ -1609,6 +1610,29 @@ export function totalDaRolagem(idDaMensagem: number, indice?: number, dado?: num
     return typeof total === "number" && Number.isFinite(total) ? total : null;
 }
 
+/**
+ * Um número ARRASTADO do chat solto em VÁRIOS tokens selecionados (06/12/2026, pedido do dono): o MESMO total vai para cada um, como `aplicarResultado` (dano ou, com {cura}, cura), dentro do status e
+ * do máximo DE CADA UM. Quem não pode receber (sem o status, sem valor) é PULADO com o motivo, e os outros recebem normalmente. Usada pelo servidor e pelo modo local.
+ */
+export function aplicarResultadoEmVarios(
+    alvos: Token[],
+    total: number,
+    efeito: EfeitoDeRolagem | null = null,
+): { itens: { token: Token; resultado: Extract<ResultadoDeAcao, { ok: true }> }[]; pulados: { token: Token; erro: string }[] } {
+    const itens: { token: Token; resultado: Extract<ResultadoDeAcao, { ok: true }> }[] = [];
+    const pulados: { token: Token; erro: string }[] = [];
+    for (const token of alvos) {
+        const resultado = aplicarResultado(token, total, efeito);
+        if (resultado.ok) itens.push({ token, resultado });
+        else pulados.push({ token, erro: resultado.erro });
+    }
+    return { itens, pulados };
+}
+
+/** O aviso para quem arrastou, quando algum token selecionado não pôde receber o número: "Pulados (sem o status): Baú, Porta". */
+export const avisoDosPulados = (pulados: { token: Token }[]): string =>
+    `Pulados (sem o status que recebe o número): ${pulados.map((p) => p.token.nome).join(", ")}`.slice(0, 200);
+
 /** A frase curta do chat depois de um número ARRASTADO (cabe nos 72 caracteres): "Orc: Dano 9 (HP 15→6)" ou, com a etiqueta {cura}, "Orc: Cura 7 (HP 6→13)". */
 export function frasePraChatDeDano(token: Token, r: Extract<ResultadoDeAcao, { ok: true }>): string {
     const numeros = r.todosVeem ? ` (${r.nomeStatus} ${r.antes}→${r.depois})` : ""; // (status que nem todos veem: sem os números no chat)
@@ -1668,10 +1692,12 @@ export function statusPadrao(): StatusDoToken[] {
  * itens; nome limpo e cortado (um nome VAZIO continua vazio: a barra no tabuleiro fica sem rótulo); variável só com letras, números e "_" e sem começar por número, senão fica vazia; cor válida; ids sem
  * repetir, e os novos ganham um id) ou null se não é uma lista. Nunca lança erro.
  */
-/** Confere o "quem vê" que veio de fora: cada caixa só vale se for exatamente `false` (o que faltar ou vier errado continua marcado: todos veem). */
+/** Confere o "quem vê" que veio de fora: cada caixa só vale se for exatamente `false` (o que faltar ou vier errado continua marcado: todos veem).
+ *  Desde 06/12/2026 o DONO do token segue os LEITORES E EDITORES (não há mais caixa própria): `dono` sempre sai igual a `leitores`, também em arquivos antigos. */
 function limparQuemVe(bruto: unknown): QuemVeStatus {
     const q = typeof bruto === "object" && bruto !== null ? (bruto as Record<string, unknown>) : {};
-    return { dono: q.dono !== false, leitores: q.leitores !== false, outros: q.outros !== false };
+    const leitores = q.leitores !== false;
+    return { dono: leitores, leitores, outros: q.outros !== false };
 }
 
 export function limparStatus(bruto: unknown, idJaUsado = 0): StatusDoToken[] | null {

@@ -133,8 +133,8 @@ export interface OpcoesBolsa {
 
 /** As seções da carteira: os tokens guardados (o que a bolsa já era) e as fichas de personagem (em construção). */
 export type AbaBolsa = "tokens" | "fichas";
-/** As abas que são um MODO À PARTE da bolsa (o CSS esconde o que é de tokens e fichas e mostra o painel delas): "condicoes" só existe na bolsa em tela cheia. */
-export type AbaExtra = "mapas" | "jogadores" | "condicoes";
+/** As abas que são um MODO À PARTE da bolsa (o CSS esconde o que é de tokens e fichas e mostra o painel delas): "condicoes" e "status" só existem na bolsa em tela cheia. */
+export type AbaExtra = "mapas" | "jogadores" | "condicoes" | "status";
 
 export interface Bolsa {
     /** A aba aberta agora. */
@@ -195,7 +195,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     const caixaDeFiltros = pegar("bolsa-organizar");
     const lugarDoOrganizar = { pai: caixaDeFiltros.parentElement as HTMLElement, depois: caixaDeFiltros.nextSibling };
     function posicionarOrganizar(): void {
-        const juntoDosTokens = expandida && !bolsa.classList.contains("aba-mapas") && !bolsa.classList.contains("aba-jogadores") && !bolsa.classList.contains("aba-condicoes");
+        const juntoDosTokens = expandida && !bolsa.classList.contains("aba-mapas") && !bolsa.classList.contains("aba-jogadores") && !bolsa.classList.contains("aba-condicoes") && !bolsa.classList.contains("aba-status");
         const tipo = aba === "fichas" ? "fichas" : "tokens";
         const vazia = tipo === "fichas" ? fichasVazia : pegar("bolsa-vazia");
         // (os filtros ficam logo ANTES do aviso de lista vazia, que vem antes da grade)
@@ -428,7 +428,12 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
                 nome.append(textoDoNome);
                 const tamanho = document.createElement("small");
                 tamanho.textContent = `${token.size}×${token.size}`;
-                ficha.append(disco, nome, tamanho, ...marcasDoItem("tokens", token));
+                // AS MARCAS ficam numa LINHA EMBAIXO DO NOME (06/12/2026, pedido do dono; antes, numa faixa a cavalo na borda de cima): o tamanho, o selo da ficha (abaixo), a estrela e os grupos.
+                // Assim o alto da miniatura fica livre e o TOKEN ganha esse espaço.
+                const marcas = document.createElement("span");
+                marcas.className = "item-marcas";
+                marcas.append(tamanho, ...marcasDoItem("tokens", token));
+                ficha.append(disco, nome, marcas);
                 ficha.title += dicaDosGrupos(token);
                 const fichaDoToken = token.ficha === null ? undefined : estado.fichas.find((f) => f.id === token.ficha);
                 if (fichaDoToken) {
@@ -437,7 +442,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
                     vinculo.className = "item-ficha-vinculo";
                     vinculo.textContent = ""; // (o CSS desenha um ARQUIVO pequeno: pedido do dono, 17/11/2026; o nome da ficha vai na dica)
                     vinculo.setAttribute("aria-hidden", "true");
-                    ficha.append(vinculo);
+                    marcas.insertBefore(vinculo, tamanho.nextSibling); // (na linha das marcas, logo depois do tamanho)
                     ficha.title += ` · Ficha: ${fichaDoToken.nome}`;
                     if (fichaDeJogador(fichaDoToken.id)) {
                         // Ficha ÚNICA: o MESMO ícone do arquivo, em DOURADO (cinza nas fichas normais; pedido do dono, 19/11/2026: um ícone só, no lugar do arquivo + o selo separado).
@@ -1408,7 +1413,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     function fechar(): void {
         if (!expandida) return;
         expandida = false;
-        if (bolsa.classList.contains("aba-condicoes")) escolherAba(aba); // (a aba Condições só existe na bolsa em tela cheia: volta à aba de tokens ou fichas de antes)
+        if (bolsa.classList.contains("aba-condicoes") || bolsa.classList.contains("aba-status")) escolherAba(aba); // (as abas Condições e Status só existem na bolsa em tela cheia: volta à aba de tokens ou fichas de antes)
         // Na bolsa do canto só há UM item selecionado por vez: de uma seleção múltipla da tela cheia fica o último clicado.
         for (const s of [selecao.tokens, selecao.fichas]) {
             if (s.ids.size > 1) s.ids = new Set(s.ancora !== null && s.ids.has(s.ancora) ? [s.ancora] : [[...s.ids][0]]);
@@ -1435,8 +1440,8 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
      * fichas). `focar` leva o foco do teclado ao botão da aba (usado pelas setas, como nas abas de qualquer programa).
      */
     function escolherAba(nova: AbaBolsa | AbaExtra, focar = false): void {
-        if (nova === "mapas" || nova === "jogadores" || nova === "condicoes") return mostrarAbaExtra(nova, focar);
-        bolsa.classList.remove("aba-mapas", "aba-jogadores", "aba-condicoes"); // (voltando de Mapas, Jogadores ou Condições para Tokens ou Fichas)
+        if (nova === "mapas" || nova === "jogadores" || nova === "condicoes" || nova === "status") return mostrarAbaExtra(nova, focar);
+        bolsa.classList.remove("aba-mapas", "aba-jogadores", "aba-condicoes", "aba-status"); // (voltando de Mapas, Jogadores, Condições ou Status para Tokens ou Fichas)
         aba = nova;
         guardarPreferencia(CHAVE_ABA_BOLSA, nova); // a última aba clicada volta ao recarregar a página
         fecharMenuFicha(); // o menu do clique direito é das fichinhas de token: não pode ficar solto sobre a outra aba
@@ -1458,7 +1463,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
      */
     function mostrarAbaExtra(qual: AbaExtra, focar: boolean): void {
         fecharMenuFicha();
-        bolsa.classList.remove("aba-fichas", "aba-mapas", "aba-jogadores", "aba-condicoes");
+        bolsa.classList.remove("aba-fichas", "aba-mapas", "aba-jogadores", "aba-condicoes", "aba-status");
         bolsa.classList.add(`aba-${qual}`);
         posicionarOrganizar();
         for (const botao of botoesAba) {
@@ -1475,17 +1480,20 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         botao.addEventListener("click", () => escolherAba(botao.dataset.aba as AbaBolsa | AbaExtra));
     }
     listaAbas.addEventListener("keydown", (e) => {
-        const atual = botoesAba.findIndex((b) => b.getAttribute("aria-selected") === "true"); // (a aba SELECIONADA: a aba Mapas não muda o `aba` interno, então ele não serve aqui)
+        // Só as abas À VISTA contam (06/12/2026): na bolsinha, Status e Condições (só da tela cheia) e, para o jogador, as do mestre ficam escondidas, e as setas as pulam.
+        const visiveis = botoesAba.filter((b) => b.getClientRects().length > 0);
+        if (visiveis.length === 0) return;
+        const atual = visiveis.findIndex((b) => b.getAttribute("aria-selected") === "true"); // (a aba SELECIONADA: a aba Mapas não muda o `aba` interno, então ele não serve aqui)
         // ← e → andam entre as abas (dando a volta); Home e End vão à primeira e à última.
         const destino =
-            e.key === "ArrowRight" ? (atual + 1) % botoesAba.length
-            : e.key === "ArrowLeft" ? (atual - 1 + botoesAba.length) % botoesAba.length
+            e.key === "ArrowRight" ? (atual + 1) % visiveis.length
+            : e.key === "ArrowLeft" ? (atual - 1 + visiveis.length) % visiveis.length
             : e.key === "Home" ? 0
-            : e.key === "End" ? botoesAba.length - 1
+            : e.key === "End" ? visiveis.length - 1
             : -1;
         if (destino < 0) return;
         e.preventDefault();
-        escolherAba(botoesAba[destino].dataset.aba as AbaBolsa | AbaExtra, true);
+        escolherAba(visiveis[destino].dataset.aba as AbaBolsa | AbaExtra, true);
     });
 
     // ---------------------------------------------------------------
@@ -1551,14 +1559,18 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
                 const nome = document.createElement("span");
                 nome.className = "bolsa-doc-nome";
                 nome.textContent = ficha.nome;
-                doc.append(nome, ...marcasDoItem("fichas", ficha)); // (o número da versão da ficha ("v3") não aparece mais: pedido do dono, 18/11/2026)
+                // AS MARCAS ficam numa LINHA EMBAIXO DO NOME (06/12/2026, pedido do dono; antes, a cavalo na borda de cima): o selo de ficha única e o aviso (abaixo), a estrela e os grupos.
+                const marcas = document.createElement("span");
+                marcas.className = "item-marcas";
+                marcas.append(...marcasDoItem("fichas", ficha));
+                doc.append(nome, marcas); // (o número da versão da ficha ("v3") não aparece mais: pedido do dono, 18/11/2026)
                 if (ehTokenUnico(ficha)) {
                     // "Ficha Token Único" (tem recursos): um marcador dourado no canto superior esquerdo. (O mesmo "outro lado" do selinho "tem ficha" da fichinha do token.)
                     const unica = document.createElement("span");
                     unica.className = "item-unica";
                     unica.textContent = ""; // (o CSS desenha o ícone unico.svg)
                     unica.setAttribute("aria-hidden", "true");
-                    doc.append(unica);
+                    marcas.prepend(unica);
                     doc.title += " · Ficha Token Único: só pode ter um token por cena (em outra cena pode aparecer, com os mesmos valores)";
                 }
                 // Os 3 PRIMEIROS tokens ligados à ficha, em miniatura (embaixo do nome; a imagem acompanha o token, porque a lista é refeita a cada mudança). "+N" se houver mais.
@@ -1588,9 +1600,9 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
                     doc.classList.add("erro-unica");
                     const alerta = document.createElement("span");
                     alerta.className = "bolsa-doc-alerta";
-                    alerta.textContent = "⚠"; // (só o símbolo; os detalhes vão na dica)
-                    doc.append(alerta);
-                    doc.title += " · ⚠ Ficha única com vários tokens ligados: deixe só um (clique direito: Tokens da ficha)";
+                    alerta.textContent = "!"; // (só o sinal, em vermelho; os detalhes vão na dica. Sem emoji: regra do dono, 06/12/2026)
+                    marcas.prepend(alerta);
+                    doc.title += " · Atenção: ficha única com vários tokens ligados: deixe só um (clique direito: Tokens da ficha)";
                 }
                 doc.title += dicaDosGrupos(ficha);
                 if (comPastas) pastas.ligarArrastoDoItem(doc, "fichas", () => idsDoArrasto("fichas", ficha.id)); // (tela cheia: arrastar para uma pasta)

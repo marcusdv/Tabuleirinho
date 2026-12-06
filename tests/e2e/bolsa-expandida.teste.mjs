@@ -200,6 +200,7 @@ const prevAntes = (await p.locator("#bolsa-previa .disco").boundingBox()).width;
 await p.click('button[data-tamanho="4"]');
 const prevDepois = (await p.locator("#bolsa-previa .disco").boundingBox()).width;
 ok("10b) a prévia é GRANDE (168 px) e tem tamanho FIXO: trocar o tamanho do token (aqui para 4×4) NÃO a aumenta, só muda o rótulo", prevAntes === 168 && prevDepois === 168 && (await p.locator("#bolsa-previa small").textContent()) === "4×4", `${prevAntes} -> ${prevDepois}`);
+ok("10c) a prévia do token fica na COLUNA de 'Criar token' (desde 06/12/2026), e não acima da lista de tokens", (await p.locator("#bolsa-criar #bolsa-previa").count()) === 1 && (await p.locator("#bolsa-conteudo #bolsa-previa").count()) === 0);
 await p.click("#bolsa-criar-botao");
 const duas = (await tokens()).find((t) => t.nome === "Duas cores");
 ok("10c) o token guarda as duas cores (sem imagem)", duas.cor === 0x112233 && duas.corBorda === 0xaabbcc && duas.imagem === null, JSON.stringify(duas));
