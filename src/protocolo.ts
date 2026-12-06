@@ -83,6 +83,7 @@ export type PedidoDoCliente =
     | { tipo: "alternar_condicao"; id: number; condicao: string } // liga/desliga uma condição (ex.: "morto") de um token; o servidor confere, grava e avisa todos
     | { tipo: "ajustar_valor_ficha"; ficha: number; nome: string; delta: number } // SOMAR `delta` (+ ou -) ao valor atual de uma variável que muda da ficha: o SERVIDOR limita ao intervalo, grava e avisa todos
     | { tipo: "iniciativa"; acao: AcaoDaIniciativa } // uma ação na ordem de COMBATE (adicionar, remover, mover, valor, ordenar, resetar, próxima vez...): o SERVIDOR aplica, guarda e avisa todos
+    | { tipo: "arrastar_resultado_varios"; tokens: number[]; mensagem: number; indice?: number; dado?: number } // o mesmo, solto em VÁRIOS tokens selecionados (06/12/2026): cada um recebe o total, com uma frase POR TOKEN no chat
     | { tipo: "arrastar_resultado"; token: number; mensagem: number; indice?: number; dado?: number } // o TOTAL de uma rolagem do chat (ou um DADO dela, `dado` = a posição) foi solto num token: ele perde essa quantidade do status marcado; o SERVIDOR lê o total da mensagem (o navegador não manda número)
     | { tipo: "aplicar_acao_varios"; tokens: number[]; acao: number; valor: string } // a mesma ação em VÁRIOS tokens de uma vez (dano ou cura em área): os dados são rolados UMA vez (o mesmo total para todos)
     | { tipo: "condicao_varios"; tokens: number[]; condicao: string; ligar: boolean } // LIGA ou desliga uma condição em vários tokens de uma vez
@@ -261,6 +262,12 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
         }
         case "arrastar_resultado":
             return eInteiro(p.token) && eInteiro(p.mensagem) && (p.indice === undefined || eInteiro(p.indice)) && (p.dado === undefined || eInteiro(p.dado)) ? { tipo: "arrastar_resultado", token: p.token, mensagem: p.mensagem, ...(p.indice !== undefined && { indice: p.indice }), ...(p.dado !== undefined && { dado: p.dado }) } : null; // (`indice`: qual número de um CARTÃO foi arrastado)
+        case "arrastar_resultado_varios": {
+            const ids = lerIdsDeTokens(p.tokens);
+            return ids && eInteiro(p.mensagem) && (p.indice === undefined || eInteiro(p.indice)) && (p.dado === undefined || eInteiro(p.dado))
+                ? { tipo: "arrastar_resultado_varios", tokens: ids, mensagem: p.mensagem, ...(p.indice !== undefined && { indice: p.indice }), ...(p.dado !== undefined && { dado: p.dado }) }
+                : null;
+        }
         case "aplicar_acao_varios": {
             const ids = lerIdsDeTokens(p.tokens);
             return ids && eInteiro(p.acao) && eTexto(p.valor, MAX_CARACTERES_QUANTIA_ACAO) ? { tipo: "aplicar_acao_varios", tokens: ids, acao: p.acao, valor: p.valor } : null;

@@ -11,9 +11,10 @@ p.on("pageerror", (e) => erros.push(String(e)));
 await abrirPagina(p);
 
 await p.click("#bolsa-gerenciar"); // a tela cheia (o editor de status mora nela)
+await p.click("#bolsa-aba-status"); // (o editor de status mora na aba STATUS da bolsona, desde 06/12/2026)
 await p.waitForSelector(".status-tabela", { timeout: 5000 });
 const titulos = (await p.locator(".status-tabela thead th").allInnerTexts()).map((t) => t.trim().toLowerCase()); // (o CSS escreve os títulos em maiúsculas)
-ok("1a) a lista de status é uma PLANILHA com linha de títulos (Cor, Nome, Variável, Grupos, Quem vê, Barra, Núm., Rótulo, Arrasto)", ["cor", "nome", "variável", "grupos", "quem vê", "barra", "núm.", "rótulo", "arrasto"].every((t) => titulos.includes(t)), titulos.join("|"));
+ok("1a) a lista de status é uma PLANILHA com linha de títulos (títulos descritivos desde 06/12/2026)", ["cor da barra", "nome", "variável da ficha", "grupos de tokens", "quem vê", "barra no token", "posição da barra", "mostrar números", "nome na barra", "recebe dano arrastado"].every((t) => titulos.includes(t)), titulos.join("|"));
 ok("1b) há uma linha para o HP de fábrica", (await p.locator(".status-tabela tbody tr").count()) === 1);
 const alturaDaLinha = await p.locator(".status-tabela tbody tr").first().evaluate((e) => e.getBoundingClientRect().height);
 ok("1c) a linha é compacta (até 40 px de altura)", alturaDaLinha <= 40, String(alturaDaLinha));
@@ -23,15 +24,16 @@ ok("1d) os quatro checkboxes (Barra, Núm., Rótulo e Arrasto) ficam sob os tít
 await p.locator(".status-tabela .status-quem").first().click();
 const menu = p.locator(".status-menu-grupos");
 const linhas = (await menu.locator("label").allInnerTexts()).map((t) => t.trim());
-ok("2a) 'Quem vê' abre com caixas: Mestre, Dono do token, Leitores e editores do token, Outros jogadores", linhas.join("|") === "Mestre|Dono do token|Leitores e editores do token|Outros jogadores", linhas.join("|"));
+ok("2a) 'Quem vê' abre com caixas: Mestre, Leitores e editores do token, Outros jogadores (sem 'Dono do token' desde 06/12/2026)", linhas.join("|") === "Mestre|Leitores e editores do token|Outros jogadores", linhas.join("|"));
 ok("2b) a caixa do Mestre está marcada e TRAVADA (o mestre sempre vê)", (await menu.locator("label").first().locator("input").isChecked()) && (await menu.locator("label").first().locator("input").isDisabled()));
 ok("2c) o padrão é todo mundo marcado (o botão diz 'Todos')", (await p.locator(".status-tabela .status-quem").first().innerText()).includes("Todos"));
 await menu.locator("label", { hasText: "Outros jogadores" }).locator("input").uncheck();
 const q1 = await p.evaluate(() => window.__tabuleirinho.estado.statusDaMesa[0].quemVe);
 ok("2d) desmarcar 'Outros jogadores' vale NA HORA no estado da mesa", q1 && q1.outros === false && q1.dono === true && q1.leitores === true, JSON.stringify(q1));
-ok("2e) o botão passa a dizer o que está marcado ('Mestre + Dono, Leitores')", (await p.locator(".status-tabela .status-quem").first().innerText()).includes("Mestre + Dono, Leitores"));
-await menu.locator("label", { hasText: "Dono do token" }).locator("input").uncheck();
+ok("2e) o botão passa a dizer o que está marcado ('Mestre + Leitores')", (await p.locator(".status-tabela .status-quem").first().innerText()).includes("Mestre + Leitores"));
 await menu.locator("label", { hasText: "Leitores" }).locator("input").uncheck();
+const q2 = await p.evaluate(() => window.__tabuleirinho.estado.statusDaMesa[0].quemVe);
+ok("2e2) desmarcar 'Leitores e editores' tira também o DONO do token", q2 && q2.leitores === false && q2.dono === false, JSON.stringify(q2));
 ok("2f) tudo desmarcado = 'Só o mestre'", (await p.locator(".status-tabela .status-quem").first().innerText()).includes("Só o mestre"));
 await p.keyboard.press("Escape");
 ok("2g) Esc fecha só o menu (a tela cheia continua aberta)", !(await menu.count()) && (await p.locator(".status-tabela").isVisible()));

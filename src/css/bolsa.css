@@ -227,12 +227,12 @@
 }
 /* Na bolsa expandida as fichas só mostram o token (arrastar para o mapa é com a bolsa fechada). */
 #bolsa.expandida .ficha {
-    padding: 24px 6px 6px; /* (o token mais colado nas marcas: era 34 px, depois 28 px; 24 px em 19/11/2026, pedido do dono; embaixo 10 → 6 px: a caixa ficou mais baixa) */
+    padding: 10px 6px 6px; /* (06/12/2026: 24 → 10 px, as marcas desceram para embaixo do nome. Antes: o token mais colado nas marcas: era 34 px, depois 28 px; 24 px em 19/11/2026, pedido do dono; embaixo 10 → 6 px: a caixa ficou mais baixa) */
     cursor: default;
 }
 #bolsa.expandida .ficha .disco {
     /* O MESMO tamanho para todo token (antes crescia com o tamanho do token). */
-    width: min(95px, 100%); /* (um pouquinho menor: era 100 px) */
+    width: min(112px, 100%); /* (06/12/2026: 95 → 112 px, com o espaço que a faixa das marcas deixou; já foi 100 px) */
     margin-bottom: 4px;
 }
 #bolsa.expandida .ficha.selecionada .disco {
@@ -361,9 +361,7 @@
    estrela de favorito; À DIREITA as bolinhas de grupo (no máximo 3). */
 .ficha .item-ficha-vinculo,
 .bolsa-doc .item-unica {
-    position: absolute;
-    left: 6px;
-    top: -5px;
+    flex: none;
     font-size: 12px;
     line-height: 12px;
     color: #ffd54f;
@@ -371,8 +369,6 @@
 }
 #bolsa.expandida .ficha .item-ficha-vinculo,
 #bolsa.expandida .bolsa-doc .item-unica {
-    left: 10px;
-    top: -7px;
     font-size: 16px;
     line-height: 16px;
 }
@@ -455,42 +451,63 @@
     cursor: pointer;
 }
 /* Prévia: o disco do token novo, no tamanho e na cor escolhidos. */
-#bolsa:not(.expandida) #bolsa-previa-area,
-#bolsa.buscando #bolsa-previa-area {
-    display: none; /* fechada, ou pesquisando: os resultados ficam no topo, sem a prévia grande na frente */
+#bolsa:not(.expandida) #bolsa-previa-area {
+    display: none; /* (só na bolsa em tela cheia) */
 }
-/* A área da prévia: a coluna do token (prévia do token + prévia das barras) à esquerda e o editor de status à direita. A ALTURA da área é a da coluna da esquerda: o editor de
-   status NÃO conta para ela (`contain: size`), só preenche essa altura e rola por dentro. Assim a lista de tokens que vem embaixo não desce, nem com 20 status. */
+/* A área da prévia: na COLUNA de "Criar token" (logo abaixo do título; desde 06/12/2026), para a lista de tokens tomar a altura toda. Só a prévia do token novo, centralizada
+   na coluna. (Os STATUS e a prévia das barras moram na aba STATUS: ver logo abaixo.) */
 #bolsa-previa-area {
-    margin-bottom: 18px;
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    align-items: stretch;
-    column-gap: 24px;
+    margin: 8px 0 0;
 }
-@media (max-width: 900px) {
-    /* Janela estreita: o editor desce para baixo da prévia (e então ocupa a própria altura, com um limite). */
-    #bolsa-previa-area {
-        grid-template-columns: minmax(0, 1fr);
-        row-gap: 14px;
-    }
-    #bolsa-previa-area #bolsa-status {
-        contain: none;
-        max-height: 320px;
-    }
+#bolsa-previa-area #bolsa-previa {
+    margin: 0 auto;
 }
 #bolsa-previa-coluna {
     flex: none;
 }
-#bolsa-previa-area #bolsa-status {
-    min-width: 0;
+
+/* A ABA STATUS (só do mestre e só na bolsa em TELA CHEIA, como a Condições; o que ela ESCONDE está em estados.css): a prévia das barras à esquerda (largura fixa) e o
+   editor de status à direita, que ocupa a altura da aba e rola a tabela por dentro. */
+#bolsa-aba-status {
+    display: none; /* só existe na bolsa em TELA CHEIA */
+}
+#bolsa.expandida #bolsa-aba-status {
+    display: block;
+}
+#bolsa-status-aba {
+    display: none;
+}
+#bolsa.expandida #bolsa-status-aba {
+    grid-column: 1 / -1; /* a largura toda (senão ficaria presa na 1ª coluna da grade, a da criação de token) */
+}
+#bolsa.aba-status #bolsa-status-aba {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    align-items: stretch;
+    column-gap: 24px;
+    flex: 1 1 auto;
     min-height: 0;
-    max-width: 860px;
-    margin-top: 0; /* alinhado ao topo da prévia (e não empurrado para baixo) */
-    contain: size; /* o tamanho do editor NÃO entra na conta da altura da área: ela é a da coluna da esquerda */
     overflow: hidden;
 }
-#bolsa-previa-area #bolsa-status .bolsa-rotulo {
+@media (max-width: 900px) {
+    /* Janela estreita: o editor desce para baixo da prévia das barras. */
+    #bolsa.aba-status #bolsa-status-aba {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        row-gap: 14px;
+    }
+}
+#bolsa-status-previa .bolsa-rotulo {
+    margin-top: 0;
+}
+#bolsa-status-aba #bolsa-status {
+    min-width: 0;
+    min-height: 0;
+    max-width: 1200px; /* (a aba é só dele: a planilha pode ser larga, com os títulos descritivos) */
+    margin-top: 0; /* alinhado ao topo da prévia (e não empurrado para baixo) */
+    overflow: hidden;
+}
+#bolsa-status-aba #bolsa-status .bolsa-rotulo {
     margin-top: 0;
 }
 #bolsa-backup {

@@ -49,6 +49,8 @@ import {
     carregarStatusDaMesa,
     aplicarAcao,
     aplicarAcaoEmVarios,
+    aplicarResultadoEmVarios,
+    avisoDosPulados,
     definirCondicao,
     carregarAcoesDaMesa,
     definirAcoesDaMesa,
@@ -484,7 +486,17 @@ async function iniciar(): Promise<void> {
                 return;
             }
             const alvo = tokenSobOPonto(ponto);
-            if (alvo) darDanoArrastado(alvo, idDaMensagem, indice, dado);
+            if (!alvo) return;
+            // Solto num token que faz parte de uma SELEÇÃO de 2 ou mais: o número vale para TODOS os selecionados (dano ou cura; 06/12/2026, pedido do dono). Fora da seleção, só para ele.
+            const selecionados = tokens.selecionados;
+            if (selecionados.length > 1 && selecionados.some((t) => t.id === alvo.id)) darDanoArrastadoEmVarios(selecionados, idDaMensagem, indice, dado);
+            else darDanoArrastado(alvo, idDaMensagem, indice, dado);
+        },
+        // DUPLO CLIQUE no ícone de um token numa mensagem: abre a ficha dele, com as MESMAS regras do duplo clique no token (sem acesso à ficha, um aviso explica).
+        aoAbrirFichaDoToken: (idDoToken) => {
+            const token = buscarToken(idDoToken);
+            if (token) abrirFichaDoToken(token);
+            else aviso.mostrar("Esse token não existe mais.", { duracaoMs: TEMPO_AVISO_MAPA_MS });
         },
         aoEnviar: (texto) => {
             // O COMANDO "/r conta": rola uma conta com dados e números (ex.: "/r 2d6+3", "/r (1d20+5)*2"), sem variáveis. Online o servidor confere e sorteia.
@@ -526,6 +538,9 @@ async function iniciar(): Promise<void> {
     // PAUSA curta antes do resultado aparecer (pedido do dono). Não bloqueia novos cliques: cada rolagem espera a sua vez. No `npm run dev` os testes
     // podem zerar a pausa pelo gancho (`window.__tabuleirinho.atrasoRolagemMs = 0`).
     function comAtrasoDeRolagem(acao: () => void): void {
+        // QUEM ROLA VÊ A ROLAGEM (pedido do dono, 06/12/2026): rolando com a aba "Bolsa" à vista, a coluna troca para o "Chat" (que vai ao fim), e o
+        // resultado aparece ali. Só na tela de quem rolou (este é o navegador dele). Com a bolsa EXPANDIDA (tela cheia) não troca: o "Chat" a esconderia.
+        if (lateral.aba === "bolsa" && !bolsa.expandida) lateral.escolher("chat");
         const ganchoDeTeste = (window as unknown as { __tabuleirinho?: { atrasoRolagemMs?: number } }).__tabuleirinho;
         const ms = ganchoDeTeste?.atrasoRolagemMs ?? ATRASO_ROLAGEM_MS;
         if (ms > 0) window.setTimeout(acao, ms);
@@ -957,6 +972,35 @@ async function iniciar(): Promise<void> {
         chat.atualizar();
     }
 
+    /**
+     * O número de uma rolagem do chat solto em VÁRIOS tokens selecionados (06/12/2026): cada um recebe o total (dano ou, com {cura}, cura) e o chat ganha UMA FRASE POR TOKEN. Online vai UM pedido ao
+     * servidor (que confere tudo e gasta o limite anti-spam uma vez); no modo local, tudo aqui. Quem não tem o status é pulado, com um aviso.
+     */
+    function darDanoArrastadoEmVarios(alvos: Token[], idDaMensagem: number, indice?: number, dado?: number): void {
+        const ids = alvos.slice(0, MAX_TOKENS_ACAO_EM_GRUPO).map((t) => t.id);
+        if (rede?.ativa) {
+            rede.enviar({
+                tipo: "arrastar_resultado_varios",
+                tokens: ids,
+                mensagem: idDaMensagem,
+                ...(indice !== undefined && { indice }),
+                ...(dado !== undefined && { dado }),
+            });
+            return;
+        }
+        const total = totalDaRolagem(idDaMensagem, indice, dado);
+        if (total === null) return;
+        const feito = aplicarResultadoEmVarios(ids.flatMap((id) => buscarToken(id) ?? []), total, efeitoDaRolagem(idDaMensagem, indice));
+        for (const { token, resultado } of feito.itens) {
+            tokens.redesenhar(token, resultado.efeito === "aumentar" ? "cura" : "dano"); // (cada peça pisca: verde na cura, vermelho no dano)
+            if (resultado.fichaAlterada !== undefined) aplicarValoresDaFicha(resultado.fichaAlterada);
+            adicionarMensagem(AUTOR_PROVISORIO, frasePraChatDeDano(token, resultado)); // (uma frase POR TOKEN)
+        }
+        chat.atualizar();
+        if (feito.pulados.length > 0)
+            aviso.mostrar(feito.itens.length === 0 ? feito.pulados[0].erro : avisoDosPulados(feito.pulados), { duracaoMs: TEMPO_AVISO_MAPA_MS });
+    }
+
     /** Aplica a ação com o valor escrito. Online o SERVIDOR sorteia os dados, muda o valor, grava e avisa todos (a frase também vai para o chat); no modo local, tudo aqui. */
     function aplicarAcaoDoJogo(tokenId: number, acaoId: number, texto: string): void {
         if (rede?.ativa) {
@@ -1367,10 +1411,10 @@ async function iniciar(): Promise<void> {
             aviso.mostrar(feito.erro, { duracaoMs: TEMPO_AVISO_MAPA_MS });
             return;
         }
-        for (const { token, resultado } of feito.itens)
+        for (const { token, resultado } of feito.itens) {
             tokens.redesenhar(token, resultado.efeito === "reduzir" ? "dano" : "cura"); // as barras mudam na hora (e as peças piscam: dano ou cura, sempre)
-        const acao = estado.acoesDaMesa.find((a) => a.id === acaoId);
-        adicionarMensagem(AUTOR_PROVISORIO, `${acao?.nome ?? "Ação"} ${feito.quantia} em ${feito.itens.length} tokens`);
+            adicionarMensagem(AUTOR_PROVISORIO, frasePraChatDaAcao(token, acaoId, resultado)); // UMA FRASE POR TOKEN (06/12/2026; antes, um resumo "Dano 8 em 3 tokens")
+        }
         chat.atualizar();
     }
     /** Liga (ou desliga) uma condição em vários tokens de uma vez. */

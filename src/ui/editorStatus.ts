@@ -29,8 +29,9 @@ const TEXTO_DE_AJUDA =
 /** O texto do botão de grupos de um status: "Todos os tokens", "Nenhum grupo", os nomes (até 2; "Sem grupo" entra na lista) ou "N marcados". */
 /** O texto do botão "Quem vê": "Todos", "Só o mestre" ou o que está marcado. */
 function resumoDeQuemVe(q: QuemVeStatus): string {
-    if (q.dono && q.leitores && q.outros) return "Todos";
-    const partes = [q.dono && "Dono", q.leitores && "Leitores", q.outros && "Outros"].filter((p): p is string => typeof p === "string");
+    if (q.leitores && q.outros) return "Todos";
+    // (Sem "Dono" desde 06/12/2026: o dono do token segue a caixa "Leitores e editores".)
+    const partes = [q.leitores && "Leitores", q.outros && "Outros"].filter((p): p is string => typeof p === "string");
     return partes.length === 0 ? "Só o mestre" : `Mestre + ${partes.join(", ")}`;
 }
 
@@ -259,15 +260,15 @@ export function criarEditorStatus(raiz: HTMLElement, aoMudar?: (lista: StatusNov
         });
     }
 
-    /** O menu de QUEM VÊ um status (pedido do dono, 17/11/2026): o Mestre sempre vê (caixa travada); marcam-se o dono do token, os leitores e editores dele e os outros jogadores. */
+    /** O menu de QUEM VÊ um status (pedido do dono, 17/11/2026): o Mestre sempre vê (caixa travada); marcam-se os leitores e editores do token e os outros jogadores. Desde 06/12/2026 não há mais
+     *  a caixa "Dono do token" (pedido do dono: leitores e editores já são, na prática, os donos): o DONO segue a caixa "Leitores e editores" (`q.dono` acompanha `q.leitores`). */
     function abrirMenuQuemVe(item: StatusNovo, botao: HTMLButtonElement): void {
         abrirMenuFlutuante(botao, (menu, redesenhar) => {
             const q = (item.quemVe ??= quemVePadrao());
             botao.firstElementChild!.textContent = resumoDeQuemVe(q);
             menu.replaceChildren(
                 linhaDeCaixa("Mestre", null, true, () => undefined, redesenhar, true),
-                linhaDeCaixa("Dono do token", null, q.dono, (v) => (q.dono = v), redesenhar),
-                linhaDeCaixa("Leitores e editores do token", null, q.leitores, (v) => (q.leitores = v), redesenhar),
+                linhaDeCaixa("Leitores e editores do token", null, q.leitores, (v) => (q.leitores = q.dono = v), redesenhar),
                 linhaDeCaixa("Outros jogadores", null, q.outros, (v) => (q.outros = v), redesenhar),
             );
         });
@@ -335,18 +336,18 @@ export function criarEditorStatus(raiz: HTMLElement, aoMudar?: (lista: StatusNov
         return td;
     }
 
-    /** AS COLUNAS da planilha: o título (e a explicação na dica do mouse). */
+    /** AS COLUNAS da planilha: o título (e a explicação na dica do mouse). Títulos DESCRITIVOS desde 06/12/2026 (a planilha ganhou a aba Status da bolsona, com mais espaço; podem quebrar em 2 linhas). */
     const COLUNAS: { titulo: string; dica: string; classe: string }[] = [
-        { titulo: "Cor", dica: "Cor da barra", classe: "c-cor" },
+        { titulo: "Cor da barra", dica: "Cor da barra", classe: "c-cor" },
         { titulo: "Nome", dica: "Nome do status (ex.: HP, Mana)", classe: "c-nome" },
-        { titulo: "Variável", dica: "Variável da ficha de onde vem o valor (ex.: PV, da linha PV:: 20)", classe: "c-variavel" },
-        { titulo: "Grupos", dica: "Em quais grupos de tokens este status vale", classe: "c-grupos" },
+        { titulo: "Variável da ficha", dica: "Variável da ficha de onde vem o valor (ex.: PV, da linha PV:: 20)", classe: "c-variavel" },
+        { titulo: "Grupos de tokens", dica: "Em quais grupos de tokens este status vale", classe: "c-grupos" },
         { titulo: "Quem vê", dica: "Quem pode ver este status (o mestre sempre vê)", classe: "c-quem" },
-        { titulo: "Barra", dica: "Exibir em jogo: mostra a barra deste status embaixo do token no tabuleiro", classe: "c-caixa" },
-        { titulo: "Posição", dica: "Onde a barra fica no tabuleiro: em cima ou embaixo do token", classe: "c-posicao" },
-        { titulo: "Núm.", dica: "Exibir números: mostra o valor (atual/máximo, ex.: 100/100) dentro da barra", classe: "c-caixa" },
-        { titulo: "Rótulo", dica: "Mostrar nome no tabuleiro: escreve o nome do status à esquerda da barra", classe: "c-caixa" },
-        { titulo: "Arrasto", dica: "Subtraído por números arrastados: ao soltar o total de uma rolagem do chat num token, ele perde essa quantidade deste status (em geral o HP)", classe: "c-caixa" },
+        { titulo: "Barra no token", dica: "Exibir em jogo: mostra a barra deste status embaixo do token no tabuleiro", classe: "c-caixa" },
+        { titulo: "Posição da barra", dica: "Onde a barra fica no tabuleiro: em cima ou embaixo do token", classe: "c-posicao" },
+        { titulo: "Mostrar números", dica: "Exibir números: mostra o valor (atual/máximo, ex.: 100/100) dentro da barra", classe: "c-caixa" },
+        { titulo: "Nome na barra", dica: "Mostrar nome no tabuleiro: escreve o nome do status à esquerda da barra", classe: "c-caixa" },
+        { titulo: "Recebe dano arrastado", dica: "Subtraído por números arrastados: ao soltar o total de uma rolagem do chat num token, ele perde essa quantidade deste status (em geral o HP)", classe: "c-caixa" },
         { titulo: "", dica: "", classe: "c-excluir" },
     ];
 

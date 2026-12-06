@@ -32,6 +32,10 @@
     background-size: cover;
     background-position: center;
 }
+/* O ícone de um token abre a ficha dele com o DUPLO CLIQUE (ui/chat.ts): a mãozinha avisa que dá para clicar. */
+.chat-avatar.abre-ficha {
+    cursor: pointer;
+}
 .chat-avatar svg {
     width: 26px;
     height: 26px;
@@ -377,6 +381,25 @@
 .chat-cabecalho time {
     color: #8a8a99;
     font-variant-numeric: tabular-nums;
+}
+/* A ROLAGEM SECRETA (modo mestre; só o mestre e quem rolou a recebem): uma cara MAIS OCULTA que a comum (fundo mais escuro, borda tracejada, o conteúdo um pouco apagado)
+   e o marcador "Secreta" ao lado do nome (06/12/2026). */
+.chat-mensagem.chat-secreta {
+    background: repeating-linear-gradient(135deg, #1f1f27 0 8px, #24242d 8px 16px);
+    border: 1px dashed #6a6a7a;
+}
+.chat-mensagem.chat-secreta > :not(.chat-cabecalho) {
+    opacity: 0.8;
+}
+.chat-marca-secreta {
+    margin-right: auto; /* (fica colado ao nome; a hora continua à direita) */
+    padding: 0 6px;
+    border: 1px solid #6a6a7a;
+    border-radius: 999px;
+    background: #2a2a33;
+    color: #c9c9d4;
+    font-weight: 600;
+    white-space: nowrap;
 }
 .chat-mensagem p {
     margin: 0;

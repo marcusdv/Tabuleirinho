@@ -153,6 +153,11 @@ await p.click("#lateral-aba-bolsa"); await p.waitForTimeout(300);
   ok("7a) na aba Bolsa o campo de mensagem some", (await p.locator("#chat-form").isVisible()) === false);
   ok("7b) na aba Bolsa os dados ficam no PÉ da coluna (a base encosta no fim da janela)", perto(d.y + d.height, 800, 2), `${(d.y + d.height).toFixed(0)}`); }
 
+// ================= 8) ROLAR com a aba Bolsa à vista troca para o Chat (quem rola vê a rolagem, 06/12/2026)
+{ const antes = await cartoes.count();
+  await p.click("#dados-rolar"); await p.waitForTimeout(300);
+  ok("8) rolar na aba Bolsa troca para a aba Chat, com a rolagem nova à vista", (await p.getAttribute("#lateral-aba-chat", "aria-selected")) === "true" && (await cartoes.count()) === antes + 1 && (await cartoes.last().isVisible())); }
+
 const codigo = terminar(erros);
 await navegador.close();
 process.exitCode = codigo;

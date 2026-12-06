@@ -77,6 +77,11 @@
 #bolsa-ficha-instrucoes:hover {
     background: #3b3b49;
 }
+/* SEMPRE no canto superior direito, colado ao "Fechar", em TODAS as abas (06/12/2026): a margem automática o empurra para a direita. Sem ela, nas abas sem pesquisa
+   (Status, Mapas, Condições, Contas) o `space-between` do topo o deixava solto no meio. */
+#bolsa.expandida #bolsa-ficha-instrucoes {
+    margin-left: auto;
+}
 /* O botão "Instruções" só aparece na tela EXPANDIDA (pedido do dono): na bolsa pequena e na média ele some. */
 #bolsa:not(.expandida) #bolsa-ficha-instrucoes {
     display: none;
@@ -179,9 +184,6 @@
     position: relative;
 }
 .item-estrela {
-    position: absolute;
-    top: -6px; /* na linha de cima, no MEIO (entre o marcador de ficha e as bolinhas de grupo; na bolsa do canto, a caixa é estreita: um pouco à esquerda do centro, para não encostar nas 3 bolinhas) */
-    left: 22px;
     font-size: 13px;
     line-height: 1;
     color: #c9c9d4;
@@ -194,11 +196,8 @@
 }
 /* Bolsa em TELA CHEIA (pedido do dono): estrela maior e com mais espaço em volta (a do canto está boa como está). */
 #bolsa.expandida .item-estrela {
-    top: -14px;
-    left: 50%;
-    transform: translateX(-50%); /* na tela cheia a caixa é larga: a estrela fica mesmo no centro */
-    padding: 4px 6px;
-    font-size: 22px;
+    padding: 0 4px;
+    font-size: 18px;
 }
 .item-estrela.ligada {
     opacity: 1;
@@ -209,10 +208,6 @@
 }
 /* Os GRUPOS: bolinhas coloridas a cavalo na borda de CIMA da fichinha, como o sinal de uma notificação. No máximo 3, bem coladas e levemente UMA SOBRE A OUTRA. */
 .item-grupos {
-    position: absolute;
-    top: -4px; /* (a bolinha de 11 px tem o centro na mesma linha do marcador de ficha e da estrela) */
-    right: 6px;
-    z-index: 2;
     display: flex;
     pointer-events: none;
 }
@@ -226,10 +221,6 @@
 }
 .item-grupos i + i {
     margin-left: -5px;
-}
-#bolsa.expandida .item-grupos {
-    top: -7px;
-    right: 9px;
 }
 #bolsa.expandida .item-grupos i {
     width: 16px;
@@ -503,11 +494,11 @@
    (50%), embaixo o NOME (50%), sempre grudado na base e crescendo PARA CIMA (a última linha fica embaixo). */
 .bolsa-doc {
     display: grid;
-    grid-template-rows: 32px 1fr; /* tokens em cima (32 px) e o texto embaixo com a MESMA altura de antes (cerca de 50 px: cabem 4 linhas); o cartão encolheu só pela parte dos tokens (pedido do dono, 17/11/2026) */
+    grid-template-rows: minmax(0, 1fr) auto auto; /* (06/12/2026) os TOKENS em cima ocupam o que sobra; embaixo o NOME e a linha das MARCAS (estrela, grupos, selo). Antes: tokens em cima (32 px) e o texto embaixo com a MESMA altura de antes (cerca de 50 px: cabem 4 linhas); o cartão encolheu só pela parte dos tokens (pedido do dono, 17/11/2026) */
     justify-items: center;
     gap: 2px;
     height: 104px; /* (já foi 124 e 108 px) */
-    padding: 12px 6px 6px;
+    padding: 6px 6px 5px; /* (06/12/2026: 12 → 6 px em cima, sem a faixa das marcas) */
     min-width: 0;
     box-sizing: border-box;
     background: #2f2f3a; /* a MESMA cor das fichinhas dos tokens (pedido do dono, 17/11/2026: o "papel" claro foi desfeito; só a dobrinha do canto lembra um documento) */
@@ -588,14 +579,13 @@
     max-height: none;
     overflow: visible;
     align-content: start;
-    padding-top: 9px; /* respiro para as bolinhas de grupo a cavalo na borda de cima */
+    padding-top: 2px; /* (as bolinhas de grupo não ficam mais a cavalo na borda de cima: 9 → 2 px) */
     gap: 12px;
     grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
 }
 #bolsa.expandida .bolsa-doc {
     height: 142px; /* (já foi 170 e 148 px) */
-    grid-template-rows: 42px 1fr;
-    padding: 18px 8px 10px;
+    padding: 8px 8px 8px; /* (06/12/2026: 18 → 8 px em cima, sem a faixa das marcas) */
     font-size: 13px;
 }
 #bolsa.expandida .bolsa-doc-nome {
@@ -639,7 +629,7 @@
     flex-direction: column;
     align-items: center;
     gap: 2px;
-    padding: 14px 4px 5px; /* (19/11/2026: o token SUBIU mais, 17 → 14 px, para ficar ainda mais perto das marcas do alto; embaixo 6 → 5) uma FAIXA baixinha em cima para as marcas (arquivo, estrela e grupos); o token fica COLADO nela, com 1 a 2 px de folga (pedido do dono, 18/11/2026: era 22 px; com 15 px a estrela encostava) e o nome ganha o espaço de baixo */
+    padding: 6px 4px 5px; /* (06/12/2026: as marcas desceram para EMBAIXO do nome, então o alto não precisa mais da faixa: 14 → 6 px, e o token ganha o espaço. Antes: 19/11/2026: o token SUBIU mais, 17 → 14 px, para ficar ainda mais perto das marcas do alto; embaixo 6 → 5) uma FAIXA baixinha em cima para as marcas (arquivo, estrela e grupos); o token fica COLADO nela, com 1 a 2 px de folga (pedido do dono, 18/11/2026: era 22 px; com 15 px a estrela encostava) e o nome ganha o espaço de baixo */
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
@@ -655,7 +645,7 @@
     /* O TOKEN usa todo o espaço da miniatura (pedido do dono, 17/11/2026: sem o círculo de fundo em volta dele). O MESMO tamanho e formato para todo token, 1×1 ou 4×4
        (`flex: none` e `aspect-ratio`: nunca é espremido nem vira oval quando a coluna é estreita; o tamanho fica na dica do mouse). */
     flex: none;
-    width: min(56px, 100%); /* (um pouquinho menor, pedido do dono, 18/11/2026: na bolsa do canto a coluna já o limitava a 59 px, então o teto de 66 px nem aparecia; agora são 56 px) */
+    width: min(64px, 100%); /* (06/12/2026: 56 → 64 px, com o espaço que a faixa das marcas deixou. Antes: um pouquinho menor, pedido do dono, 18/11/2026: na bolsa do canto a coluna já o limitava a 59 px, então o teto de 66 px nem aparecia; agora são 56 px) */
     height: auto;
     aspect-ratio: 1;
     border-radius: 50%;

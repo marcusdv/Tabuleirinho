@@ -40,6 +40,21 @@
     display: none;
 }
 
+/* A aba STATUS (só na bolsa em tela cheia) é um modo à parte da bolsa, como a Condições: esconde o que é de tokens e de fichas, e os painéis das outras abas extras. (bolsa.css) */
+#bolsa.aba-status #bolsa-conteudo,
+#bolsa.aba-status #bolsa-criar,
+#bolsa.aba-status #bolsa-busca,
+#bolsa.aba-status #bolsa-fichas,
+#bolsa.aba-status #bolsa-fichas-busca,
+#bolsa.aba-status #bolsa-organizar,
+#bolsa.aba-status #bolsa-criar-token-botao,
+#bolsa.aba-status #bolsa-ficha-criar-botao,
+#bolsa.aba-status #bolsa-mapas,
+#bolsa.aba-status #bolsa-jogadores,
+#bolsa.aba-status #bolsa-condicoes {
+    display: none;
+}
+
 /* A aba JOGADORES é um modo à parte da bolsa: esconde o que é de tokens e de fichas (as regras de tela cheia definem o display dessas partes). (bolsaJogadores.css) */
 #bolsa.aba-jogadores #bolsa-conteudo,
 #bolsa.aba-jogadores #bolsa-criar,

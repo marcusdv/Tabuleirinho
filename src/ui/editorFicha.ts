@@ -33,6 +33,7 @@
 // (ids "editor-ficha-*").
 // =====================================================================
 
+import { abrirMenuDeRolagem } from "./menuRolagem";
 import { DURACAO_CARTAO_MS, MAX_ABAS_FICHA, MAX_CARACTERES_NOME_ABA_FICHA, MAX_CARACTERES_NOME_FICHA, MAX_CARACTERES_TEXTO_FICHA, MAX_FICHAS_FIXADAS } from "../config";
 import { limitar } from "../coordenadas";
 import {
@@ -66,7 +67,7 @@ export interface OpcoesEditorFicha {
      * A pessoa clicou no NOME de um CARTÃO (no texto): usar o cartão de posição `indice` da ABA `aba` da ficha `id` (na versão `versao`, a SALVA). Como `aoRolar`: devolve uma mensagem de erro para
      * mostrar na janela, ou null se deu certo (o cartão aparece no chat; online, um erro do servidor volta depois por `recusada`).
      */
-    aoUsarCartao(id: number, versao: number, aba: number, indice: number, token: number | null): string | null;
+    aoUsarCartao(id: number, versao: number, aba: number, indice: number, token: number | null, secreta?: boolean): string | null;
     /** A pessoa quer excluir uma aba que tem texto: pergunta se pode. Devolve true se sim. */
     confirmarExcluirAba(nome: string): Promise<boolean>;
     /** Há alterações não salvas e a pessoa quer fechar: pergunta se pode descartá-las. Devolve true se sim. */
@@ -75,9 +76,9 @@ export interface OpcoesEditorFicha {
     /**
      * A pessoa clicou numa ROLAGEM (o nome no texto, ou o item da lista): rolar a rolagem de posição `indice` da ABA `aba` da ficha `id`, na versão
      * `versao` (a SALVA: o servidor é quem sabe o texto e sorteia). Devolve uma mensagem de erro para mostrar na janela, ou null se deu certo (o
-     * resultado aparece no chat; online, um erro do servidor volta depois por `recusada`).
+     * resultado aparece no chat; online, um erro do servidor volta depois por `recusada`). `secreta` = MODO MESTRE (escolhido no clique direito): só o(s) mestre(s) e quem rolou veem.
      */
-    aoRolar(id: number, versao: number, aba: number, indice: number, token: number | null): string | null;
+    aoRolar(id: number, versao: number, aba: number, indice: number, token: number | null, secreta?: boolean): string | null;
     /**
      * A pessoa mudou o valor ATUAL de uma variável que muda (−, + ou o número digitado): SOMAR `delta` ao valor da variável `nome` da ficha `id`. Quem recebe aplica (o servidor
      * limita ao intervalo, grava e avisa todos; no modo local, aplica aqui mesmo) e depois chama `valoresMudaram`, que refaz o painel. Nada disto edita o texto nem sobe a versão.
@@ -857,8 +858,8 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         return titulos;
     }
 
-    /** Rola a rolagem `indice` (a pessoa clicou no nome dela no texto, ou no item da lista). O resultado aparece no chat. */
-    function rolar(indice: number): void {
+    /** Rola a rolagem `indice` (a pessoa clicou no nome dela no texto, ou no item da lista). O resultado aparece no chat. `secreta` = modo mestre (clique direito). */
+    function rolar(indice: number, secreta = false): void {
         if (!base) return;
         destacarRolagem(indice);
         const rolagem = ultimaAnalise?.rolagens[indice];
@@ -866,7 +867,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         if (excluida || maisNova !== null) return mostrarAviso("Esta ficha foi alterada por outra pessoa. Carregue a versão atual para rolar.", true);
         if (sujo()) return mostrarAviso("Salve a ficha (Ctrl+S) para rolar com as mudanças que você fez.", true);
         if (rolagem.erro !== null) return mostrarAviso(`Não dá para rolar "${rolagem.nome}": ${rolagem.erro}`, true);
-        const erro = opcoes.aoRolar(base.id, base.versao, abaAtual, indice, tokenDaAbertura?.id ?? null);
+        const erro = opcoes.aoRolar(base.id, base.versao, abaAtual, indice, tokenDaAbertura?.id ?? null, secreta);
         if (erro) return mostrarAviso(erro, true);
         mostrarAviso(`"${rolagem.nome}" rolada: veja o resultado no chat.`);
         aguardandoRolagem = true; // (online, um erro do servidor nos próximos instantes é desta rolagem)
@@ -874,14 +875,14 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
     }
 
     /** Usa o cartão `indice` (a pessoa clicou no nome dele no texto ou na leitura): ele vai para o chat, com cada [expressão] calculada ou rolada. Mesmas regras do rolar: a ficha SALVA e sem conflito. */
-    function usarCartao(indice: number): void {
+    function usarCartao(indice: number, secreta = false): void {
         if (!base) return;
         const cartao = ultimaAnalise?.cartoes[indice];
         if (!cartao) return;
         if (excluida || maisNova !== null) return mostrarAviso("Esta ficha foi alterada por outra pessoa. Carregue a versão atual para usar o cartão.", true);
         if (sujo()) return mostrarAviso("Salve a ficha (Ctrl+S) para usar o cartão com as mudanças que você fez.", true);
         if (cartao.erro !== null) return mostrarAviso(`Não dá para usar "${cartao.nome}": ${cartao.erro}`, true);
-        const erro = opcoes.aoUsarCartao(base.id, base.versao, abaAtual, indice, tokenDaAbertura?.id ?? null);
+        const erro = opcoes.aoUsarCartao(base.id, base.versao, abaAtual, indice, tokenDaAbertura?.id ?? null, secreta);
         if (erro) return mostrarAviso(erro, true);
         mostrarAviso(`"${cartao.nome}" enviado ao chat.`);
         aguardandoRolagem = true; // (online, um erro do servidor nos próximos instantes é deste cartão)
@@ -1715,6 +1716,20 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         e.preventDefault();
         rolar(Number(item.dataset.rolagem));
     });
+    // CLIQUE DIREITO numa rolagem ou num cartão (no texto em leitura, nos nomes coloridos do campo ou na lista lateral): o MENU DE ROLAGEM (ui/menuRolagem.ts, o mesmo dos Dados) pergunta
+    // "Rolar livre" (todos veem) ou "Rolar em modo mestre" (só o mestre e quem rolou veem; quem filtra é o SERVIDOR). Pedido do dono, 06/12/2026.
+    const rolarComMenu = (e: MouseEvent): void => {
+        const alvo = e.target as HTMLElement;
+        const rolagem = alvo.closest<HTMLElement>("[data-rolagem]");
+        const cartao = rolagem ? null : alvo.closest<HTMLElement>("[data-cartao]");
+        if (!rolagem && !cartao) return; // (fora de uma rolagem, o clique direito continua o do navegador: copiar, colar...)
+        e.preventDefault();
+        if (rolagem) abrirMenuDeRolagem(e.clientX, e.clientY, (secreta) => rolar(Number(rolagem.dataset.rolagem), secreta));
+        else if (cartao) abrirMenuDeRolagem(e.clientX, e.clientY, (secreta) => usarCartao(Number(cartao.dataset.cartao), secreta));
+    };
+    previa.addEventListener("contextmenu", rolarComMenu);
+    camadaCores.addEventListener("contextmenu", rolarComMenu);
+    listaRolagens.addEventListener("contextmenu", rolarComMenu);
     botaoSalvar.addEventListener("click", () => salvar(true));
     // O ✕ do alto e o botão Fechar fazem o mesmo que o Esc: fecham a ficha (com a pergunta, se há alterações não salvas). EXCETO numa ficha FIXADA: ali só MINIMIZAM (ela nunca fecha sem antes ser solta,
     // clicando em "Fixada"; o botão de fixar continua à vista na barrinha).

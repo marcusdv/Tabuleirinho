@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { analisarFicha, rolarCartaoDaAnalise, rolarDaAnalise } from "../../src/formulas.ts";
-import { aplicarResultado, efeitoDaRolagem, estado, frasePraChatDeDano, montarFicha, montarPeca, montarToken, receberFicha, receberToken } from "../../src/estado.ts";
+import { aplicarResultado, aplicarResultadoEmVarios, avisoDosPulados, efeitoDaRolagem, estado, frasePraChatDeDano, montarFicha, montarPeca, montarToken, receberFicha, receberToken } from "../../src/estado.ts";
 import { NOME_CLERIGA, TEXTO_CLERIGA } from "../../src/exemplos.ts";
 
 const sorteio = (valor: number) => () => valor;
@@ -93,6 +93,26 @@ test("arrastar um número: sem etiqueta ou {dano} TIRA vida; {cura} SOMA (sem pa
     const demais = aplicarResultado(orc, 99, "cura");
     assert.ok(demais.ok);
     assert.equal(orc.valores[0].atual, 10, "a cura não passa do máximo");
+});
+
+test("arrastar um número em VÁRIOS tokens: cada um recebe o total no SEU HP (dano e cura), e quem não tem o status é pulado", () => {
+    const orc1 = criarOrc();
+    const orc2 = criarOrc();
+    const semFicha = montarToken(0x00ff00, 1, "Baú", null, 0xffffff, null);
+    assert.ok(semFicha);
+    receberToken(semFicha);
+    const bau = montarPeca(semFicha.id, 5, 5);
+    assert.ok(bau);
+    receberToken(bau);
+    aplicarResultado(orc2, 4); // (o 2º orc começa ferido: 6/10)
+    const dano = aplicarResultadoEmVarios([orc1, orc2, bau], 3);
+    assert.deepEqual(dano.itens.map((i) => i.token.valores[0].atual), [7, 3], "cada um perde 3 do próprio HP");
+    assert.deepEqual(dano.itens.map((i) => frasePraChatDeDano(i.token, i.resultado)), ["Orc: Dano 3 (HP 10→7)", "Orc: Dano 3 (HP 6→3)"], "uma frase POR TOKEN");
+    assert.deepEqual(dano.pulados.map((p) => p.token.nome), ["Baú"], "o baú (sem ficha, sem HP) é pulado");
+    assert.match(avisoDosPulados(dano.pulados), /Baú/);
+    const cura = aplicarResultadoEmVarios([orc1, orc2], 5, "cura");
+    assert.deepEqual(cura.itens.map((i) => i.token.valores[0].atual), [10, 8], "a cura soma, sem passar do máximo de cada um");
+    assert.equal(cura.pulados.length, 0);
 });
 
 test("cura: sem ação de cura na mesa, ou com a criatura sem o status, dá um erro com o motivo (e nada muda)", () => {

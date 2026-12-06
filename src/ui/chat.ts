@@ -29,6 +29,8 @@ export interface OpcoesChat {
     aoArrastarResultado(ponto: { x: number; y: number } | null): void;
     /** O TOTAL de uma rolagem foi SOLTO neste ponto da tela: quem recebe vê se há um token ali e dá o dano a ele (só dano). */
     aoSoltarResultado(idDaMensagem: number, ponto: { x: number; y: number }, indice?: number, dado?: number): void;
+    /** DUPLO CLIQUE no ÍCONE de um token numa mensagem (a rolagem foi feita por ele): abrir a ficha dele. Quem recebe confere se a pessoa pode (sem acesso, um aviso explica). */
+    aoAbrirFichaDoToken(idDoToken: number): void;
 }
 
 export interface Chat {
@@ -141,7 +143,7 @@ function criarAvatar(nome: string, idDoToken?: number): HTMLElement {
     const token = idDoToken === undefined ? undefined : buscarToken(idDoToken);
     if (token) {
         area.classList.add("com-token");
-        area.title = `${token.nome} (${nome})`;
+        area.title = `${token.nome} (${nome}). Duplo clique: abrir a ficha`;
         pintarDisco(area, token.cor, token.corBorda, token.imagem);
         return area;
     }
@@ -302,6 +304,29 @@ export function criarChat(opcoes: OpcoesChat): Chat {
         const hora = document.createElement("time");
         hora.textContent = formatarHora(mensagem.hora);
         cabecalho.append(autor, hora);
+        // O ÍCONE de quem rolou. Se for o disco de um TOKEN, o DUPLO CLIQUE nele abre a ficha do token (06/12/2026), conferindo a permissão em `aoAbrirFichaDoToken` (main.ts).
+        const avatar = (): HTMLElement => {
+            const area = criarAvatar(mensagem.autor, mensagem.token);
+            const idDoToken = mensagem.token;
+            if (idDoToken !== undefined && area.classList.contains("com-token")) {
+                area.classList.add("abre-ficha");
+                area.addEventListener("mousedown", (e) => {
+                    if (e.detail > 1) e.preventDefault(); // (o duplo clique não seleciona o texto do cartão)
+                });
+                area.addEventListener("dblclick", () => opcoes.aoAbrirFichaDoToken(idDoToken));
+            }
+            return area;
+        };
+        // ROLAGEM SECRETA (modo mestre, 06/12/2026): só chega a quem pode vê-la (o mestre e quem rolou: o SERVIDOR filtra, em servidor/visao.ts). Aqui ela só ganha a cara
+        // "mais oculta" (classe `chat-secreta`, ver chatMensagens.css) e um MARCADOR ao lado do nome, para ninguém achar que todos viram.
+        if (mensagem.secreta) {
+            cartao.classList.add("chat-secreta");
+            const marca = document.createElement("span");
+            marca.className = "chat-marca-secreta";
+            marca.textContent = "Secreta";
+            marca.title = "Rolagem secreta: só o mestre e quem rolou veem";
+            autor.after(marca);
+        }
 
         // CARTÃO de ficha (ex.: uma magia ou um item): o NOME em cima, a criatura (o nome da ficha) embaixo e o texto do cartão, com cada [expressão] trocada pelo resultado (uma CONTA, com um número,
         // ou uma ROLAGEM, com a fórmula e o total). Tudo entra por textContent (o texto vem de uma ficha escrita por um jogador).
@@ -318,7 +343,7 @@ export function criarChat(opcoes: OpcoesChat): Chat {
             criatura.className = "chat-criatura";
             criatura.textContent = c.ficha;
             criatura.title = c.ficha;
-            cartao.append(criarAvatar(mensagem.autor, mensagem.token), cabecalho, titulo, criatura, corpoDoCartao(c, mensagem.id));
+            cartao.append(avatar(), cabecalho, titulo, criatura, corpoDoCartao(c, mensagem.id));
             return cartao;
         }
 
@@ -360,7 +385,7 @@ export function criarChat(opcoes: OpcoesChat): Chat {
             linha.className = "chat-linha";
             linha.append(bandeja, total);
             aplicarMarca(cartao, marcaDoCartao(grupos));
-            cartao.append(criarAvatar(mensagem.autor, mensagem.token), cabecalho, titulo, criatura, linha);
+            cartao.append(avatar(), cabecalho, titulo, criatura, linha);
             cartao.append(detalhe); // a conta (com os bônus fixos) fica embaixo, em cinza
             return cartao;
         }

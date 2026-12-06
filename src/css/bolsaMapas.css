@@ -189,10 +189,7 @@
     box-shadow: inset 0 0 0 2px #d9372e;
 }
 .bolsa-doc-alerta {
-    position: absolute; /* o aviso vermelho: só o ⚠, ao lado do selo de ficha única (os detalhes ficam na dica do mouse) */
-    top: 3px;
-    left: 22px;
-    order: 4;
+    /* o aviso vermelho: só o sinal "!", na linha das marcas, ao lado do selo de ficha única (os detalhes ficam na dica do mouse) */
     font-size: 12px;
     line-height: 14px;
     font-weight: 700;
@@ -205,8 +202,6 @@
 #bolsa.expandida .bolsa-doc .item-unica {
     width: 14px;
     height: 14px;
-    top: 3px;
-    left: 5px;
     font-size: 0;
     line-height: 0;
     background: #4aa3ff;
@@ -215,10 +210,8 @@
     filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9));
 }
 #bolsa.expandida .bolsa-doc .item-unica {
-    width: 20px;
-    height: 20px;
-    top: 5px;
-    left: 8px;
+    width: 18px;
+    height: 18px;
 }
 
 

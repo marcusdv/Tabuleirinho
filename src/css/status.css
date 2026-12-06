@@ -38,8 +38,8 @@
 }
 #bolsa-previa-barras {
     box-sizing: border-box;
-    /* NÃO pode alargar a coluna: a coluna da prévia é dimensionada por `max-content` (ver #bolsa-previa-area), e o conteúdo desta caixa (nome + barra, ou o texto "sem status") é mais largo
-       que a prévia do token. `width: 0` tira o conteúdo da conta da largura natural, e `min-width: 100%` a estica até a largura que a coluna já tem (a da prévia do token). */
+    /* NÃO pode alargar a coluna (a de 220 px da aba Status, ver #bolsa-status-aba em bolsa.css): `width: 0` tira o conteúdo (nome + barra, ou o texto "sem status") da conta da
+       largura natural, e `min-width: 100%` a estica até a largura que a coluna já tem. */
     width: 0;
     min-width: 100%;
     height: 52px; /* 3 barras de 12 px + 2 vãos de 2 px + folgas: a mesma altura com 0, 1, 2 ou 3 barras */
@@ -110,14 +110,14 @@
         0 0 3px #000;
 }
 /* O editor de status: com muitos status (até 20), a LISTA rola por dentro e o editor nunca passa da altura da área da prévia (a lista de tokens não desce). */
-#bolsa-previa-area #bolsa-status {
+#bolsa-status-aba #bolsa-status {
     display: flex;
     flex-direction: column;
 }
-#bolsa-previa-area #bolsa-status > * {
+#bolsa-status-aba #bolsa-status > * {
     flex: none;
 }
-#bolsa-previa-area #bolsa-status > .status-lista {
+#bolsa-status-aba #bolsa-status > .status-lista {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
@@ -366,7 +366,9 @@
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    white-space: nowrap;
+    line-height: 1.25;
+    vertical-align: bottom; /* (os títulos descritivos podem quebrar em 2 linhas: todos ficam alinhados embaixo, junto da linha) */
+    overflow-wrap: normal;
     color: #9a9aab;
     border-bottom: 1px solid #3a3a45;
     cursor: help; /* a explicação de cada coluna está na dica do mouse */
@@ -389,7 +391,7 @@
     background: rgba(255, 255, 255, 0.06);
 }
 .editor-status .status-tabela .c-cor {
-    width: 38px;
+    width: 56px;
 }
 .editor-status .status-tabela .c-nome {
     width: 11%; /* a caixa de nome é curta (o nome é um rótulo como "HP"; já foi 17%) */
@@ -402,7 +404,7 @@
     width: 21%;
 }
 .editor-status .status-tabela .c-caixa {
-    width: 46px;
+    width: 78px; /* (cabe "Mostrar números" e "Recebe dano arrastado" em 2 linhas) */
 }
 .editor-status .status-tabela .c-excluir {
     width: 34px;
@@ -424,7 +426,7 @@
     cursor: pointer;
 }
 .editor-status .status-tabela .c-posicao {
-    width: 92px;
+    width: 100px;
 }
 .editor-status .status-tabela .c-posicao select {
     width: 100%;
