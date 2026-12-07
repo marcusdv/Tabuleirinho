@@ -39,7 +39,7 @@ import {
     TAMANHO_MIN_TOKEN,
 } from "./config.ts";
 import { COR_STATUS_HP, COR_STATUS_JOGADOR, COR_STATUS_MONSTRO, DADOS_DISPONIVEIS, LIMITE_COORDENADA_DESENHO, MAX_ACOES_MESA, MAX_PONTOS_DO_TRACO, MAX_CARACTERES_NOME_ACAO, MAX_QUANTIA_ACAO, MAX_CARACTERES_NOME_STATUS, MAX_CARACTERES_NOME_VARIAVEL, MAX_MODIFICADOR_DADOS, MAX_QUANTIDADE_DADOS, MAX_STATUS_TOKEN, MAX_VALOR_VARIAVEL_QUE_MUDA, STATUS_PADRAO_NOME, STATUS_PADRAO_VARIAVEL } from "./config.ts";
-import { buscarCondicao } from "./condicoes.ts";
+import { buscarCondicao, CONDICAO_MORTO } from "./condicoes.ts";
 import { limitar } from "./coordenadas.ts";
 import { formulaDosDados, rolarDados, type Rolagem } from "./dados.ts";
 import { analisarAbas, rolarDaAnalise, type AnaliseDaFicha, type CartaoRolado, type EfeitoDeRolagem, type Resultado, type RolagemDeFicha } from "./formulas.ts";
@@ -77,6 +77,9 @@ export interface StatusDoToken {
     semGrupo: boolean;
     /** "Subtraído por números arrastados": ao arrastar o TOTAL de uma rolagem do chat e soltá-lo num token, o token perde essa quantidade DESTE status (em geral o HP). Sem o campo (arquivos antigos): desligado. */
     recebeArrasto: boolean;
+    /** "Marcar como Morto ao chegar a 0" (pedido do dono, 07/12/2026): quando um DANO (ação, área ou número arrastado do chat) leva o valor deste status a 0 (ou ao mínimo), o token ganha
+     *  a condição "Morto" sozinho (a cura NÃO tira: quem decide reviver é a mesa). Sem o campo (arquivos antigos): desligado. */
+    mortoAoZerar: boolean;
     /** Quem vê este status (o mestre sempre vê). O SERVIDOR não manda o valor a quem não vê (a barra nem existe para essa pessoa); Dano e Cura continuam valendo para todos. */
     quemVe: QuemVeStatus;
     /** ONDE a barra fica no tabuleiro: em cima do token (o PADRÃO desde 19/11/2026, pedido do dono; antes era embaixo) ou embaixo dele. Sem o campo: em cima. */
@@ -95,6 +98,7 @@ export interface StatusNovo {
     grupos?: number[] | null; // sem o campo (ou null) vale para TODOS os tokens
     semGrupo?: boolean; // também vale para os tokens sem grupo (só conta com uma lista de grupos); sem o campo vale desligado
     recebeArrasto?: boolean; // "Subtraído por números arrastados" (sem o campo vale desligado)
+    mortoAoZerar?: boolean; // "Marcar como Morto ao chegar a 0" (sem o campo vale desligado)
     quemVe?: QuemVeStatus; // sem o campo vale TODOS veem
     posicao?: "baixo" | "cima"; // sem o campo vale EM CIMA (o padrão)
 }
@@ -183,7 +187,7 @@ export const estado = {
     colunas: COLUNAS_INICIAIS, // largura do tabuleiro, em casas
     linhas: LINHAS_INICIAIS, // altura do tabuleiro, em casas
     /** Os STATUS (barras: HP etc.): UMA regra para a MESA INTEIRA. Todo token e toda peça copiam esta lista (o servidor a guarda em `dados/mesa.json`); só os VALORES (PV atual) são de cada peça. */
-    statusDaMesa: [{ id: 1, nome: STATUS_PADRAO_NOME, variavel: STATUS_PADRAO_VARIAVEL, cor: COR_STATUS_HP, mostrar: true, numeros: true, grupos: null, semGrupo: false, recebeArrasto: true, quemVe: quemVePadrao(), mostrarNome: true, posicao: "cima" }] as StatusDoToken[],
+    statusDaMesa: [{ id: 1, nome: STATUS_PADRAO_NOME, variavel: STATUS_PADRAO_VARIAVEL, cor: COR_STATUS_HP, mostrar: true, numeros: true, grupos: null, semGrupo: false, recebeArrasto: true, mortoAoZerar: false, quemVe: quemVePadrao(), mostrarNome: true, posicao: "cima" }] as StatusDoToken[],
     /** As AÇÕES da mesa (Dano, Cura...): também UMA regra para todos (o servidor a guarda em `dados/mesa.json`). De fábrica: Dano e Cura, que mexem no status 1 (o HP). */
     acoesDaMesa: acoesPadrao(), // (Dano e Cura; a função é declarada mais abaixo, e as declarações de função já existem quando este objeto é criado)
     // Imagem de fundo, esticada sobre o tabuleiro inteiro (null = sem imagem).
@@ -1140,6 +1144,7 @@ function completarToken(token: Token): void {
         if (s.grupos === undefined) s.grupos = null; // (servidor mais antigo: o status valia para todos)
         if (s.semGrupo === undefined) s.semGrupo = false;
         if (s.recebeArrasto === undefined) s.recebeArrasto = false;
+        if (s.mortoAoZerar === undefined) s.mortoAoZerar = false;
         if (!s.quemVe) s.quemVe = quemVePadrao(); // (servidor ou arquivo mais antigo: todos viam)
         if (s.mostrarNome === undefined) s.mostrarNome = true; // (o nome sempre aparecia)
     }
@@ -1479,7 +1484,7 @@ export function lerQuantia(texto: string): Quantia | null {
 }
 
 export type ResultadoDeAcao =
-    | { ok: true; nomeStatus: string; antes: number; depois: number; max: number; quantia: number; detalhe: string; todosVeem: boolean; efeito: "reduzir" | "aumentar"; fichaAlterada?: number } // `fichaAlterada`: o valor mudou NA FICHA (variável que muda): quem chama avisa todos e grava
+    | { ok: true; nomeStatus: string; antes: number; depois: number; max: number; quantia: number; detalhe: string; todosVeem: boolean; efeito: "reduzir" | "aumentar"; fichaAlterada?: number; mortos?: number[] } // `fichaAlterada`: o valor mudou NA FICHA (variável que muda): quem chama avisa todos e grava; `mortos`: os tokens que GANHARAM a condição "Morto" agora (o status marca "Morto ao chegar a 0"): quem chama redesenha, avisa e grava
     | { ok: false; erro: string };
 
 /**
@@ -1561,13 +1566,31 @@ function aplicarTotal(token: Token, status: StatusDoToken, efeito: "reduzir" | "
         const depois = limitar(efeito === "reduzir" ? ligacao.atual - total : ligacao.atual + total, ligacao.min, ligacao.max);
         definirValorAtualDaFicha(ligacao.ficha, ligacao.nome, depois);
         sincronizarValoresDaFicha(ligacao.ficha); // (a barra deste token, e a de qualquer outro dela, passa a mostrar o valor novo)
-        return { ok: true, nomeStatus: rotuloDoStatus(status), antes: ligacao.atual, depois, max: ligacao.max, quantia: total, detalhe, todosVeem: todosVeemOStatus(status), efeito, fichaAlterada: ligacao.ficha };
+        // (ficha de jogador: TODAS as peças dela no tabuleiro têm o mesmo valor; se zerou, todas ficam Mortas)
+        const mortos = efeito === "reduzir" && depois <= ligacao.min && depois < ligacao.atual ? marcarMortos(status, estado.tokens.filter((t) => t.ficha === ligacao.ficha && !t.guardado)) : [];
+        return { ok: true, nomeStatus: rotuloDoStatus(status), antes: ligacao.atual, depois, max: ligacao.max, quantia: total, detalhe, todosVeem: todosVeemOStatus(status), efeito, fichaAlterada: ligacao.ficha, ...(mortos.length > 0 && { mortos }) };
     }
     if (!valor) return { ok: false, erro: "Valor do status indisponível." }; // (não acontece: conferido acima)
     const antes = valor.atual;
     const depois = limitar(efeito === "reduzir" ? antes - total : antes + total, 0, valor.max);
     valor.atual = depois;
-    return { ok: true, nomeStatus: rotuloDoStatus(status), antes, depois, max: valor.max, quantia: total, detalhe, todosVeem: todosVeemOStatus(status), efeito };
+    const mortos = efeito === "reduzir" && depois <= 0 && depois < antes ? marcarMortos(status, [token]) : [];
+    return { ok: true, nomeStatus: rotuloDoStatus(status), antes, depois, max: valor.max, quantia: total, detalhe, todosVeem: todosVeemOStatus(status), efeito, ...(mortos.length > 0 && { mortos }) };
+}
+
+/**
+ * MORTO AO CHEGAR A 0 (pedido do dono, 07/12/2026): o status zerou com um dano; se ele tem a caixa "Marcar como Morto ao chegar a 0" ligada, cada token que ainda não está Morto
+ * GANHA a condição "Morto" (o X vermelho). Devolve os ids dos que mudaram (quem chama redesenha; o servidor avisa todos e grava). A condição "Morto" não pode ser excluída do site
+ * (`podeExcluirCondicao`), então ela sempre existe.
+ */
+function marcarMortos(status: StatusDoToken, tokens: readonly Token[]): number[] {
+    if (!status.mortoAoZerar) return [];
+    const mudaram: number[] = [];
+    for (const t of tokens) {
+        if (t.condicoes.includes(CONDICAO_MORTO)) continue;
+        if (definirCondicao(t.id, CONDICAO_MORTO, true)) mudaram.push(t.id);
+    }
+    return mudaram;
 }
 
 /**
@@ -1717,7 +1740,7 @@ export function statusDeFabricaComJogador(grupoJogador: number): StatusNovo[] {
 
 /** O status de fábrica: o HP, que lê a variável PV:: da ficha. */
 export function statusPadrao(): StatusDoToken[] {
-    return [{ id: 1, nome: STATUS_PADRAO_NOME, variavel: STATUS_PADRAO_VARIAVEL, cor: COR_STATUS_HP, mostrar: true, numeros: true, grupos: null, semGrupo: false, recebeArrasto: true, quemVe: quemVePadrao(), mostrarNome: true, posicao: "cima" }];
+    return [{ id: 1, nome: STATUS_PADRAO_NOME, variavel: STATUS_PADRAO_VARIAVEL, cor: COR_STATUS_HP, mostrar: true, numeros: true, grupos: null, semGrupo: false, recebeArrasto: true, mortoAoZerar: false, quemVe: quemVePadrao(), mostrarNome: true, posicao: "cima" }];
 }
 
 /**
@@ -1746,7 +1769,7 @@ export function limparStatus(bruto: unknown, idJaUsado = 0): StatusDoToken[] | n
         if (/^\p{N}/u.test(variavel)) variavel = ""; // (uma variável não pode começar por número)
         const cor = typeof s.cor === "number" && Number.isFinite(s.cor) ? limitar(Math.round(s.cor), 0, 0xffffff) : COR_STATUS_HP;
         const grupos = Array.isArray(s.grupos) ? limparGrupos(s.grupos.filter((g): g is number => typeof g === "number")) : null; // (sem a lista = TODOS os tokens; lista vazia = NENHUM; ids de grupos que não existem são descartados)
-        return { id, nome, variavel, cor, mostrar: s.mostrar !== false, numeros: s.numeros !== false, grupos, semGrupo: grupos !== null && s.semGrupo === true, recebeArrasto: s.recebeArrasto === true, quemVe: limparQuemVe(s.quemVe), mostrarNome: s.mostrarNome !== false, posicao: s.posicao === "baixo" ? "baixo" : "cima" }; // (sem o campo, os dois ficam ligados; a barra fica EM CIMA)
+        return { id, nome, variavel, cor, mostrar: s.mostrar !== false, numeros: s.numeros !== false, grupos, semGrupo: grupos !== null && s.semGrupo === true, recebeArrasto: s.recebeArrasto === true, mortoAoZerar: s.mortoAoZerar === true, quemVe: limparQuemVe(s.quemVe), mostrarNome: s.mostrarNome !== false, posicao: s.posicao === "baixo" ? "baixo" : "cima" }; // (sem o campo, os dois ficam ligados; a barra fica EM CIMA)
     });
 }
 

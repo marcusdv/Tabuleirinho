@@ -284,6 +284,7 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
             const titulo = document.createElement("span");
             titulo.className = "nota-item-titulo";
             titulo.textContent = tituloDaNota(nota);
+            titulo.hidden = titulo.textContent === ""; // (sem título: o cartão fica só com a linha de informação, que já diz o papel)
             const info = document.createElement("span");
             info.className = "nota-item-info";
             const dono = eDonoDaNota(nota, quem) ? "sua" : nota.dono === null ? "do mestre" : `de ${nota.donoNome || "um jogador"}`;
@@ -336,6 +337,7 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
             const h = document.createElement("h2");
             h.className = "nota-titulo";
             h.textContent = tituloDaNota(nota);
+            h.hidden = h.textContent === ""; // (sem título: o espaço do título some)
             const corpo = document.createElement("div");
             corpo.className = "nota-corpo";
             desenharTexto(corpo, nota.texto);
@@ -374,7 +376,14 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
     botaoFechar.addEventListener("click", () => abrir(null));
     // Trocar o tipo ou a letra na edição troca o papel / a letra NA HORA (só vale ao Salvar).
     campoTipo.addEventListener("change", vestirComOsCampos);
-    campoFonte.addEventListener("change", vestirComOsCampos);
+    campoFonte.addEventListener("change", () => {
+        vestirComOsCampos();
+        crescerTexto(); // (outra letra = outra altura do texto)
+    });
+    // A FONTE chega DEPOIS (o arquivo baixa quando é usada pela 1ª vez): quando termina de carregar, o texto em edição é medido de novo (senão fica cortado ou sobrando).
+    document.fonts?.addEventListener("loadingdone", () => {
+        if (editando) crescerTexto();
+    });
     campoTamanho.addEventListener("change", () => {
         vestirComOsCampos();
         crescerTexto(); // (letra maior = texto mais alto)
@@ -502,7 +511,7 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
     });
     botaoExcluir.addEventListener("click", () => {
         const nota = notas.find((n) => n.id === aberta);
-        if (nota && confirm(`Apagar a nota "${tituloDaNota(nota)}"? Isso não pode ser desfeito.`)) opcoes.aoExcluir(nota.id);
+        if (nota && confirm(`Apagar ${tituloDaNota(nota) ? `a nota "${tituloDaNota(nota)}"` : "esta nota"}? Isso não pode ser desfeito.`)) opcoes.aoExcluir(nota.id);
     });
 
     desenhar();

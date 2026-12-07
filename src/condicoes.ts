@@ -230,8 +230,11 @@ export function definirCondicoes(lista: readonly Condicao[]): void {
     CONDICOES.push(...nova);
 }
 
-/** O "Morto" NÃO pode ser excluído (regra do dono, 17/11/2026): o jogo a usa para o X vermelho do token e para o atalho do menu. Pode ser EDITADO (nome, texto, ícone). */
-export const podeExcluirCondicao = (id: string): boolean => id !== "Morto";
+/** O id da condição "Morto" (o X vermelho; e a que um status com "Marcar como Morto ao chegar a 0" liga sozinho, ver `marcarMortos` em estado.ts). */
+export const CONDICAO_MORTO = "Morto";
+/** O "Morto" NÃO pode ser excluído (regra do dono, 17/11/2026; reforçada em 07/12/2026: o botão Excluir nem aparece): o jogo a usa para o X vermelho do token, para o atalho do menu
+ *  e para o "Morto ao chegar a 0" dos status. Pode ser EDITADO (nome, texto, ícone). */
+export const podeExcluirCondicao = (id: string): boolean => id !== CONDICAO_MORTO;
 
 const IDS_DE_FABRICA = new Set(CONDICOES_DE_FABRICA.map((c) => c.id));
 /** Esta condição veio de fábrica? (o ícone dela é o PNG da pasta de imagens, e ela pode ser restaurada) */

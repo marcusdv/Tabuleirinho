@@ -50,7 +50,7 @@ test("limparNota: aceita a nota certa e recusa tipo, acesso ou id inválidos (e 
     assert.equal(limparNota({ ...certa, acesso: "todos" }), null);
     assert.equal(limparNota({ ...certa, id: 0 }), null);
     assert.equal(limparNota({ ...certa, texto: "x".repeat(20001) }), null);
-    assert.equal(tituloDaNota(limpa), "Carta sem título");
+    assert.equal(tituloDaNota(limpa), "", "sem título: vazio (a interface não mostra nada)");
 });
 
 test("jogadores INDIVIDUAIS: numa nota privada, o leitor marcado lê (não edita), o editor edita, e só o dono ou o mestre mudam a lista", () => {
@@ -114,8 +114,8 @@ test("TAMANHO da letra e PAPEL TIMBRADO (5º ajuste de 06/12/2026): a nota nasce
     assert.equal(limparNota({ ...nota, tamanhoFonte: 24 })?.tamanhoFonte, 24);
     assert.equal(limparNota({ ...nota, tamanhoFonte: 999 })?.tamanhoFonte, 18, "fora da lista vira o padrão");
     assert.equal(limparNota({ ...nota, tipo: "timbrado" })?.tipo, "timbrado");
-    assert.equal(TIPOS_DE_NOTA[0].id, "timbrado");
-    assert.equal(tituloDaNota(nota), "Papel timbrado sem título");
+    assert.equal(TIPOS_DE_NOTA[0].id, "pergaminho", "o 1º do menu é o pergaminho (07/12/2026)");
+    assert.equal(tituloDaNota(nota), "");
     const r = mudarNota(nota, { tamanhoFonte: 32 }, { usuario: "x", mestre: true }, 2);
     assert.ok(r.ok && r.nota.tamanhoFonte === 32);
 });

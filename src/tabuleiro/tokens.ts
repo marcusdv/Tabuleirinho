@@ -15,7 +15,7 @@
 
 import { Assets, Container, FederatedPointerEvent, Graphics, PointData, Sprite, Text, Texture, Ticker } from "pixi.js";
 import { buscarCondicao } from "../condicoes";
-import { ALPHA_RETANGULO_SELECAO, ALTURA_BARRA_STATUS, BARRAS_DA_CURA, COR_CURA, COR_DANO, COR_SELECAO, MS_ANIMACAO_CURA, MS_ANIMACAO_DANO, FOLGA_TOKEN, ALPHA_TILE_SELECAO, LARGURA_BORDA_TOKEN, ANEIS_DA_BORDA_DANO, PROFUNDIDADE_BORDA_DANO, MS_DUPLO_CLIQUE, PX_DUPLO_CLIQUE, TAMANHO_CASA, TAMANHO_NUMERO_BARRA, VAO_BARRA_STATUS, VAO_BARRA_TOKEN } from "../config";
+import { ALPHA_RETANGULO_SELECAO, ALTURA_BARRA_STATUS, BARRAS_DA_CURA, COR_CURA, COR_DANO, COR_SELECAO, MS_ANIMACAO_CURA, MS_ANIMACAO_DANO, FOLGA_TOKEN, ALPHA_TILE_SELECAO, LARGURA_BORDA_TOKEN, ANEIS_DA_BORDA_DANO, PROFUNDIDADE_BORDA_DANO, MS_DUPLO_CLIQUE, PX_DUPLO_CLIQUE, TAMANHO_CASA, TAMANHO_NUMERO_BARRA, VAO_BARRA_STATUS, VAO_BARRA_TOKEN, ANEL_VEZ, COR_ANEL_VEZ } from "../config";
 import { areaDaEmanacao } from "../areas";
 import { pintarArea } from "./formaDeArea";
 import { capacidadeDoRodape, casaMaisProxima, diametroDoIcone, posicoesNoRodape } from "../coordenadas";
@@ -615,8 +615,9 @@ export function criarTokens(
         const raio = raioDoToken(token.size);
         const anel = view.anelVez ?? new Graphics();
         anel.clear();
-        anel.circle(0, 0, raio + 5).stroke({ width: 9, color: 0xe8e8f0, alpha: 0.25 }); // o brilho largo e fraco
-        anel.circle(0, 0, raio + 3).stroke({ width: 3, color: 0xe8e8f0, alpha: 0.9 }); // o fio mais nítido
+        // (AMARELO DOURADO e um pouco maior, pedido do dono em 07/12/2026: é a ÚNICA exceção à regra "sem dourado"; as medidas ficam em config.ts)
+        anel.circle(0, 0, raio + ANEL_VEZ.distanciaBrilho).stroke({ width: ANEL_VEZ.larguraBrilho, color: COR_ANEL_VEZ, alpha: 0.28 }); // o brilho largo e fraco
+        anel.circle(0, 0, raio + ANEL_VEZ.distanciaFio).stroke({ width: ANEL_VEZ.larguraFio, color: COR_ANEL_VEZ, alpha: 0.95 }); // o fio mais nítido
         if (!view.anelVez) {
             view.raiz.addChildAt(anel, 0); // por trás do corpo: só a parte de fora aparece
             view.anelVez = anel;

@@ -23,7 +23,7 @@ interface Barra {
     cabecalho: HTMLElement;
 }
 
-const ORDEM_DE_FABRICA = ["ferramentas-desenho", "area", "fog", "iniciativa"]; // de cima para baixo: Desenho, Área, Fog e Iniciativa (a do Fog é só do mestre; ordem pedida pelo dono em 19/11/2026)
+const ORDEM_DE_FABRICA = ["ferramentas-desenho", "iniciativa", "area", "fog"]; // de cima para baixo: Desenho, Iniciativa, Área e Fog (a do Fog é só do mestre; a Iniciativa logo depois do Desenho a pedido do dono em 07/12/2026; antes era a última)
 
 export function criarPilha(): void {
     const pegar = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;

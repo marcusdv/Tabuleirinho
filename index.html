@@ -946,7 +946,7 @@
                         <button id="notas-borracha" type="button" class="notas-botao notas-ferramenta" aria-pressed="false" title="Borracha: apagar o desenho" aria-label="Borracha"><span class="icone-svg icone-borracha" aria-hidden="true"></span></button>
                         <span id="notas-espessura" title="Espessura da ferramenta escolhida">
                             <button id="notas-espessura-menos" type="button" class="notas-botao" aria-label="Mais fina" title="Mais fina">−</button>
-                            <input id="notas-espessura-valor" type="range" min="1" max="24" step="1" value="3" aria-label="Espessura" />
+                            <input id="notas-espessura-valor" type="range" min="1" max="40" step="1" value="3" aria-label="Espessura" />
                             <button id="notas-espessura-mais" type="button" class="notas-botao" aria-label="Mais grossa" title="Mais grossa">+</button>
                             <span id="notas-espessura-numero">3</span>
                         </span>
@@ -1452,7 +1452,7 @@ Uma vez por descanso, ilumina 9 m de raio por 1 hora.
                     if (el) el.classList.add("recolhido");
                 }
                 // A PILHA de barras (ui/pilha.ts): a ordem guardada (`order` do CSS) e quais gavetas estavam abertas (sem escolha guardada: nenhuma).
-                var padraoPilha = ["ferramentas-desenho", "area", "fog", "iniciativa"];
+                var padraoPilha = ["ferramentas-desenho", "iniciativa", "area", "fog"]; // (a MESMA ordem de ui/pilha.ts)
                 var barrasPilha = {
                     "ferramentas-desenho": { chave: "tabuleirinho.desenho.recolhido", seta: "#desenho-alternar" },
                     area: { chave: "tabuleirinho.area.recolhida", seta: "#area-alternar" },

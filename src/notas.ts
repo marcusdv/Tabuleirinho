@@ -18,10 +18,10 @@ import { idDeUsuarioValido } from "./permissoes.ts";
 /** O TIPO da nota muda só o VISUAL (o papel). O 1º da lista é o da nota NOVA: o PAPEL TIMBRADO (5º ajuste de 06/12/2026, pedido do dono). */
 export type TipoDeNota = "timbrado" | "anotacao" | "carta" | "pergaminho";
 export const TIPOS_DE_NOTA: readonly { id: TipoDeNota; nome: string }[] = [
+    { id: "pergaminho", nome: "Pergaminho" }, // (o 1º, o da nota nova, a pedido do dono, 07/12/2026; antes o papel timbrado)
     { id: "timbrado", nome: "Papel timbrado" },
     { id: "anotacao", nome: "Anotação" },
     { id: "carta", nome: "Carta" },
-    { id: "pergaminho", nome: "Pergaminho" },
 ];
 
 /**
@@ -163,9 +163,9 @@ export function limparNota(bruto: unknown): Nota | null {
     return { id: b.id, titulo: b.titulo, tipo: b.tipo, fonte, tamanhoFonte, texto: b.texto, dono: b.dono, donoNome: eTexto(b.donoNome, 200) ? b.donoNome : "", acesso: b.acesso, pessoas, desenho, atualizada };
 }
 
-/** O título que aparece quando a nota não tem um ("Carta sem título"). */
-export const tituloDaNota = (nota: Pick<Nota, "titulo" | "tipo">): string =>
-    nota.titulo.trim() || `${TIPOS_DE_NOTA.find((t) => t.id === nota.tipo)?.nome ?? "Nota"} sem título`;
+/** O título da nota, sem espaços nas pontas. VAZIO quando ela não tem título: aí a interface simplesmente não mostra o título
+ *  (pedido do dono, 07/12/2026: nada de "Pergaminho sem título"; antes, inventava-se um). */
+export const tituloDaNota = (nota: Pick<Nota, "titulo">): string => nota.titulo.trim();
 
 /** Quem é a pessoa para as regras: o id do usuário e se tem poder de mestre. */
 export interface QuemNaNota {
