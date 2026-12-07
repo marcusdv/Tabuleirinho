@@ -28,7 +28,7 @@
     flex: none;
     font-size: 12px;
     font-weight: 600;
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 #iniciativa-rodada-edicao {
     display: flex;
@@ -36,7 +36,7 @@
     gap: 6px;
     font-size: 12px;
     font-weight: 600;
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 #iniciativa-rodada-edicao[hidden] {
     display: none;
@@ -94,7 +94,7 @@
     touch-action: none;
 }
 .iniciativa-item.vez {
-    border-color: rgba(255, 213, 79, 0.75); /* de quem é a VEZ */
+    border-color: rgba(200, 200, 212, 0.75); /* de quem é a VEZ */
     background: #3a3626;
 }
 .iniciativa-item {
@@ -105,10 +105,10 @@
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
 }
 .iniciativa-item.insercao-acima {
-    box-shadow: 0 -3px 0 0 #ffd54f; /* a LINHA dourada: o personagem arrastado vai cair acima deste */
+    box-shadow: 0 -3px 0 0 #9a9aab; /* a LINHA dourada: o personagem arrastado vai cair acima deste */
 }
 .iniciativa-item.insercao-abaixo {
-    box-shadow: 0 3px 0 0 #ffd54f; /* ... ou abaixo deste (o último da lista) */
+    box-shadow: 0 3px 0 0 #9a9aab; /* ... ou abaixo deste (o último da lista) */
 }
 .iniciativa-item.arrastando {
     opacity: 0.65;
@@ -221,7 +221,7 @@
     text-align: right; /* afastado do ícone, na ponta direita */
     font-size: 18px;
     font-weight: 700;
-    color: #ffd54f;
+    color: #e8e8f0;
     font-variant-numeric: tabular-nums;
 }
 

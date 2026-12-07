@@ -7,7 +7,7 @@
 // O mestre vê o documento de permissões inteiro (o servidor só o manda aos mestres). Os nomes entram por textContent (nunca como HTML). Quem manda no servidor é o `main.ts` (callbacks).
 // =====================================================================
 
-import type { NivelDeAcesso, Permissoes, TipoDeItem } from "../permissoes";
+import { LIMITE_PADRAO_FICHAS_POR_JOGADOR, LIMITE_PADRAO_TOKENS_POR_JOGADOR, type NivelDeAcesso, type Permissoes, type TipoDeItem } from "../permissoes";
 import type { Jogador, ResumoDaConta } from "../protocolo";
 
 export interface OpcoesJogadores {
@@ -63,9 +63,13 @@ export function criarJogadores(opcoes: OpcoesJogadores): Jogadores {
     const botaoBanidos = pegar<HTMLButtonElement>("bolsa-banidos-botao");
     const listaBanidos = pegar("bolsa-banidos-lista");
     const secao = pegar("bolsa-jogadores");
+    const contagem = pegar("bolsa-contas-contagem"); // quantas contas há (no título do cartão "Contas da mesa")
     const botaoLimparTodos = pegar<HTMLButtonElement>("bolsa-limpar-acessos");
     const campoTokens = pegar<HTMLInputElement>("bolsa-limite-tokens");
     const campoFichas = pegar<HTMLInputElement>("bolsa-limite-fichas");
+    // Os campos começam com o PADRÃO (5 tokens e 5 fichas por jogador; pedido do dono, 06/12/2026): antes ficavam vazios até o servidor mandar as permissões.
+    campoTokens.value = String(LIMITE_PADRAO_TOKENS_POR_JOGADOR);
+    campoFichas.value = String(LIMITE_PADRAO_FICHAS_POR_JOGADOR);
     const botaoLimites = pegar<HTMLButtonElement>("bolsa-limites-salvar");
     const janela = pegar("compartilhar");
     const titulo = pegar("compartilhar-titulo");
@@ -125,6 +129,12 @@ export function criarJogadores(opcoes: OpcoesJogadores): Jogadores {
     }
 
     /** "há 5 min", "ontem"... ou a data: quando a conta entrou pela última vez. */
+    /** A COR do rosto de uma conta: um tom (0 a 359) tirado das letras do nome de usuário, sempre o mesmo para a mesma pessoa. */
+    function matizDoNome(usuario: string): number {
+        let soma = 0;
+        for (const letra of usuario) soma = (soma * 31 + (letra.codePointAt(0) ?? 0)) % 360;
+        return soma;
+    }
     function quando(c: Conhecido): string {
         if (c.online) return "online agora";
         const t = c.conta?.ultimoAcesso;
@@ -205,32 +215,44 @@ export function criarJogadores(opcoes: OpcoesJogadores): Jogadores {
     function desenharLista(): void {
         secao.classList.toggle("sem-direto", !direto);
         const todos = conhecidos();
+        contagem.textContent = String(todos.length);
         lista.replaceChildren(
             ...todos.map((c) => {
                 const item = document.createElement("li");
+                item.classList.toggle("conectada", c.online);
+                // O ROSTO da conta (06/12/2026): um círculo com a INICIAL do nome, numa cor tirada do nome (sempre a mesma para a mesma pessoa), e a bolinha de conectado no canto.
+                const rosto = document.createElement("span");
+                rosto.className = "conta-rosto";
+                rosto.textContent = (c.nome.trim()[0] ?? "?").toUpperCase();
+                rosto.style.setProperty("--matiz", String(matizDoNome(c.usuario)));
+                rosto.setAttribute("aria-hidden", "true");
                 const ponto = document.createElement("span");
                 ponto.className = `ponto ${c.online ? "online" : ""}`;
                 ponto.title = c.online ? "Conectado" : "Desconectado";
+                rosto.append(ponto);
+                const texto = document.createElement("span");
+                texto.className = "conta-texto";
                 const nome = document.createElement("span");
                 nome.className = "jogador-nome";
                 nome.textContent = c.eu ? `${c.nome} (você)` : c.nome;
                 nome.title = `${c.usuario}${quando(c) !== "" ? ` · ${quando(c)}` : ""}`;
+                texto.append(nome);
+                const info = quando(c);
+                if (info !== "" || c.online) {
+                    const sub = document.createElement("span");
+                    sub.className = "conta-quando";
+                    sub.textContent = c.online ? "conectado agora" : info;
+                    texto.append(sub);
+                }
                 const papel = document.createElement("span");
                 papel.className = `papel ${c.mestre ? "mestre" : ""}`;
                 papel.textContent = c.conta?.banida ? "Banido" : permissoes?.dono === c.usuario ? "Dono" : c.mestre ? "Mestre" : c.conta?.trocarSenha ? "Senha provisória" : "Jogador";
-                item.append(ponto, nome, papel);
+                item.append(rosto, texto, papel);
                 if (!c.eu && permissoes?.dono !== c.usuario) {
                     const aberta = expandido === c.usuario;
                     const mais = botao(aberta ? "Fechar" : "Ações", () => ((expandido = aberta ? null : c.usuario), (redefinindo = null), desenharLista()));
                     mais.setAttribute("aria-expanded", String(aberta));
                     item.append(mais);
-                }
-                const info = quando(c);
-                if (info !== "") {
-                    const sub = document.createElement("span");
-                    sub.className = "conta-quando";
-                    sub.textContent = info;
-                    item.append(sub);
                 }
                 if (expandido === c.usuario && !c.eu) item.append(acoesDe(c));
                 return item;

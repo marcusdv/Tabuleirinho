@@ -1,7 +1,7 @@
 // =====================================================================
 // PERSONAGENS E MONSTROS DO MODO DE TESTE (pedido do dono, 24/11/2026): a mesa de demonstração (modo LOCAL, sem servidor, ex.: o site no Vercel) já abre com
 // gente interessante para testar, além das fichas de exemplo de `exemplos.ts`:
-//   - 3 PERSONAGENS DE JOGADOR de nível 3 (no grupo "Jogadores"), pelas regras do D&D 2024 (5.5): Helga (Clériga do Domínio da Vida), Kael (Guerreiro Mestre de Batalha) e Pipa (Ladina Ladra).
+//   - 3 PERSONAGENS DE JOGADOR de nível 3 (no grupo "Jogador"), pelas regras do D&D 2024 (5.5): Helga (Clériga do Domínio da Vida), Kael (Guerreiro Mestre de Batalha) e Pipa (Ladina Ladra).
 //     São FICHAS ÚNICAS (têm RECURSOS: PV::mín:atual:máx, espaços de magia, Canalizar Divindade, dados de superioridade...), com páginas, e as magias e as
 //     habilidades em CARTÕES `(Nome)"""…"""` (clique no nome: o texto vai ao chat, com os [ ] rolados ou calculados).
 //   - 2 MONSTROS (fichas comuns: `PV:: valor`, cada token guarda a sua vida): o Lobo (ND 1/4) e o Ogro (ND 2, Grande: token 2×2).
@@ -18,7 +18,7 @@ export interface FichaDeTeste {
     corBorda: number;
     tamanho: number;
     imagem: string;
-    /** Personagem de JOGADOR? (entra no grupo "Jogadores", a ficha e o token) */
+    /** Personagem de JOGADOR? (entra no grupo "Jogador", a ficha e o token) */
     jogador: boolean;
 }
 

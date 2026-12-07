@@ -30,10 +30,10 @@ ok("1e) limites do navegador: nome 40 e texto 25000", (await p.getAttribute("#ed
 
 // editar e salvar com Ctrl+S
 await p.fill("#editor-ficha-texto", "FOR:: 16\nDEX:: 14\n\nAtaque (Espada)[1d20 + FOR]");
-ok("2a) ao digitar: Salvar habilita, a versão avisa 'alterações não salvas' e o contador conta", !(await p.isDisabled("#editor-ficha-salvar")) && /alterações não salvas/.test(await naoSalvo()) && (await p.locator("#editor-ficha-contagem").textContent()) === "46/25000", `${await versao()} / ${await p.locator("#editor-ficha-contagem").textContent()}`);
+ok("2a) ao digitar: Salvar habilita e a versão avisa 'alterações não salvas' (o contador de letras saiu em 06/12/2026)", !(await p.isDisabled("#editor-ficha-salvar")) && /alterações não salvas/.test(await naoSalvo()) && (await p.locator("#editor-ficha-contagem").count()) === 0, `${await versao()}`);
 await p.keyboard.press("Control+s");
 let f = await ficha();
-ok("2b) Ctrl+S salva: versão 2, texto guardado, aviso e Salvar desabilitado de novo", f.versao === 2 && f.texto.startsWith("FOR:: 16") && (await versao()) === "Versão 2" && /Salva na versão 2/.test(await p.locator("#editor-ficha-aviso").textContent()) && (await p.isDisabled("#editor-ficha-salvar")), JSON.stringify({ f, v: await versao() }));
+ok("2b) Ctrl+S salva: versão 2, texto guardado, aviso e Salvar desabilitado de novo", f.versao === 2 && f.texto.startsWith("FOR:: 16") && (await versao()) === "Versão 2" && /Ficha salva/.test(await p.locator("#editor-ficha-aviso").textContent()) && (await p.isDisabled("#editor-ficha-salvar")), JSON.stringify({ f, v: await versao() }));
 ok("2c) o editor continua aberto depois de salvar", await aberto());
 
 // renomear e salvar pelo botão
@@ -67,10 +67,10 @@ await escNaFicha(p);
 ok("5b) sem alterações, Esc fecha direto (sem perguntar)", !(await aberto()) && !(await confirmarAberta()));
 ok("5c) a grade mostra o nome novo, sem o número da versão", (await p.locator(".bolsa-doc-nome").textContent()) === "Goblin Arqueiro" && (await p.locator(".bolsa-doc small").count()) === 0);
 
-// texto no limite / contador
+// texto no limite: sem contador, um AVISO em vermelho quando o limite é alcançado (06/12/2026)
 await p.locator(".bolsa-doc").dblclick();
 await p.fill("#editor-ficha-texto", "a".repeat(25000));
-ok("6) 25000 caracteres: o contador marca o limite e dá para salvar", (await p.locator("#editor-ficha-contagem").textContent()) === "25000/25000" && !(await p.isDisabled("#editor-ficha-salvar")));
+ok("6) 25000 caracteres: o aviso diz que o limite foi alcançado (em vermelho) e dá para salvar", /Limite de 25\.000 caracteres alcançado/.test(await p.locator("#editor-ficha-aviso").textContent()) && (await p.locator("#editor-ficha-aviso").getAttribute("data-erro")) !== null && !(await p.isDisabled("#editor-ficha-salvar")), await p.locator("#editor-ficha-aviso").textContent());
 await p.click("#editor-ficha-salvar");
 ok("7) salvou os 25000 caracteres (versão 4)", (await ficha()).versao === 4 && (await ficha()).texto.length === 25000);
 ok("8) nenhum erro de JavaScript", erros.length === 0, erros.join(" | "));

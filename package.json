@@ -11,6 +11,7 @@
     "build": "tsc && tsc -p servidor/tsconfig.json && vite build",
     "preview": "vite preview",
     "servidor": "node servidor/servidor.ts",
+    "icone": "node scripts/gerar-icone.mjs",
     "test:e2e": "node tests/e2e/rodar.mjs",
     "test:unidade": "node --test \"tests/unidade/*.test.ts\""
   },

@@ -6,7 +6,8 @@
 // --- Preferências guardadas no navegador (localStorage; ver ui/preferencias.ts) ---
 export const CHAVE_VISOES = "tabuleirinho.camera.visoes"; // JSON { [id do mapa]: { z: zoom, x, y } }: o zoom e a posição da câmera em cada mapa, para voltar como estava
 export const CHAVE_ABA_BOLSA = "tabuleirinho.bolsa.aba"; // "tokens" ou "fichas": a última aba escolhida na bolsa
-export const CHAVE_FILTROS_OCULTOS = "tabuleirinho.bolsa.filtrosOcultos"; // "1" = os FILTROS da bolsinha (pesquisa, ordem, favoritos, grupos) escondidos pelo botão "Filtros" (o index.html repete a chave)
+export const CHAVE_FILTROS_OCULTOS = "tabuleirinho.bolsa.filtrosOcultos"; // "1" = os FILTROS da bolsinha (pesquisa, ordem, favoritos, grupos) escondidos pelo botão "Filtros", "0" = à vista; sem nada guardado (1ª visita) = ESCONDIDOS (o index.html repete a chave)
+export const CHAVE_CRIAR_TOKEN_OCULTO = "tabuleirinho.bolsa.criarTokenOculto"; // "1" = a coluna "Criar token" da bolsona escondida pelo botão "+ Criar token" (os tokens tomam a largura toda)
 export const CHAVE_INICIATIVA_RECOLHIDA = "tabuleirinho.iniciativa.recolhida"; // "1" = a gaveta da Iniciativa está recolhida
 export const CHAVE_FOG_RECOLHIDO = "tabuleirinho.fog.recolhido"; // "1" = a gaveta do Fog está recolhida
 /**
@@ -150,7 +151,7 @@ export const DADOS_DAS_FORMAS_DE_PING: Record<(typeof FORMAS_ESPECIAIS_DE_PING)[
     cura: { nome: "Cura", cor: 0x00e676, arquivo: "cura", dica: "Cura: preciso de cura ou de ajuda (coração verde)" },
 };
 export const RAIO_RODA_PING = 112; // a distância (px) do centro da roda de pings até o centro de cada lado
-export const COR_DA_MEDIDA_PADRAO = 0xffd54f; // a cor da régua enquanto nenhuma cor de desenho foi escolhida
+export const COR_DA_MEDIDA_PADRAO = 0xe8e8f0; // a cor da régua enquanto nenhuma cor de desenho foi escolhida (cinza claro; era dourada até 06/12/2026: o dono tirou o dourado do site)
 export const MARGEM_SETA_PING = 34; // a seta do ping fora da tela fica a este tanto (px) da borda da área livre
 export const PX_ABRIR_RODA_PING = 18; // com o Shift apertado, o mouse precisa andar este tanto (px) para a RODA DE PINGS abrir (menos que isso é um clique: ping comum)
 export const PX_ZONA_MORTA_RODA_PING = 30; // dentro deste raio (px) do centro da roda, soltar faz o ping COMUM; fora dele vale o lado para onde o mouse aponta
@@ -236,6 +237,12 @@ export const MAX_CARACTERES_NOME_STATUS = 12;
 export const STATUS_PADRAO_NOME = "HP";
 export const STATUS_PADRAO_VARIAVEL = "PV";
 export const COR_STATUS_HP = 0x4cd17a;
+// AS BARRAS DE FÁBRICA de uma mesa NOVA com os exemplos (4º ajuste de 06/12/2026, pedido do dono): uma de JOGADOR (verde, para os tokens do grupo "Jogador"; todos veem)
+// e uma de MONSTRO (vermelha, para os tokens SEM grupo; só o mestre vê). As duas leem PV, mostram os números, ficam EM CIMA, sem o nome, e recebem o dano arrastado.
+export const COR_STATUS_JOGADOR = COR_STATUS_HP; // verde
+export const COR_STATUS_MONSTRO = 0xe5484d; // vermelho
+export const NOME_GRUPO_JOGADOR = "Jogador"; // o grupo dos personagens de JOGADOR (as barras de fábrica e os exemplos usam este grupo; o modo local também)
+export const COR_GRUPO_JOGADOR = 0x3498db; // azul
 /** As cores oferecidas ao criar um status novo (a próxima que ainda não está em uso). */
 export const CORES_STATUS = [0x4cd17a, 0x4f8cff, 0xff9f43, 0xb05ce8, 0xf5b83d, 0xe5484d];
 /** A barra no tabuleiro: altura e vão entre uma barra e a próxima (em pixels do mundo, antes do zoom). */
@@ -277,8 +284,6 @@ export const RAJADA_CHAT = 5; // quantas mensagens de chat de uma vez...
 export const MS_RECARGA_CHAT = 2000; // ...e depois vale 1 mensagem a cada tanto
 export const MAX_GRUPOS = 50; // quantos grupos (de tokens e fichas) a mesa aceita
 export const MAX_NIVEIS_PASTA = 3; // quantos níveis de pasta dentro de pasta (\Monstros\Goblins\Chefes = 3): a raiz não conta
-export const NOME_GRUPO_JOGADORES_TESTE = "Jogadores"; // o grupo dos personagens de jogador do MODO DE TESTE (modo local; src/exemplosTeste.ts)
-export const COR_GRUPO_JOGADORES_TESTE = 0x3498db; // azul
 export const MAX_PASTAS = 300; // quantas PASTAS (de tokens e de fichas, somadas) a mesa aceita
 export const MAX_CARACTERES_NOME_PASTA = 40;
 export const TAMANHO_MAX_ARQUIVO_PASTA = 4 * 1024; // bytes: o arquivo de uma pasta é pequeno (id, nome, tipo, pai)
@@ -291,12 +296,18 @@ export const LADO_MAPA_RECOMENDADO = 8192; // pixels: acima disto o mapa é "gra
 export const LADO_MINIATURA_MAPA = 320; // pixels: o maior lado da miniatura de um mapa na aba Mapas (só o mestre a vê; o navegador a gera reduzindo a imagem que baixou)
 export const MAX_LADO_MAPA = 12600; // pixels: o lado maior de um mapa (lido no cabeçalho da imagem); acima disto muitas placas de vídeo não conseguem desenhar a textura, e uma imagem pequena em bytes pode ter bilhões de pixels
 export const MAX_MAPAS = 40; // quantos mapas a biblioteca guarda
+/** Por quanto tempo o mestre pode DESFAZER a exclusão de um mapa (o servidor guarda uma cópia na memória: imagem, cena, fog e peças). O aviso com "Desfazer" dura o mesmo. */
+export const SEGUNDOS_DESFAZER_MAPA = 15;
+/** Quantas exclusões de mapa o servidor guarda ao mesmo tempo para o Desfazer (cada uma tem a imagem inteira na memória). */
+export const MAX_MAPAS_PARA_DESFAZER = 3;
 export const MAX_BYTES_TOTAL_MAPAS = 400 * 1024 * 1024; // bytes: a soma de todos os mapas guardados (o disco do dono do servidor não enche por abuso)
 export const MAX_CARACTERES_NOME_MAPA = 40; // o nome que se dá a um mapa (só texto)
 export const MAX_FICHAS = 200; // quantas fichas a mesa aceita
 export const MAX_CARACTERES_NOME_FICHA = 40; // o nome da ficha é cortado a este tamanho
 export const MAX_ABAS_FICHA = 6; // quantas ABAS (páginas) uma ficha pode ter: continua sendo UM arquivo só em dados/fichas
 export const MAX_FICHAS_FIXADAS = 5; // quantas janelas de ficha podem estar FIXADAS ao mesmo tempo (fora elas, ainda cabe mais uma janela solta, que troca de ficha)
+/** Quantos ÍCONES de tokens a janela da ficha mostra ao lado do nome (os tokens ligados a ela); passando disso, os primeiros e um "+N". */
+export const MAX_ICONES_TOKENS_NA_FICHA = 4;
 export const MAX_CARACTERES_NOME_ABA_FICHA = 20; // o nome de uma aba é cortado a este tamanho (vazio vira "Página N")
 export const MAX_CARACTERES_TEXTO_FICHA = 25000; // o texto de uma ficha (cerca de 8 páginas de Word) é a SOMA de todas as abas; passar disto é recusado (não é cortado, para não perder o fim sem avisar)
 export const TAMANHO_MAX_ARQUIVO_TOKEN = 262144; // bytes (256 KB): ao ligar, o servidor ignora arquivos de token maiores que isto. Tem de caber a imagem máxima (150 mil caracteres) e o resto
@@ -379,7 +390,32 @@ export const ALTURA_MIN_BALAO = 90;
 export const MAX_TITULO_NOTA = 80; // caracteres do título de uma nota
 export const MAX_TEXTO_NOTA = 20000; // caracteres do texto de uma nota (a ficha aceita 25000)
 export const LIMITE_NOTAS_POR_JOGADOR = 30; // quantas notas um jogador pode ter (o mestre não tem limite)
-export const TAMANHO_MAX_ARQUIVO_NOTA = 98304; // bytes (96 KB): ao ligar, o servidor ignora arquivos de nota maiores (20000 caracteres valem até ~60 KB em UTF-8)
+export const TAMANHO_MAX_ARQUIVO_NOTA = 262144; // bytes (256 KB): ao ligar, o servidor ignora arquivos de nota maiores (20000 caracteres valem até ~60 KB em UTF-8, e o desenho cheio ~80 KB)
+// O DESENHO da nota (06/12/2026, pedido do dono: lápis, borracha e cor). Os pontos são números inteiros numa "folha" de LARGURA_DESENHO_NOTA unidades de largura,
+// que se estica na largura da nota (o desenho é o mesmo em qualquer tela); a ALTURA usa a MESMA escala e vai até ALTURA_DESENHO_NOTA (4º ajuste de 06/12/2026, pedido do dono:
+// "desenhar em toda a altura da carta, até as bordas": a área de desenho é a nota inteira, e a altura depende do tamanho da janela; antes era uma folha fixa de 800 × 500).
+// Os limites seguram o tamanho do arquivo e da mensagem (16000 números ≈ 80 KB).
+export const LARGURA_DESENHO_NOTA = 800;
+export const ALTURA_DESENHO_NOTA = 4000; // (a altura MÁXIMA: 5 larguras)
+export const MAX_TRACOS_NOTA = 500; // quantos traços (lápis ou borracha) um desenho pode ter
+export const MAX_NUMEROS_DESENHO_NOTA = 16000; // quantos números (x e y de cada ponto) o desenho inteiro pode ter, somando os traços
+export const ESPESSURA_LAPIS_NOTA = 3; // a espessura INICIAL do lápis, em unidades da folha (a pessoa muda na barra de edição: de 1 a ESPESSURA_MAX_LAPIS_NOTA)
+export const ESPESSURA_BORRACHA_NOTA = 22; // a espessura INICIAL da borracha (de 1 a ESPESSURA_MAX_NOTA)
+export const ESPESSURA_MAX_LAPIS_NOTA = 24;
+export const CHAVE_ESPESSURAS_NOTA = "tabuleirinho.nota.espessuras"; // "lápis,borracha": as espessuras escolhidas no desenho das notas (preferência do navegador)
+export const ESPESSURA_MAX_NOTA = 60; // a maior espessura de um traço (a da borracha; o servidor recusa mais que isto)
+// A JANELA DA NOTA (3º ajuste de 06/12/2026): o menor tamanho ao redimensionar e onde o navegador lembra o lugar ("x,y", só se a pessoa arrastou) e o tamanho ("largura,altura").
+// Sem nada guardado, ela abre GRANDE e no MEIO da tela (notas.css).
+// O TAMANHO DA LETRA da nota (5º ajuste de 06/12/2026, pedido do dono: um menu de tamanhos): os que a nota aceita (lista fechada, o servidor confere) e o inicial.
+export const TAMANHOS_FONTE_NOTA = [12, 14, 16, 18, 20, 22, 24, 28, 32, 40] as const;
+export const TAMANHO_FONTE_PADRAO_NOTA = 18;
+export const LARGURA_MIN_JANELA_NOTA = 380;
+// Quantos passos o DESFAZER do desenho da nota guarda (Ctrl+Z; 5º ajuste de 06/12/2026).
+export const PASSOS_DESFAZER_NOTA = 100;
+export const ALTURA_MIN_JANELA_NOTA = 360;
+export const CHAVE_LUGAR_JANELA_NOTA = "tabuleirinho.nota.lugar";
+export const CHAVE_TAMANHO_JANELA_NOTA = "tabuleirinho.nota.tamanho";
+export const DISTANCIA_MIN_PONTO_NOTA = 2; // unidades: um ponto novo só entra no traço se andou pelo menos isto (traços leves, sem pontos repetidos)
 
 // ---------------------------------------------------------------------
 // CELULAR (06/12/2026, 1ª etapa do layout do celular: ver ui/celular.ts e os gestos em tabuleiro/interacao.ts)

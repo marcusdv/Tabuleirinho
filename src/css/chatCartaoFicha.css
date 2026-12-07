@@ -1,7 +1,13 @@
 /* O CARTÃO DE FICHA no chat (os cartões `(Nome)"""texto"""`). (Parte do antigo base.css: um trecho CONTÍGUO; a ORDEM importa, ver src/estilos.css.) */
 /* ===== O CARTÃO DE FICHA no chat (`(Nome)"""texto"""` usado na ficha): o nome em cima, a criatura embaixo e o texto, com os resultados das [expressões] no meio das linhas ===== */
-.chat-cartao-ficha {
-    border-left: 3px solid #4dd0b4;
+/* O VISUAL é o do cartão na leitura da ficha (`.cartao-previa`, editorFichaJanelas.css; pedido do dono, 06/12/2026: "uma cor verde parecida com a da ficha"): fundo verde-água
+   bem leve, borda verde-água e o NOME do cartão em verde-água claro. (A classe .chat-mensagem.chat-rolagem dá a borda dourada das rolagens: aqui a mesma força com a classe a mais vence.) */
+.chat-mensagem.chat-rolagem.chat-cartao-ficha {
+    background: linear-gradient(rgba(77, 208, 180, 0.08), rgba(77, 208, 180, 0.08)), #2f2f3a;
+    border-color: rgba(77, 208, 180, 0.45);
+}
+.chat-cartao-ficha .chat-titulo-ficha strong {
+    color: #8cf0dc;
 }
 .chat-cartao-corpo {
     padding: 4px 0 2px; /* sem recuo: o texto usa a largura toda, embaixo do ícone (que já termina acima, junto do nome e da criatura) */
@@ -47,8 +53,8 @@
     filter: brightness(1.25);
 }
 .chat-cartao-resultado.rolagem {
-    background: rgba(255, 213, 79, 0.14);
-    border-color: rgba(255, 213, 79, 0.55);
+    background: rgba(200, 200, 212, 0.14);
+    border-color: rgba(200, 200, 212, 0.55);
 }
 /* O EFEITO de um número do cartão (a etiqueta {cura} ou {dano} depois do colchete): {cura} põe o número dentro de um CORAÇÃO verde (o `cura.svg` dos pings); {dano} leva a ESPADA (o `atacar.svg`) na frente. */
 .chat-cartao-resultado.efeito-cura {
@@ -87,5 +93,5 @@
     line-height: inherit;
 }
 .chat-cartao-resultado.rolagem b {
-    color: #ffd54f;
+    color: #e8e8f0;
 }

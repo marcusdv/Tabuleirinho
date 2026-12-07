@@ -35,9 +35,22 @@ ok("2b) o token guardou a pasta no estado", await p.evaluate(() => window.__tabu
 await ladrilho.dblclick();
 await p.waitForTimeout(300);
 ok("3a) duplo clique abre a pasta: só o que está dentro dela, e o caminho mostra a pasta", JSON.stringify(await nomes()) === JSON.stringify(["Goblin"]) && /Monstros/.test(await p.locator(".bolsa-pastas-caminho").first().innerText()));
-await p.locator(".bolsa-pastas-parte").first().click();
+// 3a2) dentro da pasta, o PRIMEIRO ladrilho é a PASTA DE CIMA (4º ajuste de 06/12/2026): soltar o Goblin nela o leva de volta para a raiz
+const acima = p.locator("#bolsa-itens .bolsa-pasta").first();
+ok("3a2) dentro da pasta, o primeiro ladrilho é a 'Pasta de cima' (a raiz '\\')", (await acima.getAttribute("class")).includes("bolsa-pasta-acima") && (await acima.getAttribute("data-pasta-alvo")) === "raiz");
+{
+    const gb = await p.locator('#bolsa-itens .ficha[data-id="81"]').boundingBox();
+    const ab = await acima.boundingBox();
+    await p.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2);
+    await p.mouse.down();
+    for (let i = 1; i <= 10; i++) await p.mouse.move(gb.x + gb.width / 2 + ((ab.x + ab.width / 2 - gb.x - gb.width / 2) * i) / 10, gb.y + gb.height / 2 + ((ab.y + ab.height / 2 - gb.y - gb.height / 2) * i) / 10);
+    await p.mouse.up();
+    await p.waitForTimeout(300);
+}
+ok("3a3) arrastar o token até a 'Pasta de cima' o tira da pasta (volta para a raiz)", (await p.evaluate(() => window.__tabuleirinho.estado.tokens.find((t) => t.id === 81).pasta ?? null)) === null && (await nomes()).length === 0);
+await acima.dblclick();
 await p.waitForTimeout(200);
-ok("3b) clicar na raiz '\\' volta à raiz", JSON.stringify(await nomes()) === JSON.stringify(["Orc"]));
+ok("3b) duplo clique na 'Pasta de cima' sobe para a raiz", JSON.stringify((await nomes()).sort()) === JSON.stringify(["Goblin", "Orc"]));
 
 await p.fill("#bolsa-busca", "gob");
 await p.waitForTimeout(200);

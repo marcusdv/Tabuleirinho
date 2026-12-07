@@ -262,7 +262,7 @@ export function criarIniciativa(opcoes: OpcoesIniciativa): PainelIniciativa {
         botaoAnterior.hidden = editando;
         botaoCriatura.hidden = !editando;
         botaoLimpar.hidden = !editando;
-        botaoEditar.textContent = editando ? "Confirmar" : "Editar";
+        botaoEditar.textContent = editando ? "Iniciar" : "Editar"; // ("Iniciar" era "Confirmar" até 06/12/2026, pedido do dono)
         botaoEditar.classList.toggle("principal", editando);
         rodada.textContent = iniciativa.rodada > 0 ? `Rodada ${iniciativa.rodada}` : "Rodada —";
         botaoProxima.disabled = iniciativa.entradas.length === 0;

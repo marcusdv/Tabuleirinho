@@ -36,17 +36,17 @@
     cursor: pointer;
 }
 .lateral-aba:hover {
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 .lateral-aba[aria-selected="true"] {
-    color: #ffd54f;
-    border-bottom-color: #ffd54f;
+    color: #e8e8f0;
+    border-bottom-color: #e8e8f0; /* (a aba escolhida: cinza CLARO; era dourada até 06/12/2026, pedido do dono) */
 }
 /* O aviso de mensagens NÃO lidas na aba "Chat" (quando se está na Bolsa). */
 #lateral-novas {
     margin-left: 6px;
     padding: 1px 6px;
-    background: #ffd54f;
+    background: #9a9aab;
     border-radius: 9px;
     font-size: 11px;
     color: #2a2208;

@@ -19,12 +19,16 @@ const visivel = (p, seletor) => p.locator(seletor).first().isVisible();
 
 // ----- o mestre (padrão no modo local)
 const m = await abrirComo("");
-ok("1a) o mestre vê as abas Mapas e Jogadores", (await visivel(m, "#bolsa-aba-mapas")) && (await visivel(m, "#bolsa-aba-jogadores")));
+// (a aba CONTAS, a antiga "Jogadores", só existe na bolsa em TELA CHEIA desde 06/12/2026: na bolsinha o mestre vê Mapas, e Contas aparece ao abrir a bolsona)
+ok("1a) o mestre vê a aba Mapas na bolsinha (e não Contas, que é só da tela cheia)", (await visivel(m, "#bolsa-aba-mapas")) && !(await visivel(m, "#bolsa-aba-jogadores")));
+await m.click("#bolsa-gerenciar");
+ok("1a2) na bolsa em tela cheia aparece a aba Contas", await visivel(m, "#bolsa-aba-jogadores"));
 ok("1b) ...as seções Colunas, Linhas e Mapa da barra", (await visivel(m, "#colunas-menos")) && (await visivel(m, "#linhas-menos")) && (await visivel(m, "#mapa-escolher")));
 ok("1c) ...e a classe 'jogador' NÃO está ligada", !(await m.evaluate(() => document.body.classList.contains("jogador"))));
 await m.click("#bolsa-aba-jogadores");
 ok("1d) a aba Jogadores abre com a configuração dos limites (5 e 5 por padrão não vêm do servidor aqui, mas os campos existem)", (await visivel(m, "#bolsa-limite-tokens")) && (await visivel(m, "#bolsa-limites-salvar")));
 await m.click("#bolsa-aba-tokens");
+await m.click("#bolsa-fechar");
 
 // ----- o jogador (simulado)
 const j = await abrirComo("?papel=jogador");

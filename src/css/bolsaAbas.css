@@ -24,11 +24,11 @@
     cursor: pointer;
 }
 .bolsa-aba:hover {
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 .bolsa-aba[aria-selected="true"] {
-    color: #ffd54f;
-    border-bottom-color: #ffd54f;
+    color: #e8e8f0;
+    border-bottom-color: #e8e8f0; /* (a aba escolhida: cinza CLARO; era dourada até 06/12/2026, pedido do dono) */
 }
 #bolsa.expandida .bolsa-aba {
     height: 30px;
@@ -166,11 +166,11 @@
 }
 .bolsa-chip[aria-pressed="true"] {
     color: #fff;
-    border-color: var(--cor-grupo, #ffd54f);
-    background: color-mix(in srgb, var(--cor-grupo, #ffd54f) 35%, #2f2f3a);
+    border-color: var(--cor-grupo, #9a9aab); /* (sem cor de grupo: cinza; o dourado saiu dos botões em 06/12/2026, pedido do dono) */
+    background: color-mix(in srgb, var(--cor-grupo, #9a9aab) 35%, #2f2f3a);
 }
 #bolsa-filtro-favoritos[aria-pressed="true"] {
-    color: #ffd54f;
+    color: #ffffff;
 }
 .bolsa-chip .ponto-grupo {
     width: 8px;
@@ -262,7 +262,7 @@
 #menu-grupos .marca {
     width: 14px;
     text-align: center;
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 #menu-grupos .ponto-grupo {
     width: 9px;
@@ -365,24 +365,24 @@
     color: #ff9a9a;
 }
 #editor-grupo-botoes #editor-grupo-salvar {
-    border-color: #ffd54f;
+    border-color: #8a8a99;
 }
 /* SELEÇÃO (ui/bolsa.ts): o item selecionado ganha o contorno dourado; o retângulo de seleção é só um desenho por cima de tudo. */
 #bolsa .bolsa-doc.selecionada {
     background: #46425a;
-    outline: 2px solid #ffd54f;
+    outline: 2px solid #9a9aab;
     outline-offset: -2px;
 }
 /* o token selecionado: a moldura REDONDA ganha o fundo de seleção e o aro dourado (a caixinha do token é um círculo) */
 #bolsa .ficha.selecionada .disco {
-    box-shadow: 0 0 0 3px #ffd54f; /* o selecionado: um aro DOURADO colado no token */
+    box-shadow: 0 0 0 3px #9a9aab; /* o selecionado: um aro DOURADO colado no token */
 }
 #bolsa-retangulo {
     position: fixed;
     z-index: 70;
     pointer-events: none;
-    background: rgba(255, 213, 79, 0.15);
-    border: 1px solid #ffd54f;
+    background: rgba(200, 200, 212, 0.15);
+    border: 1px solid #9a9aab;
 }
 #bolsa-retangulo[hidden] {
     display: none;
@@ -406,7 +406,7 @@
 }
 #bolsa-selecao-contagem {
     font-size: 12px;
-    color: #ffd54f;
+    color: #e8e8f0;
     white-space: nowrap;
     margin-right: 4px;
 }
@@ -458,7 +458,11 @@
 }
 #bolsa:not(.expandida) #bolsa-itens,
 #bolsa:not(.expandida) #bolsa-fichas-lista {
-    grid-template-columns: repeat(4, minmax(0, 1fr)); /* a coluna tem 320 px: 4 por linha */
+    /* LARGURA MÍNIMA de 60 px por miniatura (5º ajuste de 06/12/2026, pedido do dono: "a largura mínima das miniaturas de tokens e fichas na bolsinha seja de 60").
+       Como funciona: "auto-fill" põe quantas colunas de NO MÍNIMO 60 px couberem (com os vãos de 6 px) e o "1fr" reparte a sobra entre elas; alargando a coluna da direita
+       (a alça de ui/redimensionarColuna.ts) entram mais por linha (uma nova a cada ~66 px). Antes a mínima era 56 px, ou 1/5 da lista, o que fosse menor (5 por linha
+       sempre); agora a miniatura nunca fica abaixo de 60 px, e na coluna estreita podem caber 4. O disco do token encolhe junto (`min(64px, 100%)`). */
+    grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
     grid-auto-rows: 114px; /* mais alta (era 72): cabe a linha de marcadores, o ícone maior (54 px) e o nome */
     padding-top: 7px; /* as bolinhas de grupo ficam a cavalo na borda de cima: sem este respiro a rolagem as cortaria na 1ª linha */
     align-content: start;
@@ -525,11 +529,11 @@
     background: #3b3b49; /* (o mesmo realce dos tokens) */
 }
 .bolsa-doc:focus-visible {
-    outline: 2px solid #ffd54f;
+    outline: 2px solid #9a9aab;
 }
 /* A ficha que está ABERTA na janela tem o nome em outra cor (dourado), para achá-la na bolsa. */
 .bolsa-doc.aberta .bolsa-doc-nome {
-    color: #ffd54f;
+    color: #e8e8f0;
     font-weight: 600;
 }
 .bolsa-doc-nome {
@@ -696,7 +700,7 @@
     font-size: 12px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 #painel-calibragem p {
     margin: 0 0 8px;

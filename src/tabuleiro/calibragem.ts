@@ -85,9 +85,9 @@ export function criarCalibragem(app: Application, camera: Camera, opcoes: Opcoes
         retangulo.clear();
         retangulo
             .rect(Math.min(inicio.x, fim.x), Math.min(inicio.y, fim.y), Math.abs(fim.x - inicio.x), Math.abs(fim.y - inicio.y))
-            .fill({ color: 0xffd54f, alpha: 0.18 })
+            .fill({ color: 0xe8e8f0, alpha: 0.18 })
             // Espessura dividida pelo zoom: ~2 px na tela em qualquer zoom (como a grade).
-            .stroke({ width: 2 / camera.zoom, color: 0xffd54f });
+            .stroke({ width: 2 / camera.zoom, color: 0xe8e8f0 });
         retangulo.visible = true;
     }
 

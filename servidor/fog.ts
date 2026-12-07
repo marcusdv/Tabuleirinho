@@ -109,6 +109,12 @@ export function esquecerFog(id: string): void {
     if (fogs.delete(id)) agendarGravacao();
 }
 
+/** DESFAZER a exclusão de um mapa: o fog dele volta como estava (ligado ou não, com a mesma máscara). */
+export function restaurarFog(id: string, fog: FogDoMapa): void {
+    fogs.set(id, structuredClone(fog));
+    agendarGravacao();
+}
+
 /** Lê `dados/fog.json` ao ligar o servidor (entrada estragada é ignorada). */
 export async function carregarFog(): Promise<void> {
     fogs.clear();

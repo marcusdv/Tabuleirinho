@@ -87,7 +87,7 @@
     min-width: 0;
     text-align: right;
     font-size: 12px;
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 /* Os botões do alto da janela: o tamanho da letra, minimizar e fechar. */
 #editor-ficha-ferramentas {
@@ -108,22 +108,16 @@
     cursor: pointer;
 }
 #editor-ficha-ferramentas button:hover {
-    border-color: #ffd54f;
-    color: #ffd54f;
-}
-/* (com o #editor-ficha-ferramentas na frente: vence a regra geral `#editor-ficha-ferramentas button`, sem !important) */
-#editor-ficha-ferramentas #editor-ficha-fonte-menos,
-#editor-ficha-ferramentas #editor-ficha-fonte-mais {
-    width: 30px;
-    padding: 0;
-    font-size: 12px;
+    border-color: #6a6a7a;
+    color: #ffffff;
 }
 #editor-ficha-ferramentas button:disabled {
     opacity: 0.4;
     cursor: not-allowed;
 }
-/* A alça de redimensionar: o canto inferior direito da janela (duas riscas na diagonal). */
-#editor-ficha-redimensionar {
+/* A alça de redimensionar: o canto inferior direito da janela (duas riscas na diagonal). A janela da NOTA usa a mesma (desde 06/12/2026). */
+#editor-ficha-redimensionar,
+#nota-janela-redimensionar {
     position: absolute;
     right: 2px;
     bottom: 2px;
@@ -141,13 +135,14 @@
     );
     border-bottom-right-radius: 10px;
 }
-#editor-ficha-redimensionar:hover {
+#editor-ficha-redimensionar:hover,
+#nota-janela-redimensionar:hover {
     background: linear-gradient(
         135deg,
         transparent 0 55%,
-        #ffd54f 55% 62%,
+        #9a9aab 55% 62%,
         transparent 62% 72%,
-        #ffd54f 72% 79%,
+        #9a9aab 72% 79%,
         transparent 79%
     );
 }
@@ -172,10 +167,62 @@
     font-size: 13px;
 }
 #editor-ficha-nome {
-    flex: none;
+    flex: 1 1 auto; /* (estica na linha do nome, ao lado dos ícones dos tokens) */
+    min-width: 0;
     height: 32px;
     padding: 0 10px;
     font-weight: 600;
+}
+/* A LINHA DO NOME (06/12/2026): os ÍCONES dos tokens ligados à ficha à esquerda (ui/editorFicha.ts `desenharTokensDaFicha`) e o campo do nome esticando. */
+#editor-ficha-linha-nome {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+/* Os ÍCONES DOS TOKENS (06/12/2026, pedido do dono: "bem maiores, do topo da janela até o topo das abas"): ficam no canto de cima, à esquerda, POR CIMA do espaço que o topo
+   e a linha do nome deixam livre. A altura é a do topo (24 px) + o vão (8) + o nome (32) = 64 px. Um token sozinho é um disco dessa altura; vários ficam menores (72%) e cada um
+   cobre 40% do anterior. O ui/editorFicha.ts põe no painel as classes "com-tokens" e "varios-tokens" e as variáveis --ficha-tokens-qtd (quantos discos) e
+   --ficha-tokens-mais (1 se há o "+N"); daqui sai a largura que o topo e o nome andam para a direita. */
+#editor-ficha-painel {
+    --ficha-tokens-topo: 16px; /* (o padding de cima do painel) */
+    --ficha-tokens-esquerda: 20px; /* (o padding da esquerda) */
+    --ficha-tokens-altura: 64px;
+    --ficha-disco: var(--ficha-tokens-altura);
+}
+#editor-ficha-painel.varios-tokens {
+    --ficha-disco: calc(var(--ficha-tokens-altura) * 0.72);
+}
+#editor-ficha-tokens {
+    position: absolute;
+    top: var(--ficha-tokens-topo);
+    left: var(--ficha-tokens-esquerda);
+    height: var(--ficha-tokens-altura);
+    display: flex;
+    align-items: center;
+}
+#editor-ficha-painel.com-tokens > #editor-ficha-topo,
+#editor-ficha-painel.com-tokens > #editor-ficha-linha-nome {
+    margin-left: calc(var(--ficha-disco) + (var(--ficha-tokens-qtd, 1) - 1) * var(--ficha-disco) * 0.6 + var(--ficha-tokens-mais, 0) * 30px + 14px);
+}
+/* Cada token: um disco como o do mapa (a cor por baixo, a imagem por cima, a borda na cor da borda). */
+#editor-ficha-tokens .disco {
+    flex: none;
+    box-sizing: border-box;
+    width: var(--ficha-disco);
+    height: var(--ficha-disco);
+    border-radius: 50%;
+    border: 3px solid;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+#editor-ficha-tokens > * + * {
+    margin-left: calc(var(--ficha-disco) * -0.4);
+}
+#editor-ficha-tokens .mais {
+    margin-left: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #9a9aab;
 }
 /* Menu do clique direito numa aba da ficha (acima do editor, que tem z-index 50). */
 #menu-aba {
@@ -403,7 +450,7 @@
 .aba-ficha.ativa {
     background: #3d3d4c;
     border-color: #4a4a58;
-    border-top: 2px solid #ffd54f;
+    border-top: 2px solid #e8e8f0;
     border-bottom-color: #3d3d4c;
 }
 .aba-ficha button,
@@ -424,14 +471,14 @@
     white-space: nowrap;
 }
 .aba-ficha.ativa .aba-ficha-nome {
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 .aba-ficha-campo {
     width: 120px;
     padding: 4px 8px;
     cursor: text;
     outline: none;
-    box-shadow: inset 0 -2px 0 #ffd54f;
+    box-shadow: inset 0 -2px 0 #9a9aab;
 }
 #editor-ficha-aba-nova {
     flex: none;
@@ -445,7 +492,7 @@
     line-height: 1;
 }
 #editor-ficha-aba-nova:hover:not(:disabled) {
-    border-color: #ffd54f;
+    border-color: #6a6a7a;
 }
 #editor-ficha-aba-nova:disabled {
     opacity: 0.4;
@@ -522,7 +569,7 @@
     outline: none;
 }
 #editor-ficha-lateral li.rolagem:focus-visible {
-    box-shadow: 0 0 0 2px #ffd54f;
+    box-shadow: 0 0 0 2px #9a9aab;
 }
 #editor-ficha-lateral li.rolagem.com-erro {
     cursor: help; /* clicar numa rolagem com erro só mostra o motivo */
@@ -535,7 +582,7 @@
 }
 #editor-ficha-lateral .valor {
     overflow-wrap: anywhere;
-    color: #ffd54f;
+    color: #e8e8f0;
     font-variant-numeric: tabular-nums;
 }
 #editor-ficha-lateral li.rolagem .valor {
@@ -565,7 +612,7 @@
 #editor-ficha-nome:focus,
 #editor-ficha-texto:focus {
     outline: none;
-    border-color: #ffd54f;
+    border-color: #9a9aab;
 }
 #editor-ficha-conflito {
     flex: none;
@@ -582,8 +629,8 @@
 #editor-ficha-recarregar {
     height: 28px;
     padding: 0 12px;
-    background: #5a4a1f;
-    border: 1px solid #ffd54f;
+    background: #454556;
+    border: 1px solid #9a9aab;
     border-radius: 6px;
     color: inherit;
     font: inherit;
@@ -599,83 +646,16 @@
 #editor-ficha-rodape .editor-imagem-botoes {
     margin: 0 0 0 auto;
 }
-#editor-ficha-contagem {
-    font-size: 11px;
-    color: #9a9aa8;
-    font-variant-numeric: tabular-nums;
-}
 #editor-ficha-aviso {
     font-size: 12px;
     color: #9ad59a;
-}
-/* A ETIQUETA do tipo da ficha, no alto (Token Único × Multi Tokens): passar o mouse mostra o resumo, clicar abre a telinha (#info-tipo-ficha). */
-#editor-ficha-tipo {
-    flex: none;
-    padding: 2px 9px;
-    border: 0;
-    border-radius: 5px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: #c9c9d4;
-    background: #3a3a45;
-    cursor: help;
-}
-#editor-ficha-tipo:hover {
-    background: #4a4a5a;
-}
-#editor-ficha-tipo:focus-visible {
-    outline: 2px solid #ffd54f;
-    outline-offset: 2px;
-}
-/* A telinha que explica o tipo da ficha: acima da janela de instruções (55) e abaixo da caixa de confirmar (60). */
-#info-tipo-ficha {
-    position: fixed;
-    inset: 0;
-    z-index: 57;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(8, 8, 12, 0.72);
-}
-#info-tipo-ficha[hidden] {
-    display: none;
-}
-#info-tipo-ficha-painel {
-    box-sizing: border-box;
-    width: min(500px, calc(100vw - 24px));
-    max-height: calc(100vh - 24px);
-    overflow-y: auto;
-    padding: 16px 20px 14px;
-    background: #22222a;
-    border: 1px solid #3a3a45;
-    border-radius: 12px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
-}
-#info-tipo-ficha-painel h3 {
-    margin: 0 0 10px;
-    font-size: 15px;
-    font-weight: 600;
-    color: #ffd54f;
-}
-#info-tipo-ficha-corpo p {
-    margin: 0 0 8px;
-    font-size: 13px;
-    line-height: 1.5;
-    color: #d5d5dd;
-}
-#info-tipo-ficha-botoes {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 10px;
 }
 #editor-ficha-aviso[data-erro] {
     color: #e88a8a;
 }
 #editor-ficha-salvar:not(:disabled) {
-    background: #5a4a1f;
-    border-color: #ffd54f;
+    background: #3b3b49;
+    border-color: #8a8a99;
 }
 
 /* O campo de texto da ficha + a CAMADA DE CORES por cima dele. O texto do campo fica transparente (só o cursor aparece) e a camada, que
@@ -734,7 +714,7 @@
     caret-color: #e6e6ea;
 }
 #editor-ficha-texto.colorido::selection {
-    background: rgba(255, 213, 79, 0.35);
+    background: rgba(200, 200, 212, 0.35);
     color: transparent;
 }
 #editor-ficha-cores {
@@ -773,12 +753,12 @@
     right: 0;
     top: 0;
     min-height: 24px;
-    background: rgba(255, 213, 79, 0.55);
+    background: rgba(200, 200, 212, 0.55);
     border-radius: 5px;
     cursor: default;
 }
 #editor-ficha-barra-polegar:hover {
-    background: rgba(255, 213, 79, 0.95);
+    background: rgba(200, 200, 212, 0.95);
 }
 .trecho {
     border-radius: 3px;
@@ -791,7 +771,7 @@
 }
 /* Os três números "mín:inicial:máx" de uma variável que MUDA durante o jogo: dourado (só cor, como todas as cores do texto). */
 .trecho.variavel-muda {
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 /* O RESULTADO da conta de uma variável, ao lado dela (não faz parte do texto): mais apagado. É um pseudo-elemento de LARGURA ZERO
    (o texto sai para fora da caixa), então não muda a quebra de linha: a camada continua alinhada com o campo. */
@@ -881,7 +861,7 @@
     transition: transform 260ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 .secao-botao:hover {
-    color: #ffd54f;
+    color: #ffffff;
 }
 [data-secao].recolhida .secao-botao::before {
     transform: rotate(-45deg);
@@ -999,7 +979,7 @@
     color: #b39ddb;
 }
 #editor-ficha-dica-rolagem .dica-conta {
-    color: #ffd54f;
+    color: #e8e8f0;
     font-variant-numeric: tabular-nums;
 }
 #editor-ficha-dica-rolagem .dica-erro {
@@ -1041,7 +1021,7 @@
 }
 #editor-ficha-lateral li.muda .passo:focus-visible,
 #editor-ficha-lateral li.muda .campo-muda:focus-visible {
-    outline: 2px solid #ffd54f;
+    outline: 2px solid #9a9aab;
     outline-offset: 1px;
 }
 #editor-ficha-lateral li.muda .campo-muda.invalido {
@@ -1055,7 +1035,7 @@
     height: 26px;
     padding: 0 6px;
     text-align: center;
-    color: #ffd54f;
+    color: #e8e8f0;
     background: #1b1b22;
     border: 1px solid #3a3a45;
     border-radius: 5px;
@@ -1158,10 +1138,10 @@
     gap: 7px;
     height: 30px;
     padding: 0 14px 0 11px;
-    border: 1px solid #6b5a2a;
+    border: 1px solid #5a5a68;
     border-radius: 999px;
     background: #2f2f3a;
-    color: #ffd54f;
+    color: #e8e8f0;
     font: inherit;
     font-size: 13px;
     font-weight: 600;
@@ -1172,10 +1152,10 @@
 }
 #ajuda-fichas-copiar:hover {
     background: #3b3b49;
-    border-color: #ffd54f;
+    border-color: #6a6a7a;
 }
 #ajuda-fichas-copiar:focus-visible {
-    outline: 2px solid #ffd54f;
+    outline: 2px solid #9a9aab;
     outline-offset: 2px;
 }
 #ajuda-fichas-copiar .icone-svg {
@@ -1235,7 +1215,7 @@
     width: 6px;
     height: 1.15em;
     border-radius: 3px;
-    background: #ffd54f;
+    background: #9a9aab;
 }
 #ajuda-fichas-corpo h4:first-child {
     margin-top: 0;
@@ -1249,7 +1229,7 @@
     border-bottom: 1px dashed #4a4a60;
     font-size: 16px;
     font-weight: 700;
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 #ajuda-fichas-corpo p {
     margin: 0 0 10px;
@@ -1275,8 +1255,8 @@
     cursor: pointer;
 }
 #ajuda-fichas-indice button:hover {
-    border-color: #ffd54f;
-    color: #ffd54f;
+    border-color: #6a6a7a;
+    color: #ffffff;
 }
 /* As DICAS das instruções: uma frase curta com "Dica:" em dourado e, logo abaixo, um bloco de código com o exemplo (pedido do dono, 19/11/2026: os blocos de código separados são bons para dicas). */
 #ajuda-fichas-corpo .ajuda-dica {
@@ -1284,10 +1264,10 @@
     color: #c9c9d4;
 }
 #ajuda-fichas-corpo .ajuda-dica + pre {
-    border-left: 4px solid #ffd54f; /* o exemplo de uma DICA ganha uma barra dourada à esquerda */
+    border-left: 4px solid #9a9aab; /* o exemplo de uma DICA ganha uma barra dourada à esquerda */
 }
 #ajuda-fichas-corpo .ajuda-dica b {
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 /* O RODAPÉ: a frase (em minúsculo, como o dono pediu) e o botão Fechar. */
 #ajuda-fichas-rodape {

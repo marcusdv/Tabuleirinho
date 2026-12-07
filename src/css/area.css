@@ -109,7 +109,7 @@
     outline: none;
 }
 #area-campo-rotulo:focus-within {
-    border-color: #ffd54f;
+    border-color: #9a9aab;
 }
 /* Os tamanhos prontos (do livro, em metros): chips numa LINHA SÓ, o do tamanho atual em dourado. */
 #area-prontos {
@@ -129,11 +129,11 @@
     cursor: pointer;
 }
 #area-prontos button:hover {
-    border-color: #ffd54f;
+    border-color: #6a6a7a;
 }
 #area-prontos button.ativo {
-    border-color: #ffd54f;
-    color: #ffd54f;
+    border-color: #9a9aab;
+    color: #ffffff;
 }
 /* A transparência do preenchimento das áreas (0% é opaco), igual à do seletor de cor. */
 #area-transparencia-linha {
@@ -145,7 +145,7 @@
 #area-transparencia {
     width: 100%;
     margin: 0;
-    accent-color: #ffd54f;
+    accent-color: #9a9aab;
 }
 /* A paleta PRÓPRIA da Área (as mesmas amostras do Desenho, mas separadas). */
 #area-amostras {

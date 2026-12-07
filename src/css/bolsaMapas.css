@@ -68,7 +68,7 @@
     border-radius: 8px;
 }
 .bolsa-mapa.atual {
-    border-color: #ffd54f; /* o mapa que está à vista agora */
+    border-color: #9a9aab; /* o mapa que está à vista agora */
 }
 .bolsa-mapa-nome {
     overflow: hidden;
@@ -96,7 +96,7 @@
     font-size: 11px;
     font-weight: 700;
     color: #1d1d23;
-    background: #ffd54f;
+    background: #9a9aab;
     border-radius: 5px;
 }
 .bolsa-mapa-usar,
@@ -111,8 +111,8 @@
     cursor: pointer;
 }
 .bolsa-mapa-usar:hover {
-    border-color: #ffd54f;
-    color: #ffd54f;
+    border-color: #6a6a7a;
+    color: #ffffff;
 }
 .bolsa-mapa-excluir {
     padding: 3px 8px;
@@ -196,23 +196,7 @@
     color: #ff6b63;
 }
 
-/* O selo de ficha ÚNICA (pedido do dono, 17/11/2026): agora usa o ícone `public/images/svgs/unico.svg` (um selo com visto) no lugar do número "1". O SVG é um contorno preto, então entra como MÁSCARA
-   (a forma dele) pintada com a cor do tema. */
-.bolsa-doc .item-unica,
-#bolsa.expandida .bolsa-doc .item-unica {
-    width: 14px;
-    height: 14px;
-    font-size: 0;
-    line-height: 0;
-    background: #4aa3ff;
-    -webkit-mask: url("/images/svgs/unico.svg") center / contain no-repeat;
-    mask: url("/images/svgs/unico.svg") center / contain no-repeat;
-    filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9));
-}
-#bolsa.expandida .bolsa-doc .item-unica {
-    width: 18px;
-    height: 18px;
-}
+/* (O selo de ficha ÚNICA no cartão da ficha, `.item-unica`, saiu em 06/12/2026, pedido do dono.) */
 
 
 /* Na bolsa em TELA CHEIA, as abas Mapas e Jogadores ocupam a LARGURA TODA (antes ficavam presas na 1ª coluna da grade, a de 300 px da criação de token), e os mapas viram uma grade de cartões. */

@@ -55,6 +55,22 @@
     display: none;
 }
 
+/* A CRIAÇÃO DE TOKEN RECOLHIDA (06/12/2026; a seta ao lado do título "Criar token", ui/bolsa.ts): sobra só o cabeçalho, no lugar dele, e os tokens descem para a linha de
+   baixo, na LARGURA TODA da bolsona. Só na aba Tokens (as outras abas usam a grade como sempre). */
+#bolsa.expandida.aba-tokens.criar-oculto {
+    grid-template-rows: auto auto minmax(0, 1fr);
+}
+#bolsa.expandida.criar-oculto #bolsa-criar > :not(#bolsa-criar-cabecalho) {
+    display: none;
+}
+#bolsa.expandida.aba-tokens.criar-oculto #bolsa-criar {
+    grid-row: 2;
+    overflow: visible;
+}
+#bolsa.expandida.aba-tokens.criar-oculto #bolsa-conteudo {
+    grid-column: 1 / -1;
+    grid-row: 3;
+}
 /* FILTROS OCULTOS (06/12/2026; o botão "Filtros" da bolsinha, ui/bolsa.ts): some a pesquisa e a linha de ordem, favoritos e grupos. Só na bolsinha (a tela cheia mostra sempre). */
 #bolsa.filtros-ocultos:not(.expandida) #bolsa-busca,
 #bolsa.filtros-ocultos:not(.expandida) #bolsa-fichas-busca,
@@ -97,11 +113,12 @@
 }
 
 /* (editorFicha.css) */
-#editor-ficha-painel.minimizada #editor-ficha-nao-salvo,
-#editor-ficha-painel.minimizada #editor-ficha-tipo,
-#editor-ficha-painel.minimizada #editor-ficha-fonte-menos,
-#editor-ficha-painel.minimizada #editor-ficha-fonte-mais {
+#editor-ficha-painel.minimizada #editor-ficha-nao-salvo {
     display: none;
+}
+/* (minimizada, os ícones dos tokens somem junto com o resto: o topo volta para a esquerda) */
+#editor-ficha-painel.minimizada > #editor-ficha-topo {
+    margin-left: 0;
 }
 
 /* (editorFicha.css) */
@@ -137,7 +154,19 @@ body:not(.mesa-pronta) > :not(#app):not(#login):not(script):not(style) {
     visibility: hidden;
 }
 
-/* A barra de ACESSO RÁPIDO OCULTA (o botão da seta; ui/acessoRapido.ts): sobra só o botão. */
+/* A barra de ACESSO RÁPIDO OCULTA (a aba da seta; ui/acessoRapido.ts): os espaços e a moldura somem, a caixa desce até o rodapé (fica sem tamanho) e sobra só a
+   ABA, sempre à vista, fixa no pé da tela. */
+#acesso-rapido.recolhida {
+    bottom: var(--pe-da-barra-oculta);
+    padding: 0;
+    border-width: 0;
+    background: none;
+    box-shadow: none;
+}
 #acesso-rapido.recolhida #acesso-rapido-espacos {
     display: none;
+}
+#acesso-rapido.recolhida #acesso-rapido-alternar {
+    opacity: 1;
+    pointer-events: auto;
 }

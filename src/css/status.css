@@ -175,7 +175,7 @@
 }
 .editor-status .status-opcoes input {
     margin: 0;
-    accent-color: #ffd54f;
+    accent-color: #9a9aab;
     cursor: pointer;
 }
 .editor-status .status-cor {
@@ -215,7 +215,7 @@
 }
 .editor-status .status-grupos:hover,
 .editor-status .status-grupos[aria-expanded="true"] {
-    border-color: #ffd54f;
+    border-color: #6a6a7a;
 }
 .status-menu-grupos {
     position: fixed;
@@ -250,7 +250,7 @@
 }
 .status-menu-grupos input {
     margin: 0;
-    accent-color: #ffd54f;
+    accent-color: #9a9aab;
 }
 .status-menu-grupos i {
     flex: none;
@@ -293,7 +293,7 @@
 .editor-status .status-nome:focus,
 .editor-status .status-variavel:focus {
     outline: none;
-    border-color: #ffd54f;
+    border-color: #9a9aab;
 }
 .editor-status .status-excluir {
     flex: none;
@@ -422,7 +422,7 @@
 }
 .editor-status .status-celula-caixa input {
     margin: 0;
-    accent-color: #ffd54f;
+    accent-color: #9a9aab;
     cursor: pointer;
 }
 .editor-status .status-tabela .c-posicao {

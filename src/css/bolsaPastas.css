@@ -163,12 +163,25 @@
     font-size: 11px;
     color: #8a8a99;
 }
+/* O ladrilho da PASTA DE CIMA (4º ajuste de 06/12/2026): o mesmo ladrilho, com a seta ⬆ do botão Voltar no canto do 📁. */
+.bolsa-pasta-acima .bolsa-pasta-icone {
+    position: relative;
+}
+.bolsa-pasta-acima-seta {
+    position: absolute;
+    right: -0.15em;
+    bottom: 0.05em;
+    font-size: 0.42em;
+    line-height: 1;
+    color: #e8e8f0;
+    text-shadow: 0 0 3px #000, 0 0 2px #000;
+}
 /* Onde dá para SOLTAR (um ladrilho ou uma parte do caminho) enquanto se arrasta um item ou uma pasta. */
 .bolsa-pasta.alvo-de-soltar,
 .bolsa-pastas-parte.alvo-de-soltar {
-    border-color: #ffd54f;
-    background: #3d3417;
-    color: #ffd54f;
+    border-color: #9a9aab;
+    background: #454556;
+    color: #e8e8f0;
 }
 /* O que acompanha o mouse durante o arrasto ("3 itens", "📁 Monstros"). */
 .bolsa-pasta-fantasma {
@@ -176,9 +189,9 @@
     z-index: 90;
     padding: 4px 10px;
     background: rgba(34, 34, 42, 0.96);
-    border: 1px solid #ffd54f;
+    border: 1px solid #9a9aab;
     border-radius: 8px;
-    color: #ffd54f;
+    color: #e8e8f0;
     font-size: 12px;
     font-weight: 600;
     pointer-events: none;
@@ -191,7 +204,7 @@
     box-sizing: border-box;
     padding: 0 8px;
     background: #1d1d24;
-    border: 1px solid #ffd54f;
+    border: 1px solid #9a9aab;
     border-radius: 6px;
     color: inherit;
     font: inherit;
@@ -226,7 +239,7 @@
 }
 .menu-pasta button:hover {
     background: #3b3b49;
-    color: #ffd54f;
+    color: #ffffff;
 }
 
 /* Bolsa do CANTO: o contêiner vira uma coluna (barra de caminho em cima, a lista ocupa o que sobra e rola), para a barra nunca ficar por baixo da lista nem da mensagem "vazia". */
@@ -267,9 +280,9 @@
 #bolsa:not(.expandida) .bolsa-pastas-voltar,
 #bolsa:not(.expandida) .bolsa-pastas-caminho,
 #bolsa:not(.expandida) .bolsa-pastas-lugar > * {
-    color: #ffd54f;
+    color: inherit;
     background: #2f2f3a;
-    border-color: #6b5a2a;
+    border-color: #4a4a58;
     font-size: 12px;
     font-weight: 600;
 }
@@ -277,7 +290,7 @@
     width: 26px;
     margin-right: 6px;
     font-size: 14px;
-    border: 1px solid #6b5a2a;
+    border: 1px solid #4a4a58;
     border-radius: 6px;
 }
 #bolsa:not(.expandida) .bolsa-pastas-voltar {
@@ -290,14 +303,14 @@
 #bolsa:not(.expandida) .bolsa-pastas-voltar:not(:disabled):hover,
 #bolsa:not(.expandida) .bolsa-pastas-lugar > :not(:disabled):hover {
     background: #3b3b49;
-    border-color: #ffd54f;
+    border-color: #6a6a7a;
 }
 #bolsa:not(.expandida) .bolsa-pastas-alternar[aria-pressed="false"] {
-    color: #b39a4a; /* (desligada: o ícone um pouco mais apagado) */
+    color: #9a9aab; /* (desligada: o ícone um pouco mais apagado) */
 }
 #bolsa:not(.expandida) .bolsa-pastas-voltar:disabled,
 #bolsa:not(.expandida) .bolsa-pastas-lugar > :disabled {
-    color: #6b5a2a;
+    color: #5a5a68;
     opacity: 1;
 }
 #bolsa:not(.expandida) .bolsa-pastas-parte {
@@ -305,7 +318,7 @@
 }
 #bolsa:not(.expandida) .bolsa-pastas-parte.atual,
 #bolsa:not(.expandida) .bolsa-pastas-parte:hover {
-    color: #ffd54f;
+    color: #ffffff;
 }
 #bolsa:not(.expandida) .bolsa-pasta-campo {
     width: 120px;
@@ -364,7 +377,7 @@
     border-radius: 0 8px 8px 0;
 }
 #bolsa.expandida .bolsa-pastas-voltar:not(:disabled):hover {
-    color: #ffd54f;
+    color: #ffffff;
     background: #30303b;
 }
 #bolsa.expandida .bolsa-pastas-voltar:disabled {
@@ -376,8 +389,8 @@
     color: #fff;
 }
 #bolsa.expandida .bolsa-pastas-parte.alvo-de-soltar {
-    color: #ffd54f;
-    background: #3d3417;
+    color: #e8e8f0;
+    background: #454556;
 }
 #bolsa.expandida .bolsa-pastas-lugar {
     margin-left: 8px;

@@ -44,7 +44,7 @@
 /* O lado escolhido cresce, ganha contorno dourado e mostra o nome. */
 #roda-ping .escolhido {
     z-index: 1; /* (por cima dos vizinhos) */
-    border-color: #ffd54f;
+    border-color: #9a9aab;
     background: #33333f;
 }
 #roda-ping .roda-setor.escolhido {

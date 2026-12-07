@@ -1,7 +1,8 @@
 // Testes RÁPIDOS das NOTAS (06/12/2026): quem lê, quem edita, quem exclui, e a limpeza do que vem de fora. Rodar: npm run test:unidade
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { limparNota, mudarNota, novaNota, podeEditarNota, podeGerenciarNota, podeLerNota, tituloDaNota } from "../../src/notas.ts";
+import { ALTURA_DESENHO_NOTA, LARGURA_DESENHO_NOTA, MAX_NUMEROS_DESENHO_NOTA, MAX_TRACOS_NOTA } from "../../src/config.ts";
+import { FONTE_PADRAO_NOTA, FONTES_DE_NOTA, TIPOS_DE_NOTA, limparDesenhoDaNota, limparNota, mudarNota, novaNota, podeEditarNota, podeGerenciarNota, podeLerNota, tituloDaNota } from "../../src/notas.ts";
 
 const ana = { usuario: "ana", mestre: false };
 const beto = { usuario: "beto", mestre: false };
@@ -65,4 +66,56 @@ test("jogadores INDIVIDUAIS: numa nota privada, o leitor marcado lê (não edita
     assert.equal(mudarNota(anaEditora.nota, { pessoas: [] }, ana, 3).ok, false, "a Ana edita o texto, mas não muda quem tem acesso");
     assert.equal(limparNota({ ...anaEditora.nota, pessoas: [{ usuario: "ana", nome: "Ana", nivel: "dono" }] }), null, "nível estranho: recusado");
     assert.deepEqual(limparNota({ ...base, pessoas: undefined })?.pessoas, [], "arquivo antigo, sem a lista: vale lista vazia");
+});
+
+test("DESENHO da nota: aceita traços certos (lápis e borracha) e recusa cor, pontos ou tamanho inválidos", () => {
+    const certo = [{ cor: "#3a2e1e", espessura: 3, pontos: [0, 0, 10, 20] }, { cor: null, espessura: 40, pontos: [LARGURA_DESENHO_NOTA, ALTURA_DESENHO_NOTA] }];
+    assert.deepEqual(limparDesenhoDaNota(certo), certo);
+    assert.equal(limparDesenhoDaNota([{ cor: null, espessura: 0, pontos: [1, 1] }]), null, "espessura de 1 a 60");
+    assert.equal(limparDesenhoDaNota([{ cor: null, espessura: 61, pontos: [1, 1] }]), null);
+    assert.equal(limparDesenhoDaNota([{ cor: null, espessura: 2.5, pontos: [1, 1] }]), null);
+    assert.equal(limparDesenhoDaNota([{ cor: "#000000", pontos: [1, 1] }])?.[0].espessura, 3, "sem espessura (traço antigo): a inicial do lápis");
+    assert.deepEqual(limparDesenhoDaNota([]), []);
+    assert.equal(limparDesenhoDaNota("x"), null);
+    assert.equal(limparDesenhoDaNota([{ cor: "red", pontos: [1, 1] }]), null, "cor só em #rrggbb");
+    assert.equal(limparDesenhoDaNota([{ cor: "#FFFFFF", pontos: [1, 1] }]), null, "minúsculas (como o <input type=color> manda)");
+    assert.equal(limparDesenhoDaNota([{ cor: null, pontos: [1] }]), null, "pontos em pares");
+    assert.equal(limparDesenhoDaNota([{ cor: null, pontos: [1.5, 2] }]), null, "só inteiros");
+    assert.equal(limparDesenhoDaNota([{ cor: null, pontos: [LARGURA_DESENHO_NOTA + 1, 0] }]), null, "dentro da folha");
+    assert.equal(limparDesenhoDaNota([{ cor: null, pontos: [0, -1] }]), null);
+    assert.equal(limparDesenhoDaNota(Array.from({ length: MAX_TRACOS_NOTA + 1 }, () => ({ cor: null, pontos: [1, 1] }))), null, "traços demais");
+    assert.equal(limparDesenhoDaNota([{ cor: null, pontos: Array.from({ length: MAX_NUMEROS_DESENHO_NOTA + 2 }, () => 1) }]), null, "pontos demais");
+    // A nota sem desenho (arquivos antigos) ganha um desenho vazio; mudarNota troca o desenho.
+    const antiga = { ...novaNota(1, "anotacao", "ana", "Ana", 1) } as Record<string, unknown>;
+    delete antiga.desenho;
+    const lida = limparNota(antiga);
+    assert.ok(lida);
+    assert.deepEqual(lida.desenho, []);
+    const feito = mudarNota(lida, { desenho: certo }, { usuario: "ana", mestre: false }, 2);
+    assert.ok(feito.ok && feito.nota.desenho.length === 2);
+});
+
+test("LETRA da nota (4º e 5º ajustes de 06/12/2026): nasce na Jacquard 24, aceita só as da lista e um arquivo antigo (sem a letra) fica com a padrão", () => {
+    const nota = novaNota(7, "carta", "u1", "Ana", 1);
+    assert.equal(nota.fonte, "Jacquard 24");
+    assert.equal(FONTE_PADRAO_NOTA, "Jacquard 24");
+    assert.equal(FONTES_DE_NOTA[0].id, FONTE_PADRAO_NOTA, "a padrão é a 1ª do menu");
+    assert.equal(limparNota({ ...nota, fonte: "Creepster" })?.fonte, "Creepster");
+    assert.equal(limparNota({ ...nota, fonte: "Comic Sans; } body { display:none" })?.fonte, FONTE_PADRAO_NOTA, "fonte fora da lista vira a padrão");
+    const { fonte: _semFonte, ...antiga } = nota;
+    assert.equal(limparNota(antiga)?.fonte, FONTE_PADRAO_NOTA, "arquivo de antes da letra");
+    const r = mudarNota(nota, { fonte: "Caveat" }, { usuario: "u1", mestre: false }, 2);
+    assert.ok(r.ok && r.nota.fonte === "Caveat");
+});
+
+test("TAMANHO da letra e PAPEL TIMBRADO (5º ajuste de 06/12/2026): a nota nasce com 18 px; só os tamanhos da lista; o timbrado é um tipo válido e o 1º do menu", () => {
+    const nota = novaNota(8, "timbrado", null, "", 1);
+    assert.equal(nota.tamanhoFonte, 18);
+    assert.equal(limparNota({ ...nota, tamanhoFonte: 24 })?.tamanhoFonte, 24);
+    assert.equal(limparNota({ ...nota, tamanhoFonte: 999 })?.tamanhoFonte, 18, "fora da lista vira o padrão");
+    assert.equal(limparNota({ ...nota, tipo: "timbrado" })?.tipo, "timbrado");
+    assert.equal(TIPOS_DE_NOTA[0].id, "timbrado");
+    assert.equal(tituloDaNota(nota), "Papel timbrado sem título");
+    const r = mudarNota(nota, { tamanhoFonte: 32 }, { usuario: "x", mestre: true }, 2);
+    assert.ok(r.ok && r.nota.tamanhoFonte === 32);
 });

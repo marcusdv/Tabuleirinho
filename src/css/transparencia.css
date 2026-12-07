@@ -13,7 +13,7 @@
 .transparencia input[type="range"] {
     flex: 1;
     min-width: 40px;
-    accent-color: #ffd54f;
+    accent-color: #9a9aab;
 }
 .transparencia-valor {
     flex: none;

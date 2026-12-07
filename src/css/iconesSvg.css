@@ -15,6 +15,11 @@
     -webkit-mask-image: url("/images/svgs/filtro.svg");
     mask-image: url("/images/svgs/filtro.svg");
 }
+.icone-alfinete {
+    /* o ALFINETE do botão de fixar a janela da ficha (06/12/2026) */
+    -webkit-mask-image: url("/images/svgs/alfinete.svg");
+    mask-image: url("/images/svgs/alfinete.svg");
+}
 .icone-pincel {
     -webkit-mask-image: url("/images/svgs/pincel.svg");
     mask-image: url("/images/svgs/pincel.svg");

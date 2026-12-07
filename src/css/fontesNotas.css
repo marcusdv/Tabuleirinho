@@ -1,0 +1,98 @@
+/* AS FONTES DAS NOTAS (4º ajuste de 06/12/2026, pedido do dono: as fontes que ele trouxe, SÓ para as notas; a padrão é a MedievalSharp).
+   Os arquivos ficam em public/fontes/<família>/ (com a licença de cada uma: OFL, ou a LICENSE da Rock Salt), e a lista que a nota pode usar é FONTES_DE_NOTA em
+   src/notas.ts (o nome da família aqui tem de ser IGUAL ao `id` de lá). O navegador só BAIXA uma fonte quando alguma nota a usa (font-display: swap: enquanto ela
+   chega, o texto aparece na letra de reserva). `size-adjust` equilibra o tamanho: umas desenham bem menores (Puppies Play, Jim Nightshade) ou maiores (Rock Salt)
+   que as outras com o mesmo font-size. As que vão até "wght" (Caveat, Kantumruy Pro) são VARIÁVEIS: um arquivo só com todos os pesos (o negrito vem dele). */
+@font-face {
+    font-family: "MedievalSharp";
+    src: url("/fontes/MedievalSharp/MedievalSharp-Regular.ttf") format("truetype");
+    font-display: swap;
+}
+@font-face {
+    font-family: "Eagle Lake";
+    src: url("/fontes/Eagle_Lake/EagleLake-Regular.ttf") format("truetype");
+    font-display: swap;
+    size-adjust: 92%;
+}
+@font-face {
+    font-family: "Kantumruy Pro";
+    src: url("/fontes/Kantumruy_Pro/KantumruyPro-VariableFont_wght.ttf") format("truetype");
+    font-display: swap;
+    font-weight: 100 900;
+}
+@font-face {
+    font-family: "Noto Sans Limbu";
+    src: url("/fontes/Noto_Sans_Limbu/NotoSansLimbu-Regular.ttf") format("truetype");
+    font-display: swap;
+}
+@font-face {
+    font-family: "Caveat";
+    src: url("/fontes/Caveat/Caveat-VariableFont_wght.ttf") format("truetype");
+    font-display: swap;
+    font-weight: 100 900;
+    size-adjust: 118%;
+}
+@font-face {
+    font-family: "Patrick Hand SC";
+    src: url("/fontes/Patrick_Hand_SC/PatrickHandSC-Regular.ttf") format("truetype");
+    font-display: swap;
+    size-adjust: 108%;
+}
+@font-face {
+    font-family: "Yuyu";
+    src: url("/fontes/Yuyu/Yuyu-Regular.ttf") format("truetype");
+    font-display: swap;
+    size-adjust: 110%;
+}
+@font-face {
+    font-family: "Kings";
+    src: url("/fontes/Kings/Kings-Regular.ttf") format("truetype");
+    font-display: swap;
+    size-adjust: 108%;
+}
+@font-face {
+    font-family: "Princess Sofia";
+    src: url("/fontes/Princess_Sofia/PrincessSofia-Regular.ttf") format("truetype");
+    font-display: swap;
+}
+@font-face {
+    font-family: "Jim Nightshade";
+    src: url("/fontes/Jim_Nightshade/JimNightshade-Regular.ttf") format("truetype");
+    font-display: swap;
+    size-adjust: 118%;
+}
+@font-face {
+    font-family: "Pinyon Script";
+    src: url("/fontes/Pinyon_Script/PinyonScript-Regular.ttf") format("truetype");
+    font-display: swap;
+    size-adjust: 112%;
+}
+@font-face {
+    font-family: "Rock Salt";
+    src: url("/fontes/Rock_Salt/RockSalt-Regular.ttf") format("truetype");
+    font-display: swap;
+    size-adjust: 78%;
+}
+@font-face {
+    font-family: "Jacquard 24";
+    src: url("/fontes/Jacquard_24/Jacquard24-Regular.ttf") format("truetype");
+    font-display: swap;
+    size-adjust: 110%;
+}
+@font-face {
+    font-family: "Creepster";
+    src: url("/fontes/Creepster/Creepster-Regular.ttf") format("truetype");
+    font-display: swap;
+}
+@font-face {
+    font-family: "Puppies Play";
+    src: url("/fontes/Puppies_Play/PuppiesPlay-Regular.ttf") format("truetype");
+    font-display: swap;
+    size-adjust: 150%;
+}
+@font-face {
+    font-family: "Palette Mosaic";
+    src: url("/fontes/Palette_Mosaic/PaletteMosaic-Regular.ttf") format("truetype");
+    font-display: swap;
+    size-adjust: 90%;
+}

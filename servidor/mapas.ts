@@ -192,6 +192,38 @@ export async function apagarMapa(id: string): Promise<boolean> {
     return true;
 }
 
+/** Os BYTES do arquivo de um mapa (o "Desfazer" da exclusão os guarda antes de apagar). null se não existe ou não deu para ler. */
+export async function lerArquivoDoMapa(id: string): Promise<Buffer | null> {
+    const m = acharMapa(id);
+    if (!m) return null;
+    try {
+        return await readFile(arquivoDoMapa(m));
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * DESFAZER a exclusão (06/12/2026): põe de volta o MESMO registro (id, nome, quem vê) e o arquivo. Recusa se o id voltou a existir ou se a biblioteca encheu nesse meio tempo
+ * (as mesmas regras de enviar um mapa novo).
+ */
+export async function restaurarMapa(registro: RegistroDeMapa, bytes: Buffer): Promise<Resultado<RegistroDeMapa>> {
+    if (mapas.some((m) => m.id === registro.id)) return { ok: false, erro: "Esse mapa já está na biblioteca." };
+    if (mapas.length >= MAX_MAPAS) return { ok: false, erro: `A biblioteca já tem ${MAX_MAPAS} mapas: não deu para desfazer.` };
+    if (mapas.reduce((soma, m) => soma + m.bytes, 0) + bytes.length > MAX_BYTES_TOTAL_MAPAS) return { ok: false, erro: "A biblioteca de mapas está cheia: não deu para desfazer." };
+    try {
+        await mkdir(PASTA_DOS_MAPAS, { recursive: true });
+        await writeFile(arquivoDoMapa(registro), bytes);
+        mapas = [...mapas, registro];
+        await gravarIndice();
+    } catch (falha) {
+        mapas = mapas.filter((m) => m.id !== registro.id);
+        await unlink(arquivoDoMapa(registro)).catch(() => undefined);
+        return { ok: false, erro: `Não foi possível devolver o mapa: ${falha instanceof Error ? falha.message : "erro"}` };
+    }
+    return { ok: true, valor: registro };
+}
+
 /**
  * Cria os mapas de EXEMPLO (uma vez só: o servidor guarda a marca em mesa.json, e o dono pode apagá-los). Lê as imagens de `pasta` (a que vem com o site) e as guarda na biblioteca.
  * Devolve o id do que se chama "caverna" (que vira o mapa atual de uma mesa nova), ou do primeiro, ou null se não achou nada.

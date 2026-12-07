@@ -4,6 +4,9 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Tabuleirinho</title>
+        <!-- O ÍCONE da aba e dos favoritos (06/12/2026): gerado do icone.png da raiz por `npm run icone` (quadrado e ampliado sem borrar: scripts/gerar-icone.mjs). -->
+        <link rel="icon" type="image/png" href="/icone.png" />
+        <link rel="apple-touch-icon" href="/icone.png" />
         <link rel="stylesheet" href="/src/estilos.css" />
     </head>
     <body>
@@ -190,10 +193,10 @@
                         <!-- O "+" (acrescentar uma criatura) e o "Limpar" SÓ APARECEM em modo de edição. -->
                         <button id="iniciativa-criatura" class="botao-largo" title="Acrescenta uma criatura que não é um token (para quando não há tabuleiro ou token)" aria-label="Acrescentar uma criatura">+</button>
                         <button id="iniciativa-limpar" class="botao-largo" title="Limpa a iniciativa (a lista, a vez e a rodada)">Limpar</button>
-                        <!-- Próximo turno e Retornar (acima do Editar) SÓ APARECEM depois de Confirmar (em edição somem). -->
-                        <button id="iniciativa-proxima" class="botao-largo" title="Passa a vez para o próximo da lista">Próximo turno</button>
-                        <button id="iniciativa-anterior" class="botao-largo" title="Devolve a vez ao personagem anterior (do primeiro da lista, volta ao último da rodada anterior)">Retornar</button>
-                        <button id="iniciativa-editar" class="botao-largo" title="Edita a ordem e a rodada: em edição aparecem + Criatura e Limpar, e o Próximo turno e o Retornar somem até confirmar">Editar</button>
+                        <!-- Próximo e Anterior (acima do Editar) SÓ APARECEM depois de Iniciar (em edição somem). Os nomes eram "Próximo turno", "Retornar" e "Confirmar" até 06/12/2026. -->
+                        <button id="iniciativa-proxima" class="botao-largo" title="Passa a vez para o próximo da lista">Próximo</button>
+                        <button id="iniciativa-anterior" class="botao-largo" title="Devolve a vez ao personagem anterior (do primeiro da lista, volta ao último da rodada anterior)">Anterior</button>
+                        <button id="iniciativa-editar" class="botao-largo" title="Edita a ordem e a rodada: em edição aparecem + Criatura e Limpar, e o Próximo e o Anterior somem até Iniciar">Editar</button>
                     </section>
                 </div>
             </aside>
@@ -475,7 +478,12 @@
                 </div>
                 <!-- Só aparece com a bolsa expandida: criar tokens novos (tamanho + cor). -->
                 <section id="bolsa-criar" aria-label="Criar token">
-                    <h3>Criar token</h3>
+                    <!-- O título com o botão de RECOLHER, no padrão do site (a seta dos painéis: ▾ aberto, ‹ recolhido; o cabeçalho inteiro também alterna). Recolhida, sobra só
+                         esta linha e os tokens tomam a largura toda logo abaixo. O navegador lembra (ui/bolsa.ts). -->
+                    <div id="bolsa-criar-cabecalho" class="cabecalho">
+                        <h3>Criar token</h3>
+                        <button id="bolsa-criar-alternar" type="button" title="Recolher a criação de token" aria-label="Recolher a criação de token" aria-expanded="true" aria-controls="bolsa-criar"><span class="seta" aria-hidden="true">▴</span></button>
+                    </div>
                     <!-- Prévia GRANDE do token que será criado: na COLUNA de "Criar token" (desde 06/12/2026, pedido do dono), para a lista de tokens tomar a altura toda. -->
                     <div id="bolsa-previa-area">
                         <div id="bolsa-previa-coluna">
@@ -515,7 +523,7 @@
                      misturar com a classe ".ficha", que é a fichinha de um TOKEN na aba Tokens. Ids usados no ui/bolsa.ts. -->
                 <section id="bolsa-fichas" role="tabpanel" aria-label="Fichas" aria-labelledby="bolsa-aba-fichas">
                     <div id="bolsa-fichas-barra">
-                        <div id="bolsa-fichas-botoes">
+                        <div id="bolsa-fichas-botoes" class="bolsa-barra-acoes">
                         </div>
                         <p id="bolsa-ficha-aviso" aria-live="polite"></p>
                     </div>
@@ -563,27 +571,48 @@
                 <!-- Aba CONTAS (só do mestre; o id ainda é "jogadores"): as contas da mesa (online ou não), as ações de cada uma, os banidos, o backup e a configuração da mesa (limites por jogador). Só abre no computador do servidor. Ids usados no ui/jogadores.ts. -->
                 <section id="bolsa-jogadores" role="tabpanel" aria-label="Contas" aria-labelledby="bolsa-aba-jogadores">
                     <p id="bolsa-contas-aviso" role="status">A configuração do mestre só abre no computador do servidor, pelo endereço direto.</p>
-                    <ul id="bolsa-jogadores-lista"></ul>
-                    <button id="bolsa-limpar-acessos" type="button" class="botao-largo" title="Tira de TODOS os jogadores o que você liberou (tokens, fichas, grupos e pastas)">Limpar todos os acessos</button>
-                    <button id="bolsa-banidos-botao" type="button" class="botao-largo" aria-expanded="false">Banidos (0)</button>
-                    <ul id="bolsa-banidos-lista" hidden></ul>
+                    <!-- (06/12/2026, pedido do dono: um layout mais bonito) A lista das CONTAS num cartão à esquerda; à direita, cartões menores com o que vale para a mesa toda. -->
+                    <div class="contas-cartao contas-cartao-lista">
+                        <h4 class="contas-titulo">Contas da mesa <span id="bolsa-contas-contagem" class="contas-contagem"></span></h4>
+                        <ul id="bolsa-jogadores-lista"></ul>
+                    </div>
+                    <div class="contas-lateral">
+                        <div class="contas-cartao">
+                            <h4 class="contas-titulo">Acessos</h4>
+                            <p class="contas-explica">O que você liberou para os jogadores (tokens, fichas, grupos e pastas) e quem está banido.</p>
+                            <div class="contas-botoes">
+                                <button id="bolsa-limpar-acessos" type="button" class="botao-largo" title="Tira de TODOS os jogadores o que você liberou (tokens, fichas, grupos e pastas)">Limpar todos os acessos</button>
+                                <button id="bolsa-banidos-botao" type="button" class="botao-largo" aria-expanded="false">Banidos (0)</button>
+                            </div>
+                            <ul id="bolsa-banidos-lista" hidden></ul>
+                        </div>
                     <!-- BACKUP da campanha (só o mestre, só online): baixa a pasta de dados do servidor num .zip, depois de confirmar. Ver o código no main.ts. -->
-                    <p class="bolsa-rotulo">Backup da campanha</p>
-                    <button id="bolsa-backup" type="button" class="botao-largo" title="Baixar o backup da campanha (um .zip com fichas, tokens, mapas, grupos, desenhos e permissões)">⬇ Baixar backup da campanha</button>
-                    <p class="bolsa-rotulo">Configuração da mesa: limites por jogador</p>
-                    <div id="bolsa-limites">
-                        <label>Tokens <input type="number" id="bolsa-limite-tokens" min="0" max="100" step="1" autocomplete="off" /></label>
-                        <label>Fichas <input type="number" id="bolsa-limite-fichas" min="0" max="100" step="1" autocomplete="off" /></label>
-                        <button id="bolsa-limites-salvar" type="button" class="botao-largo">Salvar</button>
-                        <span id="bolsa-limites-salvo" role="status" aria-live="polite" hidden>✓ Salvo</span>
+                        <div class="contas-cartao">
+                            <h4 class="contas-titulo">Backup da campanha</h4>
+                            <p class="contas-explica">Um arquivo .zip com fichas, tokens, mapas, grupos, desenhos e permissões.</p>
+                            <div class="contas-botoes">
+                                <button id="bolsa-backup" type="button" class="botao-largo" title="Baixar o backup da campanha (um .zip com fichas, tokens, mapas, grupos, desenhos e permissões)">Baixar backup</button>
+                            </div>
+                        </div>
+                        <div class="contas-cartao">
+                            <h4 class="contas-titulo">Limites por jogador</h4>
+                            <p class="contas-explica">Quantos tokens e fichas cada jogador pode criar (o mestre não tem limite).</p>
+                            <div id="bolsa-limites">
+                                <label>Tokens <input type="number" id="bolsa-limite-tokens" min="0" max="100" step="1" autocomplete="off" /></label>
+                                <label>Fichas <input type="number" id="bolsa-limite-fichas" min="0" max="100" step="1" autocomplete="off" /></label>
+                                <button id="bolsa-limites-salvar" type="button" class="botao-largo">Salvar</button>
+                                <span id="bolsa-limites-salvo" role="status" aria-live="polite" hidden>✓ Salvo</span>
+                            </div>
+                        </div>
                     </div>
                 </section>
                 <!-- A subaba NOTAS da bolsa (06/12/2026; pedido do dono: "uma subaba da bolsinha"): cartas, pergaminhos e anotações. Aqui fica a LISTA; clicar numa nota abre a JANELA da nota (#nota-janela, perto da janela da ficha). Ids usados no ui/notas.ts. -->
                 <section id="notas" aria-label="Notas">
                     <div id="notas-tela-lista">
                         <div class="notas-topo">
-                            <label class="notas-rotulo">Nova: <select id="notas-novo-tipo" aria-label="Tipo da nota nova"></select></label>
-                            <button id="notas-criar" type="button" class="notas-botao notas-botao-principal">+ Nova nota</button>
+                            <!-- (06/12/2026, pedido do dono) O "+ Nova nota" no MESMO estilo dos outros botões (antes era dourado), primeiro, e o tipo da nota ao lado. -->
+                            <button id="notas-criar" type="button" class="notas-botao">+ Nova nota</button>
+                            <label class="notas-rotulo">Tipo <select id="notas-novo-tipo" aria-label="Tipo da nota nova"></select></label>
                         </div>
                         <ul id="notas-lista"></ul>
                         <p id="notas-vazio">Nenhuma nota ainda. Crie uma anotação, uma carta ou um pergaminho: começa só sua, e você escolhe se os outros podem ler.</p>
@@ -865,7 +894,7 @@
 
         <!-- Editor de FICHA: abre ao clicar num documento da grade da aba Fichas (nome e texto; salvar sobe a versão). Janela flutuante e arrastável, sem escurecer o fundo. Ids usados no ui/editorFicha.ts. -->
         <!-- O ACESSO RÁPIDO (06/12/2026; ui/acessoRapido.ts, css/acessoRapido.css): uma BARRA DE HABILIDADES no pé do mapa, com 9 espaços numerados (teclas 1 a 9). -->
-        <!-- O botão da seta OCULTA a barra (sobra só ele), como as gavetas da pilha e a coluna da direita; a escolha fica guardada no navegador. -->
+        <!-- O botão da seta (uma ABA no meio do topo da barra, que aparece ao passar o mouse) OCULTA a barra: sobra só a aba, fixa no rodapé da tela; a escolha fica guardada no navegador. -->
         <div id="acesso-rapido">
             <button id="acesso-rapido-alternar" type="button" title="Ocultar a barra de acesso rápido" aria-label="Ocultar a barra de acesso rápido" aria-expanded="true" aria-controls="acesso-rapido-espacos"><span class="seta" aria-hidden="true">▴</span></button>
             <div id="acesso-rapido-espacos" role="toolbar" aria-label="Acesso rápido: rolagens favoritas (teclas 1 a 9)"></div>
@@ -887,28 +916,78 @@
                     <button id="nota-janela-fechar" type="button" class="notas-botao" title="Fechar (Esc)" aria-label="Fechar a nota">✕</button>
                 </div>
                 <div id="nota-folha" class="nota-papel">
+                    <!-- O CONTEÚDO da folha (o texto: a leitura ou os campos da edição). O DESENHO fica POR CIMA da folha inteira (o canvas abaixo, fora deste bloco). Quem
+                         recebe o mouse na edição é o MODO: "Escrever" (o texto) ou "Desenhar" (o canvas; a classe `modo-desenho` no painel da janela). -->
+                    <div id="nota-folha-conteudo">
                     <article id="notas-leitura"></article>
                     <div id="notas-campos" hidden>
                         <input id="notas-campo-titulo" class="nota-titulo" type="text" form="notas-edicao" placeholder="Título" aria-label="Título da nota" />
                         <textarea id="notas-campo-texto" class="nota-corpo" form="notas-edicao" spellcheck="true" placeholder="Escreva aqui. # título, **negrito**, *itálico*" aria-label="Texto da nota"></textarea>
                     </div>
+                    </div>
+                    <!-- O DESENHO da nota (06/12/2026; ui/desenhoNota.ts): POR CIMA da folha INTEIRA, até as bordas e no mínimo da altura da nota à vista (4º ajuste de 06/12/2026).
+                         Transparente: o papel e as letras aparecem por trás. Na leitura só aparece se há desenho; na edição, sempre. -->
+                    <canvas id="nota-desenho" hidden role="img" aria-label="Desenho da nota"></canvas>
                 </div>
                 <form id="notas-edicao" hidden autocomplete="off">
-                    <label class="notas-campo">Tipo <select id="notas-campo-tipo"></select></label>
-                    <label class="notas-campo">Quem vê <select id="notas-campo-acesso"></select></label>
-                    <span class="notas-dica"># título, **negrito**, *itálico*</span>
-                    <!-- JOGADORES INDIVIDUAIS (06/12/2026): o dono ou o mestre passa a nota para um jogador (Lê ou Edita), somado ao "Quem vê". -->
-                    <fieldset id="notas-pessoas">
-                        <legend>Jogadores (um a um)</legend>
-                        <div id="notas-pessoas-lista"></div>
-                        <p id="notas-pessoas-vazio">Nenhum outro jogador conhecido ainda (aparecem os que já entraram na mesa).</p>
-                    </fieldset>
+                    <!-- A barra da EDIÇÃO, em LINHAS (2º ajuste de 06/12/2026, pedido do dono: o desenho e a dica do texto ficavam misturados, e os jogadores confusos):
+                         1) O MODO: Escrever (com a dica de formatação) ou Desenhar (lápis, borracha, a espessura (− deslizante +, como o pincel do fog; cada ferramenta lembra
+                            a sua), a cor do lápis e "Limpar");
+                         2) PAPEL: o tipo da nota;
+                         3) QUEM VÊ: o acesso geral e o "?" que explica; embaixo, os jogadores um a um (com as opções que fazem sentido para o acesso escolhido). -->
+                    <!-- 1) O MODO (3º ajuste de 06/12/2026, pedido do dono): "Escrever" (o mouse vai para o texto; à direita, a dica da formatação) ou "Desenhar" (o mouse vai
+                         para o desenho, por cima das letras; aparecem as ferramentas). -->
+                    <div id="notas-desenho-ferramentas" class="notas-linha" role="group" aria-label="Escrever ou desenhar">
+                        <button id="notas-modo-escrever" type="button" class="notas-botao notas-modo" aria-pressed="true" title="Escrever: o mouse vai para o texto">Escrever</button>
+                        <button id="notas-modo-desenhar" type="button" class="notas-botao notas-modo" aria-pressed="false" title="Desenhar: lápis e borracha por cima do papel (e das letras)">Desenhar</button>
+                        <span id="notas-dica-texto" class="notas-dica">No texto: # título, **negrito**, *itálico*</span>
+                        <span id="notas-desenho-controles" hidden>
+                        <button id="notas-lapis" type="button" class="notas-botao notas-ferramenta" aria-pressed="true" title="Lápis: desenhar no papel" aria-label="Lápis"><span class="icone-svg icone-lapis" aria-hidden="true"></span></button>
+                        <button id="notas-borracha" type="button" class="notas-botao notas-ferramenta" aria-pressed="false" title="Borracha: apagar o desenho" aria-label="Borracha"><span class="icone-svg icone-borracha" aria-hidden="true"></span></button>
+                        <span id="notas-espessura" title="Espessura da ferramenta escolhida">
+                            <button id="notas-espessura-menos" type="button" class="notas-botao" aria-label="Mais fina" title="Mais fina">−</button>
+                            <input id="notas-espessura-valor" type="range" min="1" max="24" step="1" value="3" aria-label="Espessura" />
+                            <button id="notas-espessura-mais" type="button" class="notas-botao" aria-label="Mais grossa" title="Mais grossa">+</button>
+                            <span id="notas-espessura-numero">3</span>
+                        </span>
+                        <input id="notas-desenho-cor" type="color" value="#3a2e1e" aria-label="Cor do lápis" title="Cor do lápis" />
+                        <button id="notas-desenho-desfazer" type="button" class="notas-botao notas-ferramenta-historico" aria-label="Desfazer" title="Desfazer o último traço (Ctrl+Z)" disabled>↶</button>
+                        <button id="notas-desenho-refazer" type="button" class="notas-botao notas-ferramenta-historico" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z ou Ctrl+Y)" disabled>↷</button>
+                        <button id="notas-desenho-limpar" type="button" class="notas-botao" title="Apagar o desenho inteiro (vale ao Salvar; Cancelar desfaz)">Limpar</button>
+                        </span>
+                    </div>
+                    <div class="notas-linha">
+                        <label class="notas-rotulo-linha" for="notas-campo-tipo">Papel</label>
+                        <select id="notas-campo-tipo"></select>
+                        <!-- A LETRA da nota (4º ajuste de 06/12/2026): as fontes de public/fontes/, só para as notas; a lista vem de FONTES_DE_NOTA (src/notas.ts). -->
+                        <!-- Cada nome do menu da letra aparece escrito na própria fonte (5º ajuste de 06/12/2026). -->
+                        <label class="notas-rotulo-curto" for="notas-campo-fonte">Letra</label>
+                        <select id="notas-campo-fonte"></select>
+                        <!-- O TAMANHO da letra (5º ajuste de 06/12/2026): a lista vem de TAMANHOS_FONTE_NOTA (config.ts). -->
+                        <label class="notas-rotulo-curto" for="notas-campo-tamanho">Tamanho</label>
+                        <select id="notas-campo-tamanho"></select>
+                    </div>
+                    <!-- QUEM PODE VER (3º ajuste de 06/12/2026, pedido do dono: "só o dropdown é suficiente, com uma interrogação para as dicas"): o rótulo, o menu do acesso e o "?"
+                         (como o do Status), que mostra ou esconde a explicação. Embaixo, os JOGADORES um a um (nome + menu), só quando há jogadores e nem todos já editam. -->
+                    <div id="notas-compartilhar">
+                        <div class="notas-linha">
+                            <label class="notas-rotulo-linha" for="notas-campo-acesso">Quem vê</label>
+                            <select id="notas-campo-acesso"></select>
+                            <button id="notas-acesso-ajuda" type="button" class="notas-botao notas-ajuda-botao" aria-expanded="false" aria-controls="notas-acesso-explica" title="O que cada opção faz">?</button>
+                        </div>
+                        <p id="notas-acesso-explica" hidden></p>
+                        <div id="notas-pessoas">
+                            <div id="notas-pessoas-lista"></div>
+                        </div>
+                    </div>
                     <div class="notas-botoes">
                         <button id="notas-excluir" type="button" class="notas-botao notas-botao-perigo">Apagar</button>
                         <button id="notas-cancelar" type="button" class="notas-botao" title="Cancelar (Esc)">Cancelar</button>
                         <button type="submit" class="notas-botao notas-botao-principal" title="Salvar (Ctrl+Enter)">Salvar</button>
                     </div>
                 </form>
+                <!-- A alça de REDIMENSIONAR (3º ajuste de 06/12/2026): o canto inferior direito, como a da ficha. -->
+                <div id="nota-janela-redimensionar" title="Arraste para aumentar ou diminuir a janela" aria-hidden="true"></div>
             </div>
         </div>
         <div id="editor-ficha" hidden role="dialog" aria-modal="false" aria-label="Ficha">
@@ -916,21 +995,22 @@
                 <div id="editor-ficha-topo">
                     <!-- O nome da ficha, só quando ela está MINIMIZADA (a barrinha mostra o nome). -->
                     <span id="editor-ficha-mini-nome"></span>
-                    <!-- O TIPO da ficha, ao vivo: com pelo menos um RECURSO (NOME::mín:inicial:máx) ela é uma "Ficha Token Único" (um token só); sem recursos, é uma "Ficha Multi Tokens". Passar o mouse mostra o resumo (title); clicar abre a telinha que explica melhor (ui/infoTipoFicha.ts). -->
-                    <button id="editor-ficha-tipo" type="button" aria-haspopup="dialog"></button>
                     <!-- Aparece só quando há mudanças não salvas (o número da versão não é mais mostrado). -->
                     <span id="editor-ficha-nao-salvo"></span>
-                    <!-- Em cima: o tamanho da letra, minimizar e fechar. -->
+                    <!-- Em cima: fixar, minimizar e fechar. -->
                     <div id="editor-ficha-ferramentas">
-                        <button id="editor-ficha-fonte-menos" title="Diminuir a letra do texto" aria-label="Diminuir a letra">A−</button>
-                        <button id="editor-ficha-fonte-mais" title="Aumentar a letra do texto" aria-label="Aumentar a letra">A+</button>
                         <!-- FIXAR: a ficha fica à vista (até 5 fixadas ao mesmo tempo): abrir outra ficha NÃO a fecha (abre numa janela nova), o Esc a MINIMIZA em vez de fechar, e ela lembra o lugar e o tamanho (até depois de recarregar). -->
-                        <button id="editor-ficha-fixar" type="button" aria-pressed="false" title="Fixar a ficha: ela não fecha ao abrir outra ficha, o Esc só a minimiza, e ela lembra o lugar e o tamanho">📌 Fixar</button>
+                        <button id="editor-ficha-fixar" type="button" aria-pressed="false" title="Fixar a ficha: ela não fecha ao abrir outra ficha, o Esc só a minimiza, e ela lembra o lugar e o tamanho" aria-label="Fixar a ficha"><span class="icone-svg icone-alfinete" aria-hidden="true"></span></button>
                         <button id="editor-ficha-minimizar" type="button" title="Minimizar a ficha: ela vira uma barrinha que dá para arrastar pela tela" aria-label="Minimizar a ficha">–</button>
                         <button id="editor-ficha-x" title="Fechar a ficha (Esc)" aria-label="Fechar a ficha">✕</button>
                     </div>
                 </div>
-                <input type="text" id="editor-ficha-nome" placeholder="Nome da ficha" aria-label="Nome da ficha" autocomplete="off" />
+                <!-- Os ÍCONES dos tokens ligados à ficha (some se não há nenhum; ui/editorFicha.ts `desenharTokensDaFicha`): no canto de cima, à esquerda, GRANDES, da altura do topo
+                     até a linha do nome (o topo e o nome andam para a direita para dar lugar; editorFicha.css). -->
+                <span id="editor-ficha-tokens" role="img" hidden></span>
+                <div id="editor-ficha-linha-nome">
+                    <input type="text" id="editor-ficha-nome" placeholder="Nome da ficha" aria-label="Nome da ficha" autocomplete="off" />
+                </div>
                 <!-- AVISO EM VERMELHO: a ficha é única (tem recursos) mas há VÁRIOS tokens ligados a ela. Só aparece nesse caso. -->
                 <p id="editor-ficha-aviso-unica" role="alert" hidden></p>
                 <!-- As ABAS (páginas) da ficha: até 6, todas no mesmo arquivo. Duplo clique no nome renomeia; o ✕ exclui; o "+" cria. -->
@@ -980,7 +1060,6 @@
                     <button id="editor-ficha-recarregar">Carregar a versão atual (descarta o que você escreveu)</button>
                 </div>
                 <div id="editor-ficha-rodape">
-                    <span id="editor-ficha-contagem"></span>
                     <span id="editor-ficha-aviso" aria-live="polite"></span>
                     <div class="editor-imagem-botoes">
                         <!-- EDITAR / CONFIRMAR (ao lado de Fechar): na leitura diz "Editar" (abre o campo de texto); na edição diz "Confirmar" (volta à leitura, mantendo o que foi escrito: salvar é o botão Salvar). -->
@@ -994,14 +1073,6 @@
         </div>
 
         <!-- Instruções das fichas: como escrever variáveis e rolagens. Abre pelo botão "Instruções" (aba Fichas) e pelo link do editor. Ids usados no ui/ajudaFichas.ts. -->
-        <!-- A telinha que explica o TIPO da ficha (Token Único × Multi Tokens): abre ao clicar na etiqueta do alto da janela da ficha. Ver ui/infoTipoFicha.ts. -->
-        <div id="info-tipo-ficha" hidden role="dialog" aria-modal="true" aria-labelledby="info-tipo-ficha-titulo">
-            <div id="info-tipo-ficha-painel">
-                <h3 id="info-tipo-ficha-titulo"></h3>
-                <div id="info-tipo-ficha-corpo"></div>
-                <div id="info-tipo-ficha-botoes"><button id="info-tipo-ficha-fechar" type="button">Entendi</button></div>
-            </div>
-        </div>
         <div id="ajuda-fichas" hidden role="dialog" aria-modal="true" aria-labelledby="ajuda-fichas-titulo">
             <div id="ajuda-fichas-painel">
                 <div id="ajuda-fichas-cabecalho">
@@ -1408,7 +1479,7 @@ Uma vez por descanso, ilumina 9 m de raio por 1 hora.
                 setTimeout(function () { document.body.classList.add("mesa-pronta"); }, 4000);
                 marcar("bolsa", "aba-fichas", ler("tabuleirinho.bolsa.aba") === "fichas");
                 // Os FILTROS da bolsinha escondidos (o botão "Filtros"): a mesma regra do src/ui/bolsa.ts.
-                marcar("bolsa", "filtros-ocultos", ler("tabuleirinho.bolsa.filtrosOcultos") === "1");
+                marcar("bolsa", "filtros-ocultos", ler("tabuleirinho.bolsa.filtrosOcultos") !== "0"); // (sem escolha guardada: ocultos)
                 // A aba da coluna da direita ("Chat" ou "Bolsa"): sem escolha guardada, a BOLSA (a mesma regra do src/ui/lateral.ts).
                 var abaLateral = ler("tabuleirinho.lateral.aba") === "chat" ? "chat" : "bolsa";
                 marcar("chat", "aba-bolsa", abaLateral === "bolsa");

@@ -138,7 +138,7 @@ export function aplicarAcaoDaIniciativa(pedido: AcaoDaIniciativa): ResultadoDaIn
             iniciativa.editando = true; // (vazia, a caixa volta a começar em edição)
             return { ok: true };
         case "proxima": {
-            if (iniciativa.editando) return { ok: false, erro: "Confirme a ordem (botão Confirmar) antes de passar a vez." };
+            if (iniciativa.editando) return { ok: false, erro: "Inicie a iniciativa (botão Iniciar) antes de passar a vez." };
             if (entradas.length === 0) return { ok: false, erro: "A iniciativa está vazia." };
             const i = iniciativa.vez === null ? -1 : posicaoDe(iniciativa.vez);
             if (i < 0) {
@@ -151,7 +151,7 @@ export function aplicarAcaoDaIniciativa(pedido: AcaoDaIniciativa): ResultadoDaIn
             return { ok: true };
         }
         case "anterior": {
-            if (iniciativa.editando) return { ok: false, erro: "Confirme a ordem (botão Confirmar) antes de voltar a vez." };
+            if (iniciativa.editando) return { ok: false, erro: "Inicie a iniciativa (botão Iniciar) antes de voltar a vez." };
             const i = iniciativa.vez === null ? -1 : posicaoDe(iniciativa.vez);
             if (i < 0) return { ok: false, erro: "O combate ainda não começou." };
             if (i > 0) iniciativa.vez = entradas[i - 1].id;

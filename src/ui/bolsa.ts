@@ -34,6 +34,7 @@ import {
     TAMANHO_INICIAL_TOKEN,
     CHAVE_ABA_BOLSA,
     CHAVE_FILTROS_OCULTOS,
+    CHAVE_CRIAR_TOKEN_OCULTO,
     CHAVE_ORDEM_FICHAS,
     CHAVE_ORDEM_TOKENS,
     MAX_GRUPOS,
@@ -45,6 +46,7 @@ import { criarEditorStatus } from "./editorStatus";
 import { corCss, escolherArquivo, marcarEscolhida, montarPaleta, pintarDisco } from "./aparenciaToken";
 import { criarPastasDaBolsa } from "./pastas";
 import { guardarPreferencia, lerPreferencia } from "./preferencias";
+import { alternarRecolhida } from "./animarPainel";
 
 /** O que a área "Criar token" pede ao criar. */
 export interface DadosNovoToken {
@@ -122,6 +124,8 @@ export interface OpcoesBolsa {
     confirmar(pergunta: { titulo: string; mensagem: string; confirmar: string }): Promise<boolean>;
     /** Duplo clique (ou Enter) num token da bolsa: abrir a ficha atribuída a ele (sem ficha, quem trata avisa). */
     aoAbrirFichaDoToken(token: Token): void;
+    /** Quem chama de fora avisou que os TOKENS mudaram (`atualizar`): repassa a quem mais mostra tokens (a janela da ficha mostra os ícones dos tokens ligados). */
+    aoTokensMudarem?(): void;
     /** O botão "recolher" da fichinha: tirar do tabuleiro TODAS as peças deste token (modelo). */
     aoRecolherPecas(modelo: number): void;
     /**
@@ -307,7 +311,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         botaoFiltros.setAttribute("aria-pressed", String(visiveis));
         botaoFiltros.title = visiveis ? "Ocultar os filtros (pesquisa, ordem, favoritos e grupos)" : "Mostrar os filtros (pesquisa, ordem, favoritos e grupos)";
     }
-    mostrarFiltros(lerPreferencia(CHAVE_FILTROS_OCULTOS) !== "1");
+    mostrarFiltros(lerPreferencia(CHAVE_FILTROS_OCULTOS) === "0"); // na PRIMEIRA visita (sem escolha guardada) os filtros começam OCULTOS (pedido do dono, 06/12/2026)
     botaoFiltros.addEventListener("click", () => {
         const visiveis = bolsa.classList.contains("filtros-ocultos");
         if (!visiveis) {
@@ -321,6 +325,27 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         }
         mostrarFiltros(visiveis);
         guardarPreferencia(CHAVE_FILTROS_OCULTOS, visiveis ? "0" : "1");
+    });
+    // RECOLHER a criação de token (na bolsona; 06/12/2026, pedido do dono: "siga o padrão de toggle do site"): o botão da SETA logo depois do título "Criar token", como os
+    // painéis da pilha e os Dados (▾ aberta, ‹ recolhida), e o cabeçalho inteiro também alterna. Recolhida (classe "criar-oculto", em src/css/estados.css), sobra só o
+    // cabeçalho e os tokens tomam a largura toda logo abaixo. O navegador lembra. Com a ANIMAÇÃO dos painéis (`alternarRecolhida`, ui/animarPainel.ts): a coluna encolhe
+    // até o título, com o topo parado (e cresce ao abrir); só no fim os tokens passam para a largura toda.
+    const secaoCriar = pegar("bolsa-criar");
+    const cabecalhoCriar = pegar("bolsa-criar-cabecalho");
+    const botaoAlternarCriar = pegar<HTMLButtonElement>("bolsa-criar-alternar");
+    function mostrarCriarToken(visivel: boolean): void {
+        bolsa.classList.toggle("criar-oculto", !visivel);
+        secaoCriar.classList.toggle("recolhida", !visivel); // (a classe que a animação consulta para saber o estado)
+        botaoAlternarCriar.classList.toggle("recolhido", !visivel);
+        botaoAlternarCriar.setAttribute("aria-expanded", String(visivel));
+        const texto = visivel ? "Recolher a criação de token" : "Mostrar a criação de token";
+        botaoAlternarCriar.title = texto;
+        botaoAlternarCriar.setAttribute("aria-label", texto);
+    }
+    mostrarCriarToken(lerPreferencia(CHAVE_CRIAR_TOKEN_OCULTO) !== "1");
+    cabecalhoCriar.addEventListener("click", () => {
+        const recolhida = alternarRecolhida(secaoCriar, "recolhida", (r) => mostrarCriarToken(!r));
+        guardarPreferencia(CHAVE_CRIAR_TOKEN_OCULTO, recolhida ? "1" : "0");
     });
     const selectOrdem = pegar<HTMLSelectElement>("bolsa-ordem");
     const botaoFiltroFavoritos = pegar<HTMLButtonElement>("bolsa-filtro-favoritos");
@@ -420,7 +445,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         pastas.atualizarBarra("tokens");
         pastas.barra("tokens").hidden = busca !== ""; // (pesquisando, a barra some: a pesquisa mostra os itens de todas as pastas)
         visiveisTokens = naPasta;
-        vazia.hidden = naPasta.length > 0 || ladrilhos.length > 0;
+        vazia.hidden = naPasta.length > 0 || ladrilhos.some((l) => !l.classList.contains("bolsa-pasta-acima")); // (o ladrilho da pasta de cima não conta: uma pasta vazia ainda avisa)
         vazia.textContent =
             guardados.length > 0
                 ? busca !== ""
@@ -460,8 +485,8 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
                 // Assim o alto da miniatura fica livre e o TOKEN ganha esse espaço.
                 const marcas = document.createElement("span");
                 marcas.className = "item-marcas";
-                marcas.append(tamanho, ...marcasDoItem("tokens", token));
-                ficha.append(disco, nome, marcas);
+                marcas.append(tamanho, ...marcasDoItem(token));
+                ficha.append(disco, nome, marcas, estrelaDoItem("tokens", token));
                 ficha.title += dicaDosGrupos(token);
                 const fichaDoToken = token.ficha === null ? undefined : estado.fichas.find((f) => f.id === token.ficha);
                 if (fichaDoToken) {
@@ -898,7 +923,9 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     }
 
     /** A estrela e os pontos de grupo que cada item (token ou ficha) leva dentro. A estrela é um <span> (o item do token já é um <button>). */
-    function marcasDoItem(tipo: AbaBolsa, item: ItemMarcavel): HTMLElement[] {
+    /** A ESTRELA de favorito do item. Fica no CANTO SUPERIOR ESQUERDO do token e da ficha (4º ajuste de 06/12/2026, pedido do dono: "a estrela no canto superior
+     *  esquerdo; os grupos no meio, embaixo"); quem a põe lá é o CSS (`.item-estrela-canto`). */
+    function estrelaDoItem(tipo: AbaBolsa, item: ItemMarcavel): HTMLElement {
         const estrela = document.createElement("span");
         estrela.className = "item-estrela" + (item.favorito ? " ligada" : "");
         estrela.textContent = item.favorito ? "★" : "☆";
@@ -911,7 +938,12 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
             e.stopPropagation();
             alternarFavorito(tipo, item.id);
         });
-        const marcas = [estrela];
+        estrela.classList.add("item-estrela-canto");
+        return estrela;
+    }
+    /** Os GRUPOS do item (bolinhas coloridas), para a linha das marcas, CENTRALIZADA embaixo do nome. */
+    function marcasDoItem(item: ItemMarcavel): HTMLElement[] {
+        const marcas: HTMLElement[] = [];
         const doItem = item.grupos.map(grupoPorId).filter((g): g is Grupo => g !== undefined);
         if (doItem.length > 0) {
             const caixa = document.createElement("span");
@@ -1441,7 +1473,8 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     function fechar(): void {
         if (!expandida) return;
         expandida = false;
-        if (bolsa.classList.contains("aba-condicoes") || bolsa.classList.contains("aba-status")) escolherAba(aba); // (as abas Condições e Status só existem na bolsa em tela cheia: volta à aba de tokens ou fichas de antes)
+        // (as abas Condições, Status e Contas só existem na bolsa em tela cheia: volta à aba de tokens ou fichas de antes; Contas desde 06/12/2026, pedido do dono)
+        if (bolsa.classList.contains("aba-condicoes") || bolsa.classList.contains("aba-status") || bolsa.classList.contains("aba-jogadores")) escolherAba(aba);
         // Na bolsa do canto só há UM item selecionado por vez: de uma seleção múltipla da tela cheia fica o último clicado.
         for (const s of [selecao.tokens, selecao.fichas]) {
             if (s.ids.size > 1) s.ids = new Set(s.ancora !== null && s.ids.has(s.ancora) ? [s.ancora] : [[...s.ids][0]]);
@@ -1474,6 +1507,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         guardarPreferencia(CHAVE_ABA_BOLSA, nova); // a última aba clicada volta ao recarregar a página
         fecharMenuFicha(); // o menu do clique direito é das fichinhas de token: não pode ficar solto sobre a outra aba
         bolsa.classList.toggle("aba-fichas", nova === "fichas");
+        bolsa.classList.toggle("aba-tokens", nova === "tokens"); // (a criação de token recolhida só muda o layout da aba Tokens)
         for (const botao of botoesAba) {
             const ligada = botao.dataset.aba === nova;
             botao.setAttribute("aria-selected", String(ligada));
@@ -1491,7 +1525,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
      */
     function mostrarAbaExtra(qual: AbaExtra, focar: boolean): void {
         fecharMenuFicha();
-        bolsa.classList.remove("aba-fichas", ...CLASSES_DAS_ABAS_EXTRAS);
+        bolsa.classList.remove("aba-fichas", "aba-tokens", ...CLASSES_DAS_ABAS_EXTRAS);
         bolsa.classList.add(`aba-${qual}`);
         posicionarOrganizar();
         for (const botao of botoesAba) {
@@ -1552,7 +1586,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         pastas.atualizarBarra("fichas");
         pastas.barra("fichas").hidden = busca !== "";
         visiveisFichas = naPasta;
-        fichasVazia.hidden = naPasta.length > 0 || ladrilhos.length > 0;
+        fichasVazia.hidden = naPasta.length > 0 || ladrilhos.some((l) => !l.classList.contains("bolsa-pasta-acima"));
         fichasVazia.textContent =
             fichas.length > 0 ? (busca !== "" ? `Nenhuma ficha encontrada para "${campoBuscaFichas.value.trim()}".` : "Nenhuma ficha neste filtro.") : "Nenhuma ficha ainda.";
         listaFichas.replaceChildren(
@@ -1590,15 +1624,11 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
                 // AS MARCAS ficam numa LINHA EMBAIXO DO NOME (06/12/2026, pedido do dono; antes, a cavalo na borda de cima): o selo de ficha única e o aviso (abaixo), a estrela e os grupos.
                 const marcas = document.createElement("span");
                 marcas.className = "item-marcas";
-                marcas.append(...marcasDoItem("fichas", ficha));
+                marcas.append(...marcasDoItem(ficha));
+                doc.append(estrelaDoItem("fichas", ficha));
                 doc.append(nome, marcas); // (o número da versão da ficha ("v3") não aparece mais: pedido do dono, 18/11/2026)
                 if (ehTokenUnico(ficha)) {
-                    // "Ficha Token Único" (tem recursos): um marcador dourado no canto superior esquerdo. (O mesmo "outro lado" do selinho "tem ficha" da fichinha do token.)
-                    const unica = document.createElement("span");
-                    unica.className = "item-unica";
-                    unica.textContent = ""; // (o CSS desenha o ícone unico.svg)
-                    unica.setAttribute("aria-hidden", "true");
-                    marcas.prepend(unica);
+                    // "Ficha Token Único" (tem recursos): só a dica do mouse diz (o SELO azul na linha das marcas saiu em 06/12/2026, pedido do dono; o filtro "Fichas únicas" continua).
                     doc.title += " · Ficha Token Único: só pode ter um token por cena (em outra cena pode aparecer, com os mesmos valores)";
                 }
                 // Os 3 PRIMEIROS tokens ligados à ficha, em miniatura (embaixo do nome; a imagem acompanha o token, porque a lista é refeita a cada mudança). "+N" se houver mais.
@@ -1787,6 +1817,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
             atualizar();
             atualizarFichas();
             tokensDaFicha.atualizar();
+            opcoes.aoTokensMudarem?.(); // (as janelas de ficha refazem os ícones dos tokens ligados)
         },
         tokenCriado,
         tokenRecusado,

@@ -69,7 +69,7 @@
 }
 .papel.mestre {
     background: #5b4a14;
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 #bolsa-jogadores li button,
 #compartilhar-fechar,
@@ -106,22 +106,138 @@
     padding: 3px 12px;
 }
 
-/* ===== TELA CONTAS (23/11/2026): linha com ações, quando entrou, e o aviso de "só no computador do servidor" ===== */
-#bolsa-jogadores-lista li {
+/* ===== TELA CONTAS (23/11/2026; CARTÕES em 06/12/2026, pedido do dono: "mais interessante"): a lista num cartão e, ao lado (na bolsona), os cartões do que vale para a
+   mesa toda (acessos, backup, limites). Na bolsa estreita do canto, os cartões ficam um embaixo do outro. ===== */
+#bolsa.expandida.aba-jogadores #bolsa-jogadores {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+    align-content: start;
+    gap: 16px;
+}
+#bolsa-contas-aviso {
+    grid-column: 1 / -1;
+}
+.contas-cartao {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    background: #26262e;
+    border: 1px solid #3a3a45;
+    border-radius: 10px;
+}
+.contas-lateral {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.contas-titulo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: #e8e8ee;
+}
+.contas-contagem {
+    padding: 1px 8px;
+    border-radius: 10px;
+    background: #34343f;
+    color: #9a9aab;
+    font-size: 11px;
+    font-weight: 600;
+}
+.contas-explica {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #9a9aab;
+}
+.contas-botoes {
+    display: flex;
     flex-wrap: wrap;
+    gap: 8px;
+}
+#bolsa-jogadores .contas-botoes .botao-largo,
+#bolsa-jogadores #bolsa-limites .botao-largo {
+    width: auto;
+    height: 32px;
+    margin: 0;
+    padding: 0 14px;
+    font-size: 13px;
+}
+#bolsa-jogadores #bolsa-limites input {
+    height: 32px;
+}
+/* A LISTA: uma linha por conta, com o ROSTO (a inicial), o nome e "visto em..." embaixo, o papel e o botão Ações; as ações abertas vêm embaixo, na largura toda. */
+#bolsa-jogadores #bolsa-jogadores-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+#bolsa-jogadores #bolsa-jogadores-lista li {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 12px;
+    background: #2c2c35;
+    border: 1px solid #383843;
+    border-radius: 8px;
+}
+#bolsa-jogadores #bolsa-jogadores-lista li.conectada {
+    border-color: #3f5a46;
+}
+.conta-rosto {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: hsl(var(--matiz, 220) 40% 36%);
+    color: #fff;
+    font-weight: 700;
+    font-size: 15px;
+}
+#bolsa-jogadores .conta-rosto .ponto {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 11px;
+    height: 11px;
+    box-sizing: border-box;
+    border: 2px solid #2c2c35;
+}
+.conta-texto {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+#bolsa-jogadores .jogador-nome {
+    font-weight: 600;
 }
 .conta-quando {
-    flex-basis: 100%;
-    padding-left: 16px;
     font-size: 11px;
     color: #8f8f9c;
 }
+#bolsa-jogadores li.conectada .conta-quando {
+    color: #6fcf86;
+}
+#bolsa-jogadores #bolsa-jogadores-lista li > button {
+    height: 28px;
+    padding: 0 12px;
+}
 .conta-acoes {
-    flex-basis: 100%;
+    grid-column: 1 / -1;
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    padding: 4px 0 6px 16px;
+    padding: 8px 0 0 48px;
+    border-top: 1px solid #383843;
 }
 .conta-acoes input {
     flex: 1 1 140px;
@@ -140,7 +256,7 @@
     display: none;
     margin: 0;
     padding: 8px 10px;
-    border: 1px solid #6b5a2a;
+    border: 1px solid #5a5a68;
     border-radius: 8px;
     background: rgba(255, 183, 77, 0.08);
     color: #ffb74d;

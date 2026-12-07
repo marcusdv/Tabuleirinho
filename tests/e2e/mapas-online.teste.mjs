@@ -123,6 +123,16 @@ try {
     await A.waitForTimeout(500);
     const fim = await estadoDe(B);
     ok("7d) como era o mapa atual, a mesa fica SEM mapa para todos", fim.mapaId === null && fim.url === null, JSON.stringify(fim));
+    // DESFAZER (06/12/2026): o aviso do canto (por cima da bolsona) tem o botão "Desfazer"; clicar devolve o mapa (o mesmo id) à biblioteca e de novo como o atual.
+    const idApagado = (await estadoDe(A)).mapaId ?? null;
+    ok("7e) o aviso do mestre diz que o mapa foi excluído e oferece 'Desfazer'", /excluído/.test(await A.locator("#aviso").textContent()) && (await A.locator("#aviso-acao").isVisible()) && (await A.locator("#aviso-acao").textContent()) === "Desfazer", `${await A.locator("#aviso").textContent()} ${idApagado}`);
+    await A.click("#aviso-acao");
+    ok("7f) 'Desfazer' devolve o mapa à biblioteca nos DOIS navegadores", (await aguardar(A, () => window.__tabuleirinho.estado.mapas.length === 4)) && (await aguardar(B, () => window.__tabuleirinho.estado.mapas.length === 4)));
+    ok("7g) e ele volta a ser o mapa ATUAL (era o atual quando foi excluído)", await aguardar(B, () => window.__tabuleirinho.estado.mapaId !== null));
+    // (apaga de novo, para o resto do teste continuar como antes: a mesa sem o mapa novo)
+    await A.locator(".bolsa-mapa", { hasText: "meu novo mapa" }).locator(".bolsa-mapa-excluir").click();
+    await A.click("#confirmar-ok");
+    await aguardar(A, () => window.__tabuleirinho.estado.mapas.length === 3);
 
     // --- voltar às outras abas
     await A.click("#bolsa-aba-tokens");
