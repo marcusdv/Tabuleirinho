@@ -348,6 +348,7 @@ export function criarEditorStatus(raiz: HTMLElement, aoMudar?: (lista: StatusNov
         { titulo: "Mostrar números", dica: "Exibir números: mostra o valor (atual/máximo, ex.: 100/100) dentro da barra", classe: "c-caixa" },
         { titulo: "Nome na barra", dica: "Mostrar nome no tabuleiro: escreve o nome do status à esquerda da barra", classe: "c-caixa" },
         { titulo: "Recebe dano arrastado", dica: "Subtraído por números arrastados: ao soltar o total de uma rolagem do chat num token, ele perde essa quantidade deste status (em geral o HP)", classe: "c-caixa" },
+        { titulo: "Morto ao chegar a 0", dica: "Marcar como Morto ao chegar a 0: quando um dano leva este status a 0, o token ganha a condição Morto sozinho (a cura não tira)", classe: "c-caixa" }, // (07/12/2026, pedido do dono)
         { titulo: "", dica: "", classe: "c-excluir" },
     ];
 
@@ -457,6 +458,7 @@ export function criarEditorStatus(raiz: HTMLElement, aoMudar?: (lista: StatusNov
                 celulaDeCaixa("Exibir números: mostra o valor (atual/máximo, ex.: 100/100) dentro da barra", item.numeros !== false, (v) => (item.numeros = v)),
                 celulaDeCaixa("Mostrar nome no tabuleiro: escreve o nome do status à esquerda da barra", item.mostrarNome !== false, (v) => (item.mostrarNome = v)),
                 celulaDeCaixa("Subtraído por números arrastados: ao soltar o total de uma rolagem do chat num token, ele perde essa quantidade deste status (em geral o HP)", item.recebeArrasto === true, (v) => (item.recebeArrasto = v)),
+                celulaDeCaixa("Marcar como Morto ao chegar a 0: quando um dano leva este status a 0, o token ganha a condição Morto sozinho (a cura não tira)", item.mortoAoZerar === true, (v) => (item.mortoAoZerar = v)),
                 celula("c-excluir", excluir),
             );
             corpo.append(linha);
@@ -469,7 +471,7 @@ export function criarEditorStatus(raiz: HTMLElement, aoMudar?: (lista: StatusNov
         if (itens.length >= MAX_STATUS_TOKEN) return;
         // Um status NOVO nasce "apagado" (pedido do dono): sem nome, sem barra ("Exibir em jogo" desligado), sem números e em NENHUM grupo (não vale para token nenhum até a pessoa escolher). Assim criar um
         // status não muda nada no jogo por conta própria.
-        itens.push({ nome: "", variavel: "", cor: proximaCor(), mostrar: false, numeros: false, grupos: [], semGrupo: false, recebeArrasto: false, quemVe: quemVePadrao(), mostrarNome: false, posicao: "cima" });
+        itens.push({ nome: "", variavel: "", cor: proximaCor(), mostrar: false, numeros: false, grupos: [], semGrupo: false, recebeArrasto: false, mortoAoZerar: false, quemVe: quemVePadrao(), mostrarNome: false, posicao: "cima" });
         desenhar();
         avisarAgora();
         lista.querySelector<HTMLInputElement>(".status-linha:last-child .status-nome")?.select(); // (já pronto para renomear)

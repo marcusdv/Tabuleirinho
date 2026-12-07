@@ -234,6 +234,9 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    /* O LUGAR DA BARRA DE ROLAGEM fica SEMPRE reservado (07/12/2026): com letra grande (ex.: Creepster em 60 px), a barra aparecia, a folha estreitava, o texto
+       quebrava em mais linhas e o desenho se reajustava, e a barra sumia e voltava sem parar ("a janela virava"). Navegador sem o recurso: fica como antes. */
+    scrollbar-gutter: stable;
     padding: 18px 20px;
     border-radius: 4px;
     background: var(--papel, #f4efcf);

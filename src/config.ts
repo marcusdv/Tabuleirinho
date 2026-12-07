@@ -401,14 +401,18 @@ export const MAX_TRACOS_NOTA = 500; // quantos traços (lápis ou borracha) um d
 export const MAX_NUMEROS_DESENHO_NOTA = 16000; // quantos números (x e y de cada ponto) o desenho inteiro pode ter, somando os traços
 export const ESPESSURA_LAPIS_NOTA = 3; // a espessura INICIAL do lápis, em unidades da folha (a pessoa muda na barra de edição: de 1 a ESPESSURA_MAX_LAPIS_NOTA)
 export const ESPESSURA_BORRACHA_NOTA = 22; // a espessura INICIAL da borracha (de 1 a ESPESSURA_MAX_NOTA)
-export const ESPESSURA_MAX_LAPIS_NOTA = 24;
+export const ESPESSURA_MAX_LAPIS_NOTA = 40; // (era 24; 40 a pedido do dono, 07/12/2026)
 export const CHAVE_ESPESSURAS_NOTA = "tabuleirinho.nota.espessuras"; // "lápis,borracha": as espessuras escolhidas no desenho das notas (preferência do navegador)
 export const ESPESSURA_MAX_NOTA = 60; // a maior espessura de um traço (a da borracha; o servidor recusa mais que isto)
 // A JANELA DA NOTA (3º ajuste de 06/12/2026): o menor tamanho ao redimensionar e onde o navegador lembra o lugar ("x,y", só se a pessoa arrastou) e o tamanho ("largura,altura").
 // Sem nada guardado, ela abre GRANDE e no MEIO da tela (notas.css).
 // O TAMANHO DA LETRA da nota (5º ajuste de 06/12/2026, pedido do dono: um menu de tamanhos): os que a nota aceita (lista fechada, o servidor confere) e o inicial.
-export const TAMANHOS_FONTE_NOTA = [12, 14, 16, 18, 20, 22, 24, 28, 32, 40] as const;
+export const TAMANHOS_FONTE_NOTA = [12, 14, 16, 18, 20, 22, 24, 28, 32, 40, 48, 60] as const; // (até 60 a pedido do dono, 07/12/2026; antes até 40)
 export const TAMANHO_FONTE_PADRAO_NOTA = 18;
+// O ANEL DA VEZ (o token de quem é a vez na iniciativa): amarelo dourado, a única exceção à regra "sem dourado" (pedido do dono, 07/12/2026).
+// Um pouco maior que antes (o fio era de 3 a 3 px do token; o brilho, de 9 a 5 px).
+export const COR_ANEL_VEZ = 0xffd54f;
+export const ANEL_VEZ = { distanciaFio: 4, larguraFio: 4, distanciaBrilho: 7, larguraBrilho: 12 } as const;
 export const LARGURA_MIN_JANELA_NOTA = 380;
 // Quantos passos o DESFAZER do desenho da nota guarda (Ctrl+Z; 5º ajuste de 06/12/2026).
 export const PASSOS_DESFAZER_NOTA = 100;

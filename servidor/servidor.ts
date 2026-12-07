@@ -1202,6 +1202,13 @@ function publicarResultadoDeAcao(
         const mensagem = adicionarMensagem(autor, frase);
         if (mensagem) avisarTodos({ tipo: "mensagem", mensagem });
     }
+    // MORTO AO CHEGAR A 0 (07/12/2026): os tokens que ganharam a condição "Morto" agora (o status tem a caixa ligada) -> avisa todos (como o "alternar_condicao") e grava.
+    for (const id of resultado.mortos ?? []) {
+        const morto = buscarToken(id);
+        if (!morto) continue;
+        avisarCada((c2) => (pecaOcultaPelaFog(c2, morto) ? null : { tipo: "condicoes_atualizadas", id: morto.id, condicoes: morto.condicoes }));
+        agendarGravacaoDoToken(morto.id);
+    }
     agendarGravacaoDoToken(alvo.id);
 }
 

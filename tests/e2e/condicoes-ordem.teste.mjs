@@ -27,7 +27,7 @@ await p.mouse.move(cab.x + 40, cab.y + 140, { steps: 6 }); // (tentar arrastar a
 await p.mouse.up();
 await p.waitForTimeout(300);
 const depois = await p.evaluate(() => [...document.querySelectorAll("#pilha > .caixa-pilha")].sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((c) => c.id).join(","));
-ok("3) arrastar uma barra NÃO troca a ordem (desenho, area, fog, iniciativa)", antes === "ferramentas-desenho,area,fog,iniciativa" && depois === antes, depois);
+ok("3) arrastar uma barra NÃO troca a ordem (desenho, iniciativa, area, fog)", antes === "ferramentas-desenho,iniciativa,area,fog" && depois === antes, depois);
 
 // ---------------------------------------------------------------- a grade de condições
 let q = await casa(3, 3);

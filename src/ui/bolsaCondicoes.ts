@@ -102,19 +102,19 @@ export function criarBolsaCondicoes(opcoes: OpcoesBolsaCondicoes): BolsaCondicoe
                 e.stopPropagation();
                 editar(condicao);
             });
-            const botaoExcluir = document.createElement("button");
-            botaoExcluir.type = "button";
-            botaoExcluir.className = "excluir";
-            botaoExcluir.textContent = "Excluir";
-            if (!podeExcluirCondicao(condicao.id)) {
-                botaoExcluir.disabled = true; // (o Morto: o jogo a usa para o X vermelho do token)
-                botaoExcluir.title = "A condição Morto não pode ser excluída: o jogo a usa para o X vermelho do token. Dá para editar o nome, o texto e o ícone.";
+            botoes.append(botaoEditar);
+            // EXCLUIR: o "Morto" NÃO tem o botão (07/12/2026, pedido do dono; antes aparecia apagado): o jogo depende dele (X vermelho, "Morto ao chegar a 0"). O servidor também recusa.
+            if (podeExcluirCondicao(condicao.id)) {
+                const botaoExcluir = document.createElement("button");
+                botaoExcluir.type = "button";
+                botaoExcluir.className = "excluir";
+                botaoExcluir.textContent = "Excluir";
+                botaoExcluir.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    opcoes.aoExcluir(condicao);
+                });
+                botoes.append(botaoExcluir);
             }
-            botaoExcluir.addEventListener("click", (e) => {
-                e.stopPropagation();
-                opcoes.aoExcluir(condicao);
-            });
-            botoes.append(botaoEditar, botaoExcluir);
 
             item.append(disco, texto, botoes);
             item.addEventListener("click", () => editar(condicao)); // (clicar no cartão também edita)

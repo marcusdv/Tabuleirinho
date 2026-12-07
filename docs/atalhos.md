@@ -25,6 +25,7 @@ Atalhos de uma letra só moram em `src/ui/atalhos.ts` (não valem enquanto se di
 |---|---|---|
 | **Esc** (janela da nota) | Lendo: fecha a janela. Editando: cancela sem salvar | `ui/notas.ts` |
 | **Ctrl+Enter** (janela da nota, editando) | Salva a nota | `ui/notas.ts` |
+| **Ctrl+Z** / **Ctrl+Shift+Z** ou **Ctrl+Y** (janela da nota, editando, fora do título e do texto) | Desfaz / refaz o último traço do DESENHO (também o "Limpar"); no título e no texto vale o desfazer do navegador | `ui/notas.ts`, `ui/desenhoNota.ts` |
 | **Ctrl+A** | Seleciona tudo na bolsa em tela cheia | `ui/bolsa.ts` |
 | **Esc** | Na bolsa em tela cheia: limpa a pesquisa, depois a seleção, depois fecha | `ui/bolsa.ts` |
 | **Ctrl+S** | Salva a ficha aberta | `ui/editorFicha.ts` |

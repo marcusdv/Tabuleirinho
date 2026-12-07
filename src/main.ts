@@ -1048,6 +1048,7 @@ async function iniciar(): Promise<void> {
         }
         tokens.redesenhar(token, resultado.efeito === "aumentar" ? "cura" : "dano"); // a barra muda na hora (e a peça pisca em verde na cura e em vermelho no dano)
         if (resultado.fichaAlterada !== undefined) aplicarValoresDaFicha(resultado.fichaAlterada); // (ficha Token Único: as barras e o painel da ficha acompanham)
+        redesenharMortos(resultado);
         adicionarMensagem(AUTOR_PROVISORIO, frasePraChatDeDano(token, resultado));
         chat.atualizar();
     }
@@ -1074,11 +1075,20 @@ async function iniciar(): Promise<void> {
         for (const { token, resultado } of feito.itens) {
             tokens.redesenhar(token, resultado.efeito === "aumentar" ? "cura" : "dano"); // (cada peça pisca: verde na cura, vermelho no dano)
             if (resultado.fichaAlterada !== undefined) aplicarValoresDaFicha(resultado.fichaAlterada);
+            redesenharMortos(resultado);
             adicionarMensagem(AUTOR_PROVISORIO, frasePraChatDeDano(token, resultado)); // (uma frase POR TOKEN)
         }
         chat.atualizar();
         if (feito.pulados.length > 0)
             aviso.mostrar(feito.itens.length === 0 ? feito.pulados[0].erro : avisoDosPulados(feito.pulados), { duracaoMs: TEMPO_AVISO_MAPA_MS });
+    }
+
+    /** MODO LOCAL: os tokens que ganharam a condição "Morto" com este dano (status com "Marcar como Morto ao chegar a 0") são redesenhados (o X vermelho aparece). Online, o servidor avisa. */
+    function redesenharMortos(resultado: { mortos?: number[] }): void {
+        for (const id of resultado.mortos ?? []) {
+            const morto = buscarToken(id);
+            if (morto) tokens.redesenhar(morto);
+        }
     }
 
     /** Aplica a ação com o valor escrito. Online o SERVIDOR sorteia os dados, muda o valor, grava e avisa todos (a frase também vai para o chat); no modo local, tudo aqui. */
@@ -1095,6 +1105,8 @@ async function iniciar(): Promise<void> {
             return;
         }
         tokens.redesenhar(token, resultado.efeito === "reduzir" ? "dano" : "cura"); // a barra muda na hora (e a peça pisca: dano ou cura, sempre)
+        if (resultado.fichaAlterada !== undefined) aplicarValoresDaFicha(resultado.fichaAlterada);
+        redesenharMortos(resultado);
         adicionarMensagem(AUTOR_PROVISORIO, frasePraChatDaAcao(token, acaoId, resultado));
         chat.atualizar();
     }
@@ -1494,6 +1506,8 @@ async function iniciar(): Promise<void> {
         }
         for (const { token, resultado } of feito.itens) {
             tokens.redesenhar(token, resultado.efeito === "reduzir" ? "dano" : "cura"); // as barras mudam na hora (e as peças piscam: dano ou cura, sempre)
+            if (resultado.fichaAlterada !== undefined) aplicarValoresDaFicha(resultado.fichaAlterada);
+            redesenharMortos(resultado);
             adicionarMensagem(AUTOR_PROVISORIO, frasePraChatDaAcao(token, acaoId, resultado)); // UMA FRASE POR TOKEN (06/12/2026; antes, um resumo "Dano 8 em 3 tokens")
         }
         chat.atualizar();

@@ -230,7 +230,7 @@ function lerListaDeStatus(bruto: unknown): StatusNovo[] | null {
             if (!Array.isArray(x.grupos) || x.grupos.length > MAX_GRUPOS || !x.grupos.every(eInteiro)) return null; // (a lista de grupos em que o status vale; o estado.ts descarta os que não existem)
             grupos = [...(x.grupos as number[])];
         } else grupos = x.grupos;
-        lista.push({ ...(x.id !== undefined && { id: x.id }), nome: x.nome, variavel: x.variavel, cor: x.cor, ...(x.mostrar !== undefined && { mostrar: x.mostrar }), ...(x.mostrarNome !== undefined && { mostrarNome: x.mostrarNome }), ...(x.numeros !== undefined && { numeros: x.numeros }), ...(grupos !== undefined && { grupos }), ...(x.semGrupo === true && { semGrupo: true }), ...(x.recebeArrasto === true && { recebeArrasto: true }), ...(quemVe !== undefined && { quemVe }), ...((x.posicao === "cima" || x.posicao === "baixo") && { posicao: x.posicao }) }); // (`posicao`: os dois valores vão ao servidor; sem o campo vale EM CIMA)
+        lista.push({ ...(x.id !== undefined && { id: x.id }), nome: x.nome, variavel: x.variavel, cor: x.cor, ...(x.mostrar !== undefined && { mostrar: x.mostrar }), ...(x.mostrarNome !== undefined && { mostrarNome: x.mostrarNome }), ...(x.numeros !== undefined && { numeros: x.numeros }), ...(grupos !== undefined && { grupos }), ...(x.semGrupo === true && { semGrupo: true }), ...(x.recebeArrasto === true && { recebeArrasto: true }), ...(x.mortoAoZerar === true && { mortoAoZerar: true }), ...(quemVe !== undefined && { quemVe }), ...((x.posicao === "cima" || x.posicao === "baixo") && { posicao: x.posicao }) }); // (`posicao`: os dois valores vão ao servidor; sem o campo vale EM CIMA)
     }
     return lista;
 }
