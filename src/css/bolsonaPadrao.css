@@ -1,0 +1,218 @@
+/* O PADRÃO DA BOLSONA (06/12/2026, pedido do dono: "veja todas as abas e faça com que botões e posicionamentos das coisas sigam um padrão em todas").
+   Vale só na bolsa em TELA CHEIA (#bolsa.expandida); a bolsa do canto continua como era. Fica no FIM da camada "componentes" (ver src/estilos.css): com a mesma força de
+   seletor, ganha das regras antigas de cada aba sem !important.
+
+   A REGRA, em todas as abas:
+   1) No ALTO de cada aba, uma LINHA DE AÇÕES: à esquerda o botão PRINCIPAL ("+ Criar ficha", "+ Nova nota", "+ Status", "+ Enviar mapa", "+ Nova condição");
+      no meio a PESQUISA da aba (quando ela tem uma própria); à direita os botões secundários ("Mover jogadores", "Restaurar as de fábrica").
+   2) TODOS os botões dessas linhas têm a mesma cara: 32 px de altura, cinza com borda, letra de 13 px (a mesma do "+ Pasta" e do "Instruções" do topo).
+   3) O conteúdo usa a LARGURA TODA, em CARTÕES numa grade (tokens, fichas, notas, mapas, condições, contas).
+   (A aba Tokens não tem linha de ações: a criação de token tem a seta de recolher no título, no padrão dos painéis; ver bolsa.css.) */
+
+/* ---------- 1) A LINHA DE AÇÕES ---------- */
+#bolsa.expandida .bolsa-barra-acoes,
+#bolsa.expandida #bolsa-mapas-barra,
+#bolsa.expandida #bolsa-condicoes-barra,
+#bolsa.expandida .notas-topo {
+    flex: none;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 4px;
+}
+#bolsa.expandida #bolsa-fichas-barra {
+    max-width: none;
+}
+
+/* ---------- 2) OS BOTÕES das linhas de ações: todos iguais ---------- */
+#bolsa.expandida #bolsa-fichas-botoes #bolsa-ficha-criar-botao,
+#bolsa.expandida .notas-topo #notas-criar,
+#bolsa.expandida .editor-status .status-novo,
+#bolsa.expandida #bolsa-mapas-barra .botao-largo,
+#bolsa.expandida #bolsa-condicoes-barra .botao-largo {
+    flex: none;
+    box-sizing: border-box;
+    width: auto;
+    height: 32px;
+    margin: 0;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: #e8e8ee;
+    white-space: nowrap;
+    background: #2f2f3a;
+    border: 1px solid #4a4a58;
+    border-radius: 6px;
+    cursor: pointer;
+}
+#bolsa.expandida #bolsa-fichas-botoes #bolsa-ficha-criar-botao:hover,
+#bolsa.expandida .notas-topo #notas-criar:hover,
+#bolsa.expandida .editor-status .status-novo:hover,
+#bolsa.expandida #bolsa-mapas-barra .botao-largo:hover:not(:disabled),
+#bolsa.expandida #bolsa-condicoes-barra .botao-largo:hover:not(:disabled) {
+    background: #3b3b49;
+    border-color: #6a6a78;
+    color: #ffffff;
+}
+/* "Mover jogadores para este mapa" continua VERDE (pedido do dono, 17/11/2026), só no tamanho padrão, e vai para a ponta DIREITA da linha. */
+#bolsa.expandida #bolsa-mapas-barra #bolsa-mapas-mover {
+    order: 3;
+    margin-left: auto;
+    background: #2e7d4f;
+    border-color: #3fae6d;
+    color: #fff;
+    font-weight: 600;
+}
+#bolsa.expandida #bolsa-mapas-barra #bolsa-mapas-mover:hover:not(:disabled) {
+    background: #38985f;
+}
+#bolsa.expandida #bolsa-mapas-enviar {
+    order: 1;
+}
+#bolsa.expandida #bolsa-mapas-busca {
+    order: 2;
+}
+#bolsa.expandida #bolsa-mapas-configurar {
+    order: 4;
+}
+#bolsa.expandida #bolsa-mapas-aviso,
+#bolsa.expandida #bolsa-condicoes-aviso {
+    order: 5;
+    flex-basis: 100%;
+}
+/* A PESQUISA de cada aba (Mapas e Condições têm a sua; Tokens e Fichas usam a do topo): mesma altura dos botões, esticando até um limite. */
+#bolsa.expandida #bolsa-mapas-busca,
+#bolsa.expandida #bolsa-condicoes-busca {
+    flex: 1 1 220px;
+    max-width: 460px;
+    min-width: 0;
+    height: 32px;
+    box-sizing: border-box;
+    margin: 0;
+}
+/* Condições: "Restaurar as de fábrica" na ponta direita. */
+#bolsa.expandida #bolsa-condicoes-restaurar {
+    margin-left: auto;
+}
+/* Notas: o seletor de tipo do lado do botão, na mesma altura. */
+#bolsa.expandida .notas-topo select {
+    height: 32px;
+    box-sizing: border-box;
+}
+
+/* ---------- 3) O CONTEÚDO na largura toda ---------- */
+/* NOTAS: a lista sai da coluna estreita e vira uma grade de cartões (como as fichas). A lista vazia não ocupa a altura (o aviso "nenhuma nota" fica logo abaixo da linha de ações). */
+#bolsa.expandida #notas {
+    grid-column: 1 / -1;
+    grid-row: 2;
+}
+#notas-lista:empty {
+    flex: none;
+}
+#bolsa.expandida #notas-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    align-content: start;
+    gap: 10px;
+}
+#bolsa.expandida .nota-item {
+    min-height: 64px;
+    justify-content: center;
+    padding: 10px 12px;
+}
+
+/* MAPAS: cartões com a CAPA (a miniatura de ponta a ponta, com o selo "Atual" por cima) e, embaixo, o nome, o tamanho e a fileira de botões. */
+#bolsa.expandida #bolsa-mapas-lista {
+    gap: 14px;
+}
+#bolsa.expandida .bolsa-mapa {
+    gap: 2px;
+    padding: 0 0 12px;
+    overflow: hidden;
+    background: #26262e;
+    border-radius: 10px;
+    transition: border-color 150ms ease;
+}
+#bolsa.expandida .bolsa-mapa:hover {
+    border-color: #5a5a68;
+}
+#bolsa.expandida .bolsa-mapa.atual {
+    border-color: #9a9aab;
+}
+.bolsa-mapa-capa {
+    position: relative;
+    margin-bottom: 8px;
+}
+#bolsa.expandida .bolsa-mapa-capa .bolsa-mapa-miniatura {
+    height: 150px; /* (altura FIXA: todas as capas iguais; a imagem é recortada para caber) */
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+}
+.bolsa-mapa-capa .bolsa-mapa-selo {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    padding: 2px 10px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+#bolsa.expandida .bolsa-mapa > :not(.bolsa-mapa-capa) {
+    margin-left: 12px;
+    margin-right: 12px;
+}
+#bolsa.expandida .bolsa-mapa-acoes {
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+/* Os botões do cartão: todos com 30 px de altura. "Usar" é o principal (cinza mais claro; era dourado até 06/12/2026); ⚙ e ✕ são quadrados; o ✕ fica vermelho ao passar o mouse. */
+#bolsa.expandida .bolsa-mapa-acoes > button {
+    flex: none;
+    box-sizing: border-box;
+    height: 30px;
+    margin: 0;
+    font: inherit;
+    font-size: 12px;
+    color: #e8e8ee;
+    background: #2f2f3a;
+    border: 1px solid #4a4a58;
+    border-radius: 6px;
+    cursor: pointer;
+}
+#bolsa.expandida .bolsa-mapa-acoes > .bolsa-mapa-usar {
+    padding: 0 16px;
+    font-weight: 600;
+    color: #ffffff; /* (cinza, como os botões da ficha: o dourado saiu dos botões em 06/12/2026, pedido do dono) */
+    background: #3b3b49;
+    border-color: #8a8a99;
+}
+#bolsa.expandida .bolsa-mapa-acoes > .bolsa-mapa-usar:hover {
+    background: #454556;
+    border-color: #9a9aab;
+}
+#bolsa.expandida .bolsa-mapa-acoes > .bolsa-mapa-quem {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#bolsa.expandida .bolsa-mapa-acoes > .bolsa-mapa-config,
+#bolsa.expandida .bolsa-mapa-acoes > .bolsa-mapa-excluir {
+    width: 30px;
+    padding: 0;
+}
+#bolsa.expandida .bolsa-mapa-acoes > .bolsa-mapa-config:hover,
+#bolsa.expandida .bolsa-mapa-acoes > .bolsa-mapa-quem:hover {
+    background: #3b3b49;
+    border-color: #6a6a7a;
+    color: #ffffff;
+}
+#bolsa.expandida .bolsa-mapa-acoes > .bolsa-mapa-excluir:hover {
+    background: #3a2224;
+    border-color: #ff6b6b;
+    color: #ff9a9a;
+}

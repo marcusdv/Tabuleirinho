@@ -93,6 +93,7 @@ import {
     receberFicha,
     receberToken,
     statusPadrao,
+    statusDeFabricaComJogador,
     valoresAtuaisDaFicha,
     ajustarValorDaFicha,
     aplicarResultado,
@@ -134,8 +135,9 @@ import {
     SENSIBILIDADE_ZOOM_RODA,
     TEMPO_AVISO_MAPA_MS,
     TEMPO_DESFAZER_MS,
-    COR_GRUPO_JOGADORES_TESTE,
-    NOME_GRUPO_JOGADORES_TESTE,
+    COR_GRUPO_JOGADOR,
+    MAPA_INICIAL,
+    NOME_GRUPO_JOGADOR,
 } from "./config";
 import { distanciaEmCasas } from "./desenhos";
 import { preverGrade } from "./coordenadas";
@@ -205,7 +207,6 @@ import {
     type AcaoDaIniciativa,
 } from "./iniciativa";
 import { criarIniciativa } from "./ui/iniciativa";
-import { criarInfoTipoFicha } from "./ui/infoTipoFicha";
 import { criarConfirmacao } from "./ui/confirmar";
 import { criarEditorFicha } from "./ui/editorFicha";
 import { criarEditorToken } from "./ui/editorToken";
@@ -495,8 +496,12 @@ async function iniciar(): Promise<void> {
                     id,
                     ...(mudancas.titulo !== undefined && { titulo: mudancas.titulo }),
                     ...(mudancas.tipo !== undefined && { tipoNota: mudancas.tipo }),
+                    ...(mudancas.fonte !== undefined && { fonte: mudancas.fonte }),
+                    ...(mudancas.tamanhoFonte !== undefined && { tamanhoFonte: mudancas.tamanhoFonte }),
                     ...(mudancas.texto !== undefined && { texto: mudancas.texto }),
                     ...(mudancas.acesso !== undefined && { acesso: mudancas.acesso }),
+                    ...(mudancas.pessoas !== undefined && { pessoas: mudancas.pessoas }), // (faltava: online, os jogadores marcados um a um não eram salvos; consertado em 06/12/2026)
+                    ...(mudancas.desenho !== undefined && { desenho: mudancas.desenho }),
                 });
             const atual = notasLocais.find((n) => n.id === id);
             if (!atual) return;
@@ -510,6 +515,7 @@ async function iniciar(): Promise<void> {
             notasLocais = notasLocais.filter((n) => n.id !== id);
             notas.remover(id);
         },
+        avisar: (texto) => aviso.mostrar(texto, { duracaoMs: TEMPO_AVISO_MAPA_MS }), // (ex.: o desenho da nota chegou ao limite)
     });
     // O chat (coluna da direita). Local: enviar guarda a mensagem no estado e refaz a lista. Online: o servidor cria e avisa.
     const chat = criarChat({
@@ -698,7 +704,6 @@ async function iniciar(): Promise<void> {
 
     // A janela de instruções das fichas (como escrever variáveis e rolagens): abre pelos botões "Instruções".
     criarAjudaFichas();
-    criarInfoTipoFicha(); // (a telinha que explica o tipo da ficha: abre ao clicar na etiqueta do alto da janela da ficha)
 
     // O editor de FICHA (nome e texto): abre ao clicar num documento da aba Fichas da bolsa.
     /**
@@ -741,7 +746,7 @@ async function iniciar(): Promise<void> {
     // O ACESSO RÁPIDO (06/12/2026; ui/acessoRapido.ts): uma BARRA DE HABILIDADES no pé do mapa, com 9 espaços (teclas 1 a 9). Rolar usa o mesmo caminho da ficha (`rolarRolagemDeFicha`), com a versão ATUAL
     // da ficha e o NOME da rolagem (o servidor confere, ou acha a rolagem pelo nome se ela mudou de lugar).
     const acessoRapido = criarAcessoRapido({
-        usuario: () => meuUsuario ?? "local",
+        usuario: () => meuUsuario, // (null no modo local: a barra não é guardada no navegador)
         nomeDaFicha: (id) => estado.fichas.find((f) => f.id === id)?.nome ?? null,
         imagemDoToken: (id) => (id === null ? null : (buscarToken(id)?.imagem ?? null)) || null,
         aoRolar: (item, secreta) => {
@@ -1553,6 +1558,7 @@ async function iniciar(): Promise<void> {
             return copia;
         },
         aoAbrirFichaDoToken: (token) => abrirFichaDoToken(token),
+        aoTokensMudarem: () => editorFicha.tokensMudaram(),
         aoRecolherPecas: (modelo) => {
             // Só as peças deste token no mapa (cena) em que estou: as de outros mapas ficam onde estão.
             const pecas = estado.tokens.filter((t) => t.copiaDe === modelo && !t.guardado && t.mapa === estado.mapaId);
@@ -1772,6 +1778,8 @@ async function iniciar(): Promise<void> {
         aoMudarQuemVe: (m, todos, usuarios) =>
             rede?.enviar({ tipo: "definir_quem_ve_mapa", id: m.id, todos, usuarios }),
         jogadoresConhecidos: () => jogadores.jogadoresConhecidos(),
+        // (o MODO DE TESTE mostra o mapa de exemplo na aba Mapas; os testes automáticos, não: eles esperam a aba como era)
+        mapaDeTeste: () => (!modoOnline() && !navigator.webdriver && MAPA_INICIAL && estado.mapa?.url === MAPA_INICIAL ? MAPA_INICIAL : null),
         jogadoresNoMapa: (id) =>
             listaDeJogadores
                 .filter((j) => j.mapa === id && j.mestre !== true)
@@ -1837,12 +1845,12 @@ async function iniciar(): Promise<void> {
     ): Promise<void> {
         const minha = ++versaoDoMapa;
         if (id !== null) {
-            aviso.mostrar("Carregando o mapa…", { duracaoMs: 180000 }); // (fica até a imagem chegar: é escondido logo abaixo)
+            aviso.mostrar("Carregando o mapa…", { duracaoMs: 180000, chave: "carregando-mapa" }); // (fica até a imagem chegar: é escondido logo abaixo)
             bolsaMapas.mostrarAviso("Carregando o mapa…");
         }
         const chegou = await mapa.carregarDe(id === null ? null : `/mapas/${id}`, () => minha === versaoDoMapa);
         if (minha !== versaoDoMapa) return; // (outra troca chegou enquanto esta baixava: ela cuida de tudo)
-        aviso.esconder();
+        aviso.esconder("carregando-mapa"); // (só o "Carregando o mapa…": um aviso de outra coisa, como o "Desfazer" de um mapa excluído, continua)
         bolsaMapas.mostrarAviso("");
         if (!chegou) {
             mostrarAvisoDoMapa("Não foi possível carregar o mapa. O anterior continua à vista.");
@@ -2855,6 +2863,9 @@ async function iniciar(): Promise<void> {
                     definirIniciativa(evento.iniciativa); // a ordem de combate gravada no servidor
                     iniciativaMudou();
                     definirTodosOsValoresDasFichas(evento.valores); // os valores atuais das variáveis que mudam (depois das fichas: só valem para as que existem)
+                    // O PAPEL vale ANTES de mexer nas janelas de ficha (06/12/2026, bug achado pelo dono: online, o mestre abria a mesa e as fichas FIXADAS voltavam "só leitura", sem
+                    // o botão Editar nem o duplo clique, porque eram reabertas enquanto o navegador ainda achava que ele NÃO era mestre). Mais abaixo a mesma linha continua, com o resto do papel.
+                    estado.mestre = evento.mestre;
                     // (se há fichas abertas no editor, ele confere se elas mudaram enquanto a conexão estava fora)
                     for (const id of editorFicha.idsAbertos) {
                         const aberta = estado.fichas.find((f) => f.id === id);
@@ -2874,6 +2885,7 @@ async function iniciar(): Promise<void> {
                     jogadores.definirPermissoes(evento.permissoes);
                     jogadores.definirDireto(evento.direto !== false); // (a aba Contas só abre no computador do servidor)
                     aplicarPapel();
+                    editorFicha.papelMudou(); // (numa reconexão o papel pode ter mudado: as fichas abertas conferem de novo se dá para editar)
                     barra.aplicarGradeDaMesa(definirGradeDaMesa(evento.grade)); // a espessura e a cor da grade também são da mesa (depois do `mestre`: os controles dependem dele)
                     definirPastas(evento.pastas ?? []); // (as PASTAS da bolsa que esta pessoa vê)
                     notas.receberTodas(evento.notas ?? []); // (as NOTAS que esta pessoa pode ler)
@@ -2899,6 +2911,14 @@ async function iniciar(): Promise<void> {
                     bolsaMapas.atualizar(true);
                     return;
                 }
+                case "mapa_excluido":
+                    // (só chega ao mestre que apagou) O aviso do canto com "Desfazer" (06/12/2026, pedido do dono): o servidor guarda uma cópia por `segundos` e, se o mestre
+                    // clicar a tempo, devolve o mapa como estava (imagem, cena, fog, tokens e posições). Quem decide é o servidor: depois do prazo ele recusa.
+                    aviso.mostrar(`Mapa "${evento.nome}" excluído.`, {
+                        acao: { rotulo: "Desfazer", aoClicar: () => rede?.enviar({ tipo: "restaurar_mapa", id: evento.id }) },
+                        duracaoMs: evento.segundos * 1000,
+                    });
+                    return;
                 case "grade_definida":
                     barra.aplicarGradeDaMesa(definirGradeDaMesa(evento.grade));
                     return;
@@ -2989,6 +3009,7 @@ async function iniciar(): Promise<void> {
                 case "papel":
                     estado.mestre = evento.mestre; // foi promovido ou rebaixado
                     aplicarPapel();
+                    editorFicha.papelMudou(); // (as fichas abertas passam a editáveis, ou só leitura)
                     notas.atualizar(); // (os botões das notas mudam com o papel)
                     acessoRapido.atualizar(); // (as fichas que esta pessoa vê mudam com o papel)
                     aviso.mostrar(evento.mestre ? "Você agora é mestre." : "Você deixou de ser mestre.", {
@@ -3121,9 +3142,13 @@ async function iniciar(): Promise<void> {
                 if (token) tokens.adicionar(token);
                 // (o Thorin, a Clériga Aurora e o Teste de Dados de `exemplos.ts` NÃO entram no modo de teste, pedido do dono, 24/11/2026: os personagens de teste abaixo os substituem; o servidor continua criando-os)
                 // OS PERSONAGENS E MONSTROS DE TESTE: cada um com a sua ficha (com páginas) e o seu token desenhado, já ligado à ficha. Os personagens de JOGADOR (`jogador: true`)
-                // entram no grupo "Jogadores" (a ficha e o token), criado aqui.
-                const grupoJogadores = montarGrupo(NOME_GRUPO_JOGADORES_TESTE, COR_GRUPO_JOGADORES_TESTE);
-                if (grupoJogadores) receberGrupo(grupoJogadores);
+                // entram no grupo "Jogador" (a ficha e o token), criado aqui; os monstros ficam sem grupo.
+                const grupoJogadores = montarGrupo(NOME_GRUPO_JOGADOR, COR_GRUPO_JOGADOR);
+                if (grupoJogadores) {
+                    receberGrupo(grupoJogadores);
+                    // AS 2 BARRAS DE FÁBRICA (4º ajuste de 06/12/2026, pedido do dono): Jogador (verde, todos veem) e Monstro (vermelha, só o mestre), como numa mesa nova do servidor.
+                    definirStatusDaMesa(statusDeFabricaComJogador(grupoJogadores.id));
+                }
                 for (const teste of FICHAS_DE_TESTE) {
                     const fichaTeste = criarFicha();
                     if (!fichaTeste) break;
@@ -3137,7 +3162,24 @@ async function iniciar(): Promise<void> {
                         tokens.adicionar(tokenTeste);
                     }
                 }
-                bolsa.atualizarGrupos(); // (os chips de grupo, com o "Jogadores", e as duas listas)
+                // AS CARTAS DE EXEMPLO (5º ajuste de 06/12/2026, pedido do dono): notas já escritas, para conhecer os papéis e as letras.
+                const cartas: { tipo: Nota["tipo"]; titulo: string; texto: string; fonte?: Nota["fonte"] }[] = [
+                    { tipo: "timbrado", titulo: "Guilda dos Aventureiros", texto: "# Contrato de serviço\n\nA Guilda oferece 50 peças de ouro a quem limpar a Caverna do Norte dos goblins que atacam as caravanas.\n\nApresentem-se ao mestre da guilda antes do pôr do sol." },
+                    { tipo: "carta", titulo: "Para Thorin", texto: "Velho amigo,\n\nOs túneis abaixo da caverna escondem mais do que goblins. Cuidado com o ogro que guarda a ponte.\n\nCom estima,\nA Ladina", fonte: "Caveat" },
+                    { tipo: "pergaminho", titulo: "Mapa do tesouro", texto: "Siga 30 passos (9 m) para o norte a partir da entrada.\nVire à esquerda na rocha com a marca do dragão.\nO baú está sob a terceira pedra.", fonte: "MedievalSharp" },
+                ];
+                for (const c of cartas) {
+                    const nota = novaNota(proximaNotaLocal++, c.tipo, null, "", Date.now());
+                    nota.titulo = c.titulo;
+                    nota.texto = c.texto;
+                    if (c.fonte) nota.fonte = c.fonte;
+                    nota.acesso = "leitura"; // (todos podem ler)
+                    notasLocais.push(nota);
+                    notas.receber(nota);
+                }
+                for (const t of estado.tokens) tokens.redesenhar(t); // (as barras novas)
+                bolsa.atualizarGrupos(); // (os chips de grupo, com o "Jogador", e as duas listas)
+                acessoRapido.atualizar(); // (as fichas chegaram depois de a barra ser desenhada: um espaço de uma delas, posto antes, aparece agora e não só no próximo redesenho)
                 editorFicha.restaurarFixadas((id) => estado.fichas.find((f) => f.id === id)); // (modo local: as fichas de exemplo nascem sempre com os mesmos números, então as fixadas voltam também)
             },
         );

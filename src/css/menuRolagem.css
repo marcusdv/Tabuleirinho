@@ -38,7 +38,7 @@
 }
 /* O modo mestre leva um destaque discreto (o dourado do cadeado das mensagens secretas no chat). */
 #menu-rolagem button[data-modo="mestre"] .menu-rolagem-titulo {
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 /* Os itens EXTRAS (ex.: "Adicionar ao acesso rápido", 06/12/2026) ficam embaixo das duas formas de rolar, separados por um traço. */
 #menu-rolagem button[data-modo="extra"] {

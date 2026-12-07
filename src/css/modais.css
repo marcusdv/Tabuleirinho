@@ -45,14 +45,14 @@
 #modal-acao-valor:focus,
 #modal-acoes-nome:focus {
     outline: none;
-    border-color: #ffd54f;
+    border-color: #9a9aab;
 }
 #modal-acao-calculo {
     min-height: 20px;
     margin: 10px 0 14px;
     font-size: 14px;
     font-weight: 600;
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 #modal-acao-calculo.erro {
     color: #ff9a9a;
@@ -60,9 +60,9 @@
     font-size: 12px;
 }
 #modal-acao-aplicar.principal {
-    background: #ffd54f;
-    border-color: #ffd54f;
-    color: #1b1b22;
+    background: #3b3b49;
+    border-color: #8a8a99;
+    color: #ffffff;
     font-weight: 600;
 }
 #modal-acao-aplicar:disabled {
@@ -134,7 +134,7 @@
     font-size: 13px;
 }
 .acao-token.acao-nova {
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 #confirmar {
     position: fixed;
@@ -186,9 +186,9 @@
 }
 /* O terceiro botão opcional (ex.: "Salvar e fechar"): dourado, à direita de todos. */
 #confirmar-alternativa.principal {
-    background: #ffd54f;
-    border-color: #ffd54f;
-    color: #1b1b22;
+    background: #3b3b49;
+    border-color: #8a8a99;
+    color: #ffffff;
     font-weight: 600;
 }
 #confirmar-alternativa[hidden] {
@@ -199,7 +199,7 @@
     border-color: #d46a6a;
 }
 #confirmar .editor-imagem-botoes button:focus-visible {
-    outline: 2px solid #ffd54f; /* o foco (que começa em Cancelar) precisa ser visível */
+    outline: 2px solid #9a9aab; /* o foco (que começa em Cancelar) precisa ser visível */
     outline-offset: 2px;
 }
 

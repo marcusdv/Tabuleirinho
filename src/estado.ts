@@ -38,7 +38,7 @@ import {
     TAMANHO_MAX_TOKEN,
     TAMANHO_MIN_TOKEN,
 } from "./config.ts";
-import { COR_STATUS_HP, DADOS_DISPONIVEIS, LIMITE_COORDENADA_DESENHO, MAX_ACOES_MESA, MAX_PONTOS_DO_TRACO, MAX_CARACTERES_NOME_ACAO, MAX_QUANTIA_ACAO, MAX_CARACTERES_NOME_STATUS, MAX_CARACTERES_NOME_VARIAVEL, MAX_MODIFICADOR_DADOS, MAX_QUANTIDADE_DADOS, MAX_STATUS_TOKEN, MAX_VALOR_VARIAVEL_QUE_MUDA, STATUS_PADRAO_NOME, STATUS_PADRAO_VARIAVEL } from "./config.ts";
+import { COR_STATUS_HP, COR_STATUS_JOGADOR, COR_STATUS_MONSTRO, DADOS_DISPONIVEIS, LIMITE_COORDENADA_DESENHO, MAX_ACOES_MESA, MAX_PONTOS_DO_TRACO, MAX_CARACTERES_NOME_ACAO, MAX_QUANTIA_ACAO, MAX_CARACTERES_NOME_STATUS, MAX_CARACTERES_NOME_VARIAVEL, MAX_MODIFICADOR_DADOS, MAX_QUANTIDADE_DADOS, MAX_STATUS_TOKEN, MAX_VALOR_VARIAVEL_QUE_MUDA, STATUS_PADRAO_NOME, STATUS_PADRAO_VARIAVEL } from "./config.ts";
 import { buscarCondicao } from "./condicoes.ts";
 import { limitar } from "./coordenadas.ts";
 import { formulaDosDados, rolarDados, type Rolagem } from "./dados.ts";
@@ -1698,6 +1698,21 @@ export function aplicarStatusDaMesaAosTokens(): void {
 /** Como chamar um status numa FRASE (chat, avisos, dicas): o nome; se ele não tem nome, a variável que lê; senão, "status". (A barra no tabuleiro não usa isto: sem nome, fica sem rótulo.) */
 export function rotuloDoStatus(status: { nome: string; variavel: string }): string {
     return status.nome || status.variavel || "status";
+}
+
+/**
+ * As BARRAS DE FÁBRICA de uma mesa NOVA com os exemplos (4º ajuste de 06/12/2026, pedido do dono: "o site abre com 2 barras, uma de jogador e outra de monstro").
+ *  1) JOGADOR: verde, só para os tokens do grupo `grupoJogador`; TODOS veem.
+ *  2) MONSTRO: vermelha, para os tokens SEM grupo nenhum; só o MESTRE vê (o servidor nem manda o valor aos jogadores).
+ * As duas leem PV:: da ficha, mostram os NÚMEROS, ficam EM CIMA do token, SEM o nome e RECEBEM o dano arrastado do chat. Chamam-se "HP" (é o nome que aparece no chat).
+ * Dano e Cura apontam para a 1ª; num monstro, a ação acha a 2ª porque lê a MESMA variável (`statusDaAcao`). Passa por `definirStatusDaMesa`, que limpa tudo.
+ */
+export function statusDeFabricaComJogador(grupoJogador: number): StatusNovo[] {
+    const comum = { nome: STATUS_PADRAO_NOME, variavel: STATUS_PADRAO_VARIAVEL, mostrar: true, mostrarNome: false, numeros: true, recebeArrasto: true, posicao: "cima" as const };
+    return [
+        { id: 1, ...comum, cor: COR_STATUS_JOGADOR, grupos: [grupoJogador], semGrupo: false, quemVe: quemVePadrao() },
+        { id: 2, ...comum, cor: COR_STATUS_MONSTRO, grupos: [], semGrupo: true, quemVe: { dono: false, leitores: false, outros: false } },
+    ];
 }
 
 /** O status de fábrica: o HP, que lê a variável PV:: da ficha. */

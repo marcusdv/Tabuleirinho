@@ -3,6 +3,8 @@
 // por tipo. Em cada aba aparece:
 //   - a BARRA das pastas, logo acima da grade: o caminho ("Todas › Monstros › Goblins", cada parte clicável) e o botão "+ Pasta" (o nome se digita ali mesmo);
 //   - os LADRILHOS das pastas que estão na pasta aberta, no começo da grade (duplo clique abre; botão direito: Abrir, Renomear, Compartilhar…, Excluir);
+//     dentro de uma pasta, o PRIMEIRO ladrilho é sempre o da PASTA DE CIMA (4º ajuste de 06/12/2026, pedido do dono): soltar itens nele os leva para a pasta pai,
+//     e o duplo clique sobe um nível;
 //   - e só os itens que estão na pasta aberta (pesquisando, aparecem os de todas as pastas).
 // ARRASTAR um item (ou os selecionados) até um ladrilho, ou até uma parte do caminho, o põe nessa pasta; arrastar um ladrilho faz o mesmo com a pasta.
 // As pastas aparecem na bolsa do canto e na tela cheia (só a pesquisa as ignora). Quem manda no servidor é o main.ts (callbacks); os nomes entram por textContent/value (nunca como HTML).
@@ -177,6 +179,43 @@ export function criarPastasDaBolsa(opcoes: OpcoesPastasDaBolsa): PastasDaBolsa {
         document.addEventListener("pointercancel", soltar);
     }
 
+    /** O ladrilho da PASTA DE CIMA (só dentro de uma pasta): do tamanho de um token, o 📁 com a seta ⬆ (a mesma do botão Voltar) e o nome da pasta pai ("\" = a raiz).
+     *  É um ALVO de soltar como os outros (`data-pasta-alvo`): arrastar tokens ou fichas até ele os põe na pasta pai. Ele mesmo não se arrasta nem tem menu. */
+    function ladrilhoDeCima(tipo: TipoDePasta, tag: "div" | "li"): HTMLElement | null {
+        if (aberta[tipo] === null) return null;
+        const caminho = caminhoDaPasta(aberta[tipo]);
+        const pai = caminho.at(-2) ?? null; // (a pasta de cima; null = a raiz)
+        const el: HTMLElement = document.createElement(tag);
+        el.className = "bolsa-pasta bolsa-pasta-acima";
+        el.dataset.pastaAlvo = pai === null ? "raiz" : String(pai.id);
+        el.tabIndex = 0;
+        el.setAttribute("role", "button");
+        const nomePai = pai === null ? "\\" : pai.nome;
+        el.title = `Pasta de cima (${nomePai}): duplo clique para subir; arraste tokens ou fichas para cá para tirá-los desta pasta`;
+        el.setAttribute("aria-label", `Pasta de cima: ${nomePai}`);
+        const icone = document.createElement("span");
+        icone.className = "bolsa-pasta-icone";
+        icone.textContent = "📁";
+        const seta = document.createElement("span");
+        seta.className = "bolsa-pasta-acima-seta";
+        seta.textContent = "⬆";
+        icone.append(seta);
+        icone.setAttribute("aria-hidden", "true");
+        const nome = document.createElement("span");
+        nome.className = "bolsa-pasta-nome";
+        nome.textContent = nomePai;
+        const conta = document.createElement("small");
+        conta.textContent = "Pasta de cima";
+        el.append(icone, nome, conta);
+        const subir = (): void => irPara(tipo, pai === null ? null : pai.id);
+        el.addEventListener("dblclick", subir);
+        el.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") subir();
+        });
+        el.addEventListener("contextmenu", (e) => e.preventDefault());
+        return el;
+    }
+
     function atualizarBarra(tipo: TipoDePasta): void {
         conferirAberta(tipo);
         const barra = barras[tipo];
@@ -285,7 +324,8 @@ export function criarPastasDaBolsa(opcoes: OpcoesPastasDaBolsa): PastasDaBolsa {
         ladrilhos(tipo, tag) {
             conferirAberta(tipo);
             const dentro = estado.pastas.filter((p) => p.tipo === tipo && p.pai === aberta[tipo]).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-            return dentro.map((pasta) => {
+            const acima = ladrilhoDeCima(tipo, tag);
+            return [...(acima ? [acima] : []), ...dentro.map((pasta) => {
                 const el: HTMLElement = document.createElement(tag);
                 el.className = "bolsa-pasta";
                 el.dataset.pastaAlvo = String(pasta.id);
@@ -320,7 +360,7 @@ export function criarPastasDaBolsa(opcoes: OpcoesPastasDaBolsa): PastasDaBolsa {
                     arrastar(e, `📁 ${pasta.nome}`, (alvo) => opcoes.aoMoverPasta(pasta, alvo), (alvo) => alvo !== pasta.id && alvo !== pasta.pai && podeMoverPasta(pasta.id, alvo)); // (podeMoverPasta: nem dentro dela mesma, nem passando de MAX_NIVEIS_PASTA níveis)
                 });
                 return el;
-            });
+            })];
         },
         ligarArrastoDoItem(el, tipo, ids) {
             el.addEventListener("pointerdown", (e) => {

@@ -92,6 +92,12 @@ export function esquecerCena(id: string): void {
     delete cenas[id];
     gravarCenas();
 }
+/** DESFAZER a exclusão de um mapa: a cena dele (tamanho e grade) volta como estava. */
+export function restaurarCena(id: string, config: ConfigDaCena): void {
+    if (Object.keys(config).length === 0) return; // (o mapa usava o da mesa: nada guardado)
+    cenas[id] = structuredClone(config);
+    gravarCenas();
+}
 /** Os dados da cena junto ao registro do mapa (para a biblioteca que vai aos navegadores: o mestre sabe o tamanho guardado e não manda a previsão por cima). */
 export const registroComCena = (m: RegistroDeMapa): RegistroDeMapa => ({ ...m, ...configDaCena(m.id) });
 

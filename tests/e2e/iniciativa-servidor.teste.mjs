@@ -101,7 +101,7 @@ try {
     ok("4b) uma ação que não existe é recusada", (await erroDe(ana, () => ana.acao({ acao: "voar" }))) !== null);
     ok("4c) mudar o valor de quem não está na iniciativa é recusado com o motivo", /não está na iniciativa/.test((await erroDe(ana, () => ana.acao({ acao: "valor", id: 9999, valor: 5 }))) ?? ""));
 
-    ok("4d) com a caixa em edição o 'proxima' é recusado (é preciso confirmar)", /Confirme/.test((await erroDe(ana, () => ana.acao({ acao: "proxima" }))) ?? ""));
+    ok("4d) com a caixa em edição o 'proxima' é recusado (é preciso confirmar)", /Inicie/.test((await erroDe(ana, () => ana.acao({ acao: "proxima" }))) ?? ""));
     ana.acao({ acao: "confirmar" });
     await esperar(250);
     ana.acao({ acao: "proxima" });
@@ -110,7 +110,7 @@ try {
     ok("5a) 'proxima' começa o combate: a vez vai para o 1º (Beto) e a rodada é 1, para todos", i.vez === i.entradas[0].id && i.rodada === 1 && ultima(ana).vez === i.vez);
     ana.acao({ acao: "editar" });
     await esperar(250);
-    ok("5b) 'editar' põe em edição e o 'proxima' é RECUSADO com o motivo", /Confirme/.test((await erroDe(ana, () => ana.acao({ acao: "proxima" }))) ?? "") && ultima(beto).editando === true);
+    ok("5b) 'editar' põe em edição e o 'proxima' é RECUSADO com o motivo", /Inicie/.test((await erroDe(ana, () => ana.acao({ acao: "proxima" }))) ?? "") && ultima(beto).editando === true);
     ana.acao({ acao: "confirmar" });
     await esperar(250);
     beto.acao({ acao: "proxima" });

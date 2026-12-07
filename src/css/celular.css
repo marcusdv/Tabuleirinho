@@ -31,8 +31,8 @@
         border-top: 2px solid transparent;
     }
     #barra-celular button[aria-pressed="true"] {
-        color: #ffd54f;
-        border-top-color: #ffd54f;
+        color: #ffffff;
+        border-top-color: #9a9aab;
     }
     /* MAPA: a coluna some (o mapa fica com a tela toda). */
     body[data-celular-vista="mapa"] #chat {
@@ -69,8 +69,9 @@
         --tamanho-espaco: 34px;
         left: 50%;
         max-width: calc(100vw - 8px);
-        bottom: calc(var(--altura-barra-celular) + 6px);
-        gap: 2px; /* (9 x 34 + o botão de ocultar de 18 + os vãos = 350 px: cabe em 360) */
+        --pe-da-barra: calc(var(--altura-barra-celular) + 6px);
+        --pe-da-barra-oculta: var(--altura-barra-celular); /* (oculta: a aba encosta na barra de baixo) */
+        gap: 2px; /* (9 x 34 + os vãos e as bordas = 330 px: cabe em 360) */
         padding: 3px;
     }
     body:not([data-celular-vista="mapa"]) #acesso-rapido {
@@ -79,12 +80,9 @@
     .acesso-rapido-nome {
         font-size: 8px;
     }
-    #acesso-rapido-alternar {
-        width: 18px;
-    }
-    /* O AVISO curto sobe para cima da barra de acesso rápido (34 px + 8 de bordas e folga). */
+    /* O AVISO curto sobe para cima da barra de acesso rápido e da aba de ocultar (34 px + 18 da aba + bordas e folga). */
     #aviso {
-        bottom: calc(var(--altura-barra-celular) + 56px);
+        bottom: calc(var(--altura-barra-celular) + 74px);
     }
     /* A janela da NOTA cobre a tela (acima da barra). */
     #nota-janela-painel {
@@ -95,5 +93,8 @@
         min-height: 0;
         border-radius: 0;
         border: 0;
+    }
+    #nota-janela-redimensionar {
+        display: none; /* (no celular a nota cobre a tela: não há o que redimensionar) */
     }
 }

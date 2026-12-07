@@ -1,18 +1,21 @@
 /* A janela da ficha, segunda parte: FIXAR várias janelas, a DIVISÓRIA, os CARTÕES e o layout de CELULAR. (Trecho contíguo do antigo editorFicha.css, dividido em 17/11/2026: o bloco de celular precisa ficar por último.) */
 /* ===== FIXAR (várias janelas de ficha) ===== */
-/* O botão "Fixar" é DOURADO e o primeiro da barra de cima, para ser bem óbvio. Fixado, vira cheio (dourado com letra escura) e a janela ganha uma borda dourada. */
+/* O botão "Fixar" é só o ALFINETE (desde 06/12/2026), quadrado como o minimizar, DOURADO e o primeiro da barra de cima. Fixado, vira cheio (dourado com o alfinete escuro) e a janela
+   ganha uma borda dourada. */
 #editor-ficha-ferramentas #editor-ficha-fixar {
-    padding: 0 12px;
-    border-color: #ffd54f;
-    color: #ffd54f;
+    width: 30px;
+    padding: 0;
+    font-size: 13px;
+    border-color: #4a4a58;
+    color: inherit;
     font-weight: 600;
 }
 #editor-ficha-ferramentas #editor-ficha-fixar:hover {
     background: #3a3520;
 }
 #editor-ficha-ferramentas #editor-ficha-fixar[aria-pressed="true"] {
-    background: #ffd54f;
-    color: #1d1d23;
+    background: #454556;
+    color: #ffffff;
 }
 
 /* ===== A DIVISÓRIA entre o texto e o painel de variáveis e rolagens ===== */
@@ -38,7 +41,7 @@
 }
 #editor-ficha-divisoria:hover::before {
     height: 80px;
-    background: #ffd54f;
+    background: #9a9aab;
 }
 .divisoria-rotulo {
     display: none;
@@ -54,7 +57,7 @@
     width: 28px;
     margin-left: 10px;
     background: #2f2f3a;
-    border: 1px solid #ffd54f;
+    border: 1px solid #9a9aab;
     border-radius: 6px;
     cursor: pointer;
 }
@@ -72,7 +75,7 @@
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 /* Janela estreita: o painel vai para baixo do texto (coluna) e não há divisória para arrastar. */
 @media (max-width: 700px) {
@@ -182,6 +185,12 @@
         box-shadow: none;
         cursor: auto;
     }
+    /* Os ícones dos tokens acompanham o padding e o topo maiores do celular (36 + 8 + 32). */
+    #editor-ficha-painel {
+        --ficha-tokens-topo: 10px;
+        --ficha-tokens-esquerda: 12px;
+        --ficha-tokens-altura: 76px;
+    }
     /* Botões de TOQUE: maiores que os do desktop. */
     #editor-ficha-ferramentas button {
         height: 36px;
@@ -223,11 +232,7 @@
     }
 }
 
-/* AVISO EM VERMELHO (pedido do dono, 17/11/2026): a ficha é única (tem recursos) mas há vários tokens ligados a ela. A etiqueta do tipo e a linha embaixo do nome ficam vermelhas. */
-#editor-ficha-tipo.com-erro {
-    color: #fff;
-    background: #b3261e;
-}
+/* AVISO EM VERMELHO (pedido do dono, 17/11/2026): a ficha é única (tem recursos) mas há vários tokens ligados a ela. A linha embaixo do nome fica vermelha (a etiqueta do tipo saiu em 06/12/2026). */
 #editor-ficha-aviso-unica {
     margin: 4px 0 0;
     padding: 4px 8px;

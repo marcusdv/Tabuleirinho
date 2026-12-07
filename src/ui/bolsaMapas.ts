@@ -25,6 +25,8 @@ export interface OpcoesBolsaMapas {
     jogadoresNoMapa(idDoMapa: string): { nome: string; semPermissao: boolean }[];
     /** Os jogadores que o mestre conhece (para a lista do menu "Quem vê"). */
     jogadoresConhecidos(): { usuario: string; nome: string }[];
+    /** MODO DE TESTE (sem servidor): o endereço do mapa de exemplo que está na mesa, para a aba mostrar o cartão dele (null = nenhum). */
+    mapaDeTeste?(): string | null;
 }
 
 export interface BolsaMapas {
@@ -221,6 +223,50 @@ export function criarBolsaMapas(opcoes: OpcoesBolsaMapas): BolsaMapas {
         document.addEventListener("pointerdown", fecharAoApertarFora, true);
     }
 
+    /** O selo "Atual" (o mapa que está à vista agora). */
+    function seloAtual(): HTMLElement {
+        const selo = document.createElement("span");
+        selo.className = "bolsa-mapa-selo";
+        selo.textContent = "Atual";
+        return selo;
+    }
+
+    /** O MAPA DE EXEMPLO do modo de teste (5º ajuste de 06/12/2026, pedido do dono: "o mapa que temos no site para testes em aba mapas"). Sem servidor não há biblioteca:
+     *  o cartão mostra o mapa que está na mesa (MAPA_INICIAL, de public/), no mesmo formato dos cartões online, com o selo "Atual" e o ⚙ do tabuleiro. */
+    function criarCartaoDeTeste(url: string): HTMLLIElement {
+        const item = document.createElement("li");
+        item.className = "bolsa-mapa atual bolsa-mapa-teste";
+        const miniatura = document.createElement("img");
+        miniatura.className = "bolsa-mapa-miniatura";
+        miniatura.alt = "";
+        miniatura.decoding = "async";
+        miniatura.draggable = false;
+        miniatura.src = url; // (a imagem do próprio site: não precisa de miniatura gerada)
+        const capa = document.createElement("div");
+        capa.className = "bolsa-mapa-capa";
+        capa.append(miniatura, seloAtual());
+        const nome = document.createElement("span");
+        nome.className = "bolsa-mapa-nome";
+        nome.textContent = "Caverna (mapa de exemplo)";
+        const info = document.createElement("span");
+        info.className = "bolsa-mapa-info";
+        info.textContent = "Modo de teste";
+        // (o tamanho em pixels aparece quando a imagem chega)
+        miniatura.addEventListener("load", () => (info.textContent = `${miniatura.naturalWidth}×${miniatura.naturalHeight} px · modo de teste`), { once: true });
+        const acoes = document.createElement("div");
+        acoes.className = "bolsa-mapa-acoes";
+        const configurar = document.createElement("button");
+        configurar.type = "button";
+        configurar.className = "bolsa-mapa-config";
+        configurar.textContent = "⚙";
+        configurar.title = "Configurar o tabuleiro (colunas, linhas, mapa de fundo, grade)";
+        configurar.setAttribute("aria-label", "Configurar o tabuleiro");
+        configurar.addEventListener("click", () => abrirJanela(null));
+        acoes.append(configurar);
+        item.append(capa, nome, info, acoes);
+        return item;
+    }
+
     function criarLinha(mapa: RegistroDeMapa, ehMestre: boolean): HTMLLIElement {
         const atual = estado.mapaId === mapa.id;
         const item = document.createElement("li");
@@ -236,7 +282,12 @@ export function criarBolsaMapas(opcoes: OpcoesBolsaMapas): BolsaMapas {
             miniatura.draggable = false;
             miniatura.style.aspectRatio = `${mapa.largura} / ${mapa.altura}`;
             pedirMiniatura(mapa.id, miniatura);
-            item.append(miniatura);
+            // A CAPA (06/12/2026): a miniatura numa moldura própria; o selo "Atual" fica POR CIMA dela, no canto (para quem não vê miniatura, ele continua na linha dos botões).
+            const capa = document.createElement("div");
+            capa.className = "bolsa-mapa-capa";
+            capa.append(miniatura);
+            if (atual) capa.append(seloAtual());
+            item.append(capa);
         }
 
         const nome = document.createElement("span");
@@ -256,10 +307,7 @@ export function criarBolsaMapas(opcoes: OpcoesBolsaMapas): BolsaMapas {
         const acoes = document.createElement("div");
         acoes.className = "bolsa-mapa-acoes";
         if (atual) {
-            const selo = document.createElement("span");
-            selo.className = "bolsa-mapa-selo";
-            selo.textContent = "Atual";
-            acoes.append(selo);
+            if (!ehMestre) acoes.append(seloAtual());
         } else if (ehMestre) {
             const usar = document.createElement("button");
             usar.type = "button";
@@ -330,12 +378,14 @@ export function criarBolsaMapas(opcoes: OpcoesBolsaMapas): BolsaMapas {
         botaoConfigurar.hidden = online; // (online, a configuração abre pelo ⚙ de cada mapa; sem servidor há um tabuleiro só)
         if (mapaDaJanela !== null && !estado.mapas.some((m) => m.id === mapaDaJanela?.id)) fecharJanela(); // (o mapa foi apagado)
         atualizarJanela();
-        lista.hidden = !online;
+        // (sem servidor, a lista só aparece no MODO DE TESTE, com o mapa de exemplo: `opcoes.mapaDeTeste`)
+        const mapaDeTeste = !online && estado.mestre ? (opcoes.mapaDeTeste?.() ?? null) : null;
+        lista.hidden = !online && !mapaDeTeste;
         campoBusca.hidden = !online || estado.mapas.length === 0; // (a pesquisa só faz sentido com mapas na biblioteca)
         explicacao.hidden = false;
         if (!online) {
             explicacao.textContent = 'Os mapas compartilhados ficam no servidor: abra o jogo no modo online (?online) para enviar mapas e escolher o de todos. Neste modo, "Escolher mapa" (na janela do tabuleiro) troca o mapa só nesta aba.';
-            lista.replaceChildren();
+            lista.replaceChildren(...(mapaDeTeste ? [criarCartaoDeTeste(mapaDeTeste)] : []));
             return;
         }
         const busca = normalizar(campoBusca.value.trim());

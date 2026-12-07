@@ -13,7 +13,7 @@
 }
 .seletor-cor-botao:hover,
 .seletor-cor-botao[aria-expanded="true"] {
-    border-color: #ffd54f;
+    border-color: #6a6a7a;
 }
 .seletor-cor-cara {
     /* a cor sobre um XADREZ: a transparência escolhida aparece */
@@ -135,7 +135,7 @@
 }
 .seletor-cor-codigo:focus {
     outline: none;
-    border-color: #ffd54f;
+    border-color: #9a9aab;
 }
 /* O botão em cada lugar: a barra de cor larga é o padrão (bolsa, editor de token, grupo e Desenho); na grade ele divide a linha com o "Auto" e no editor de status é um quadradinho. */
 .controle .seletor-cor-botao {

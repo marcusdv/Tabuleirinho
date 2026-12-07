@@ -13,7 +13,7 @@
 }
 /* Ficha ÚNICA (de jogador): o mesmo arquivo, em DOURADO e bem visível (pedido do dono, 19/11/2026; antes um selo cinza ao lado do arquivo). As fichas normais ficam com o cinza apagado. */
 .ficha .item-ficha-vinculo.unica {
-    background: #ffd54f;
+    background: rgba(200, 200, 212, 0.4); /* (06/12/2026, pedido do dono: mais claro que o cinza apagado das multi; era dourado até o dono tirar o dourado do site, 06/12/2026) */
 }
 .ficha .item-estrela {
     padding: 0 1px;
@@ -49,7 +49,7 @@
 }
 .bolsa-mapa-quem:hover,
 .bolsa-mapa-quem[aria-expanded="true"] {
-    border-color: #ffd54f;
+    border-color: #6a6a7a;
 }
 
 /* ===== AS MARCAS DO TOPO DO CARTÃO DA FICHA, em posições FIXAS (pedido do dono, 17/11/2026): o selo de ficha única e o ⚠ à esquerda, a ESTRELA sempre no centro e os GRUPOS à direita. ===== */
@@ -165,7 +165,7 @@
 }
 .bolsa-mapa-config:hover {
     background: #3b3b49;
-    color: #ffd54f;
+    color: #ffffff;
 }
 #mapas-tabuleiro-grade h2 {
     margin: 0 0 6px;
@@ -231,6 +231,21 @@
 .bolsa-doc .item-marcas {
     grid-row: 3;
 }
+/* A ESTRELA no CANTO SUPERIOR ESQUERDO do token e da ficha (4º ajuste de 06/12/2026, pedido do dono): fora da linha das marcas, que fica só com os GRUPOS (e, no token,
+   o tamanho e o arquivo da ficha), CENTRALIZADA embaixo do nome. O item já é `position: relative` (bolsaAbas.css). */
+/* A linha das marcas (o arquivo da ficha, os GRUPOS, o aviso "!" e, na bolsona, o tamanho) é uma fileira CENTRALIZADA embaixo do nome: o CONJUNTO fica sempre no meio,
+   tenha só a ficha, só os grupos ou os dois (5º ajuste de 06/12/2026, pedido do dono; antes, numa grade de 3 colunas, só os grupos ficavam no meio). A estrela fica fora,
+   no canto (abaixo). */
+#bolsa .item-estrela-canto {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    z-index: 1;
+}
+#bolsa.expandida .item-estrela-canto {
+    top: 4px;
+    left: 4px;
+}
 /* O nome da ficha: até 3 linhas (o resto vai na dica), para os tokens de cima sempre terem lugar. */
 .bolsa-doc .bolsa-doc-nome {
     max-height: 3.6em;
@@ -255,7 +270,7 @@
 
 /* SELEÇÃO NA BOLSINHA bem mais FINA (06/12/2026, pedido do dono): 1 px no token e na ficha (na bolsona continua a de sempre). */
 #bolsa:not(.expandida) .ficha.selecionada .disco {
-    box-shadow: 0 0 0 1px #ffd54f;
+    box-shadow: 0 0 0 1px #9a9aab;
 }
 #bolsa:not(.expandida) .bolsa-doc.selecionada {
     outline-width: 1px;

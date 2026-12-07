@@ -1,7 +1,7 @@
 // Teste e2e: FICHAS FIXADAS E VÁRIAS JANELAS (modo LOCAL, na tela). Rodar: npm run test:e2e -- fichas-fixar   (precisa do `npm run dev`)
 // (Se o Vite só escutar em IPv6, use URL_TESTE=http://localhost:5173/ )
 //
-// O que confere: o botão "📌 Fixar" deixa a janela fixada; abrir outra ficha NÃO a fecha (abre numa janela nova); há no MÁXIMO 5 fixadas (a 6ª é recusada com um aviso) mais UMA janela solta; o ✕, o Fechar e o
+// O que confere: o botão do ALFINETE (era "📌 Fixar") deixa a janela fixada; abrir outra ficha NÃO a fecha (abre numa janela nova); há no MÁXIMO 5 fixadas (a 6ª é recusada com um aviso) mais UMA janela solta; o ✕, o Fechar e o
 // Esc de uma fixada só a MINIMIZAM (para fechar de verdade, solta-se com "Fixada"); a barrinha minimizada BATE NAS 4 PAREDES da tela; duplo clique na barra de cima minimiza e expande, e a barrinha fica no
 // canto superior esquerdo da ficha; a divisória do painel arrasta, esconde e volta; trocar a ficha da janela SOLTA com alterações não
 // salvas PERGUNTA antes (cancelar, descartar, ou salvar e abrir). NÃO confere a volta depois de recarregar (no modo local as fichas se perdem ao recarregar; isso é testado à mão, com as fichas de exemplo).
@@ -42,7 +42,7 @@ const pegar = async (indice) => {
 await abrirDoc(0);
 await p.locator("#editor-ficha-fixar").first().click();
 let a = await abertas();
-ok("1a) 'Fixar' deixa a janela fixada, com o botão dizendo 'Fixada'", a.length === 1 && a[0].fixada && /Fixada/.test(await p.locator("#editor-ficha-fixar").first().textContent()));
+ok("1a) o alfinete deixa a janela fixada (o botão é só o ícone: o estado está no aria-pressed e no aria-label)", a.length === 1 && a[0].fixada && (await p.locator("#editor-ficha-fixar").first().getAttribute("aria-pressed")) === "true" && /Soltar/.test(await p.locator("#editor-ficha-fixar").first().getAttribute("aria-label")));
 await abrirDoc(1);
 a = await abertas();
 ok("1b) abrir OUTRA ficha abre uma 2ª janela e mantém a fixada aberta", a.length === 2 && a.filter((j) => j.fixada).length === 1 && a[0].nome !== a[1].nome, JSON.stringify(a));

@@ -64,6 +64,15 @@ export async function abrirPagina(p, consulta = "", { ordemPadrao = false, mante
             }
         });
     }
+    // Os FILTROS da bolsinha começam OCULTOS na primeira visita (06/12/2026), mas os testes foram escritos com eles à vista: sem escolha guardada, os testes os deixam à vista.
+    // (Só quando não há escolha: um teste que esconde os filtros e recarrega continua vendo o que escolheu.)
+    await p.addInitScript(() => {
+        try {
+            if (localStorage.getItem("tabuleirinho.bolsa.filtrosOcultos") === null) localStorage.setItem("tabuleirinho.bolsa.filtrosOcultos", "0");
+        } catch {
+            /* sem armazenamento */
+        }
+    });
     await p.route("**/images/maps/*.png", (rota) => rota.fulfill({ status: 200, contentType: "image/png", body: MAPA_DE_TESTE }));
     await p.goto(URL_SITE + consulta); // `consulta` = o que vem depois do endereço, ex.: "?online&nome=Ana" (modo online)
     await p.waitForFunction(() => window.__tabuleirinho?.pronto === true, null, { timeout: 30000 });

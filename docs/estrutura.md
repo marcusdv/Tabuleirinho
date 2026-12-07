@@ -66,12 +66,12 @@ ui/
   modalAcao.ts        o modal do cálculo de uma ação ("Dano em <token>", valor ou dados)
   modalAcoes.ts       o modal "Ações dos tokens" (criar e excluir ações da mesa)
   editorFicha.ts      a janela da ficha (arrastável, minimizável): nome, páginas, texto colorido, painel de variáveis/recursos/rolagens, tipo da ficha, salvar com versão e conflito
-  infoTipoFicha.ts    a "telinha" que explica o tipo da ficha (Token Único × Multi Tokens), aberta pela etiqueta no alto da janela da ficha
   ajudaFichas.ts      a janela "Instruções" das fichas (variáveis, recursos, rolagens, páginas, formatação, tipos de ficha, status), aberta pelo botão da aba Fichas
   confirmar.ts        a caixa de confirmar do jogo, no lugar da do navegador ("Excluir token?", "Fechar sem salvar?")
   aviso.ts            o cartão curto do canto de baixo (com botão de ação opcional: "Desfazer", "Editar token")
   lateral.ts          as abas "Chat" e "Bolsa" da coluna da direita (e o contador de mensagens não lidas); avisa a troca de aba (`aoMudarAba`)
   notas.ts            a subaba NOTAS da bolsa (a lista) e a JANELA DA NOTA (com os JOGADORES INDIVIDUAIS: Lê/Edita) (arrastável; leitura e edição em cima do papel do tipo: anotação, carta, pergaminho)
+  desenhoNota.ts      o DESENHO da nota (06/12/2026): o canvas embaixo do texto, com lápis, borracha, cor (o seletor de cor do site) e "Limpar"; os traços são guardados na nota (`TracoDaNota`, src/notas.ts)
   acessoRapido.ts     a BARRA DE ACESSO RÁPIDO (06/12/2026): 9 espaços fixos no pé do mapa com rolagens de ficha (teclas 1 a 9; Shift = de mestre), guardada no navegador por conta; CSS em css/acessoRapido.css
   celular.ts          o LAYOUT DO CELULAR (1ª etapa): a barra de baixo (Mapa / Chat / Bolsa em tela cheia) e a gaveta das ferramentas; CSS em css/celular.css
   pilha.ts            a pilha de barras da esquerda (Desenho, Área, Iniciativa e Fog: abrem PARA BAIXO e empurram as de baixo; abrir uma fecha a outra; a ORDEM é FIXA, não se arrasta mais desde 19/11/2026)
@@ -87,7 +87,9 @@ ui/
 servidor/              o servidor do jogo (Node + ws). Desde 17/11/2026 dividido por assunto: contas.ts (as CONTAS: nome + senha em scrypt, sessões por token, regra do mestre, trava de tentativas; `dados/contas.json`), condicoes.ts (a lista de condições da mesa em `dados/condicoes.json`), conexoes.ts (quem está ligado, enviar/avisar), visao.ts (a regra ÚNICA de "quem vê o quê": o que cada conexão recebe e pode fazer; todo aviso que depende de quem recebe passa por aqui), cenas.ts (em que mapa cada um está, `comCenaDe`, e o tamanho e a grade de cada cena em `dados/cenas.json`), preferencias.ts (favoritos por usuário em `dados/usuarios.json`), fila.ts (a fila de gravação), migracoes.ts (o `formato` de cada arquivo de dados e as conversões, num lugar só), backup.ts (o .zip da campanha), notas.ts (as NOTAS: `dados/notas/<id>.json` e quem recebe cada uma); e servidor.ts (os pedidos), dados.ts (as fichas e os tokens em arquivos JSON), mapas.ts (a biblioteca de mapas: tipo e pixels lidos dos bytes, limites, arquivos em dados/mapas/) e o tsconfig próprio; importa o código compartilhado de src/
 dados/                 a pasta do DONO DO SERVIDOR (fichas/, tokens/, pecas/, grupos/ e o arquivo mesa.json): as PASTAS vão no git e no pacote, o CONTEÚDO nunca (ver .gitignore e "Fichas = DOCUMENTOS")
 vite.config.ts        no desenvolvimento, o Vite repassa /ws ao servidor
+scripts/gerar-icone.mjs  `npm run icone`: gera o ÍCONE do site (aba e favoritos), `public/icone.png`, a partir de `scripts/icone-original.png` (a imagem do dono) (quadrado e ampliado sem borrar a pixel art)
 public/images/condicoes/   ícones PNG 256×256 das condições (o nome do arquivo é o id da condição)
+public/fontes/         as FONTES DAS NOTAS (06/12/2026; uma pasta por família, com a licença OFL de cada uma). O `@font-face` de cada uma fica em `src/css/fontesNotas.css` e a lista que a nota aceita em `FONTES_DE_NOTA` (src/notas.ts): para pôr uma fonte nova, os três lugares
 assets-originais/condicoes/ originais 1024×1024 dos ícones (backup; não é servido nem entra no build)
 ```
 O HTML da barra, dos menus e dos balões fica em `index.html` (~850 linhas) e o CSS em `src/css/*.css`, importado por `src/estilos.css` (**o texto antigo deste arquivo que diz "CSS no index.html" fala de `src/css/`**; para achar uma regra: `grep -n "#id-da-coisa" src/css/*.css`) (os módulos de `ui/` só ligam os botões pelos ids).

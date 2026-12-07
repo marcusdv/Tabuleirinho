@@ -48,7 +48,7 @@
     background: rgba(154, 213, 154, 0.15);
 }
 #rede-status.offline {
-    border-color: #6b5a2a;
+    border-color: #5a5a68;
     color: #ffb74d;
 }
 #rede-status.com-aviso {
@@ -190,8 +190,8 @@
 }
 #editor-imagem-usar,
 #editor-token-salvar {
-    background: #5a4a1f;
-    border-color: #ffd54f;
+    background: #3b3b49;
+    border-color: #8a8a99;
 }
 #menu-ficha #menu-ficha-excluir,
 #menu-selecao #menu-selecao-excluir,

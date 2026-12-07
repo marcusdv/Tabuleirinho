@@ -12,7 +12,7 @@
 }
 #bolsa.alvo {
     background: rgba(70, 60, 25, 0.6);
-    box-shadow: inset 0 0 0 2px #ffd54f;
+    box-shadow: inset 0 0 0 2px #9a9aab;
 } /* "pode soltar aqui" */
 /* Cabeçalho da bolsa: o título e os botões do alto (e, expandida, o botão de fechar). */
 .bolsa-topo {
@@ -46,8 +46,8 @@
 }
 .bolsa-botao-pequeno:hover:not(:disabled) {
     background: #3b3b49;
-    border-color: #ffd54f;
-    color: #ffd54f;
+    border-color: #6a6a7a;
+    color: #ffffff;
 }
 /* "Abrir bolsa" (abre a tela cheia): um botão de TEXTO (dourado, para se notar). Na bolsa do canto fica no PÉ dela, numa barra fina de largura total, fora da linha das abas e dos filtros. */
 #bolsa-gerenciar {
@@ -56,8 +56,8 @@
     padding: 0 12px;
     font-size: 12px;
     font-weight: 600;
-    color: #ffd54f;
-    border-color: #6b5a2a;
+    color: inherit;
+    border-color: #4a4a58;
     white-space: nowrap;
 }
 #bolsa:not(.expandida) #bolsa-gerenciar {
@@ -110,15 +110,15 @@
     align-items: center;
     justify-content: center;
     font-size: 16px;
-    color: #ffd54f;
+    color: inherit;
     background: #2f2f3a;
-    border: 1px solid #6b5a2a;
+    border: 1px solid #4a4a58;
     border-radius: 6px;
     cursor: pointer;
 }
 #bolsa-filtros-botao:hover {
     background: #3b3b49;
-    border-color: #ffd54f;
+    border-color: #6a6a7a;
 }
 #bolsa-filtros-botao[aria-pressed="false"] {
     color: #9a9aa8;
@@ -276,7 +276,7 @@
     margin-bottom: 4px;
 }
 #bolsa.expandida .ficha.selecionada .disco {
-    box-shadow: 0 0 0 4px #ffd54f;
+    box-shadow: 0 0 0 4px #9a9aab;
 }
 #bolsa.expandida .ficha small {
     font-size: 12px;
@@ -284,10 +284,40 @@
 
 /* Criar token (só na bolsa expandida) */
 #bolsa-criar h3 {
-    margin: 0 0 4px;
+    margin: 0;
     font-size: 15px;
     font-weight: 600;
     color: #e6e6ea;
+}
+/* O cabeçalho "Criar token" com a SETA de recolher (o padrão dos painéis: o mesmo botão do #dados-alternar e do #desenho-alternar; o cabeçalho inteiro alterna). */
+#bolsa-criar-cabecalho {
+    justify-content: flex-start; /* a seta logo DEPOIS do texto (o .cabecalho geral põe o botão na ponta) */
+    gap: 10px;
+    margin-bottom: 4px;
+    cursor: pointer;
+}
+#bolsa-criar-cabecalho:hover h3 {
+    color: #ffffff;
+}
+#bolsa-criar-alternar {
+    width: 26px;
+    height: 26px;
+    border: 1px solid #4a4a58;
+    border-radius: 6px;
+    background: #2f2f3a;
+    color: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+#bolsa-criar-alternar:hover {
+    background: #3b3b49;
+}
+#bolsa-criar-alternar .seta {
+    --giro: 45deg; /* aberta, com a criação embaixo: ▾ */
+}
+#bolsa-criar-alternar.recolhido .seta {
+    --giro: 135deg; /* recolhida: ‹ */
 }
 .bolsa-rotulo {
     margin: 12px 0 6px;
@@ -348,7 +378,7 @@
 #editor-token-ficha[aria-expanded="true"],
 #editor-token-ficha-busca:focus {
     outline: none;
-    border-color: #ffd54f;
+    border-color: #9a9aab;
 }
 #editor-token-ficha-painel {
     margin-top: 4px;
@@ -380,7 +410,7 @@
     background: #3b3b49;
 }
 #editor-token-ficha-lista li[aria-selected="true"] {
-    color: #ffd54f;
+    color: #e8e8f0;
     font-weight: 600;
 }
 /* Ficha única que já tem outro token: apagada (a dica diz o motivo). */
@@ -399,16 +429,14 @@
 /* O selinho "tem ficha" no canto inferior esquerdo da fichinha do token (a estrela fica em cima e os grupos à direita). */
 /* A LINHA DE CIMA da fichinha (pedido do dono): tudo no mesmo nível, meio a cavalo na borda de cima. À ESQUERDA o marcador "tem ficha" (▤) do token ou "Ficha Token Único" (①) do documento; NO MEIO a
    estrela de favorito; À DIREITA as bolinhas de grupo (no máximo 3). */
-.ficha .item-ficha-vinculo,
-.bolsa-doc .item-unica {
+.ficha .item-ficha-vinculo {
     flex: none;
     font-size: 12px;
     line-height: 12px;
-    color: #ffd54f;
+    color: #e8e8f0;
     pointer-events: none;
 }
-#bolsa.expandida .ficha .item-ficha-vinculo,
-#bolsa.expandida .bolsa-doc .item-unica {
+#bolsa.expandida .ficha .item-ficha-vinculo {
     font-size: 16px;
     line-height: 16px;
 }
@@ -430,7 +458,7 @@
 #bolsa-mapas-busca:focus,
 #editor-token-nome:focus {
     outline: none;
-    border-color: #ffd54f;
+    border-color: #9a9aab;
 }
 #bolsa-imagem,
 .linha-imagem {
@@ -466,8 +494,8 @@
     background: #3b3b49;
 }
 .botao-tamanho.ativo {
-    background: #5a4a1f;
-    border-color: #ffd54f;
+    background: #454556;
+    border-color: #9a9aab;
 }
 #bolsa-amostras,
 #bolsa-amostras-borda {
@@ -508,10 +536,12 @@
 
 /* A ABA STATUS (só do mestre e só na bolsa em TELA CHEIA, como a Condições; o que ela ESCONDE está em estados.css): a prévia das barras à esquerda (largura fixa) e o
    editor de status à direita, que ocupa a altura da aba e rola a tabela por dentro. */
-#bolsa-aba-status {
-    display: none; /* só existe na bolsa em TELA CHEIA */
+#bolsa-aba-status,
+#bolsa-aba-jogadores {
+    display: none; /* só existem na bolsa em TELA CHEIA (a aba CONTAS também, desde 06/12/2026: pedido do dono) */
 }
-#bolsa.expandida #bolsa-aba-status {
+#bolsa.expandida #bolsa-aba-status,
+#bolsa.expandida #bolsa-aba-jogadores {
     display: block;
 }
 #bolsa-status-aba {

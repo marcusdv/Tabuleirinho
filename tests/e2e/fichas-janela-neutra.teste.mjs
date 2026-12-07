@@ -47,7 +47,7 @@ let pn = await caixa("#editor-ficha-painel");
 ok("1c) pela BORDA/folga esquerda da janela (o espaço entre a margem e o campo do nome)", await moveu({ x: pn.x + 8, y: pn.y + pn.height / 2 }));
 pn = await caixa("#editor-ficha-painel");
 ok("1d) pela folga de BAIXO da janela (embaixo do rodapé)", await moveu({ x: pn.x + pn.width / 2 - 100, y: pn.y + pn.height - 5 }));
-ok("1e) pelo contador de caracteres do rodapé", await moveu(meio(await caixa("#editor-ficha-contagem"))));
+{ const r = await caixa("#editor-ficha-rodape"); ok("1e) pelo espaço vazio do rodapé (à esquerda; o contador de caracteres que ficava ali saiu em 06/12/2026)", await moveu({ x: r.x + 6, y: r.y + r.height / 2 })); }
 ok("1f) o título de uma caixa do painel lateral é um BOTÃO (recolhe a caixa) e NÃO arrasta", await moveu(meio(await caixa("#editor-ficha-assistente h4")), false));
 ok("1g) pelo item de uma variável da lista", await moveu(meio(await caixa("#editor-ficha-variaveis li"))));
 ok("1h) o item de uma ROLAGEM da lista NÃO arrasta (ele é clicável: rola)", await moveu(meio(await caixa("#editor-ficha-rolagens li")), false));

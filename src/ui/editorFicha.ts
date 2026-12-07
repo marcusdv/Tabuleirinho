@@ -34,7 +34,8 @@
 // =====================================================================
 
 import { abrirMenuDeRolagem } from "./menuRolagem";
-import { DURACAO_CARTAO_MS, MAX_ABAS_FICHA, MAX_CARACTERES_NOME_ABA_FICHA, MAX_CARACTERES_NOME_FICHA, MAX_CARACTERES_TEXTO_FICHA, MAX_FICHAS_FIXADAS } from "../config";
+import { pintarDisco } from "./aparenciaToken";
+import { DURACAO_CARTAO_MS, MAX_ABAS_FICHA, MAX_ICONES_TOKENS_NA_FICHA, MAX_CARACTERES_NOME_ABA_FICHA, MAX_CARACTERES_NOME_FICHA, MAX_CARACTERES_TEXTO_FICHA, MAX_FICHAS_FIXADAS } from "../config";
 import { limitar } from "../coordenadas";
 import {
     abasIguais,
@@ -118,6 +119,10 @@ export interface EditorFicha {
     fichaExcluida(id: number): void;
     /** O servidor recusou por outro motivo (ou a conexão caiu): mostra o motivo e libera o botão Salvar. */
     recusada(motivo: string): void;
+    /** Os TOKENS mudaram (criado, excluído, ligado ou desligado de uma ficha, imagem ou cor nova): as janelas refazem a fileira de ícones dos tokens da ficha, ao lado do nome. */
+    tokensMudaram(): void;
+    /** O PAPEL desta pessoa mudou (chegou do servidor que ela é mestre, ou deixou de ser): as janelas abertas conferem de novo se ela pode EDITAR ou só ler. */
+    papelMudou(): void;
 }
 
 /** Onde uma janela FIXADA estava (guardado no navegador para ela voltar igual depois de recarregar). */
@@ -147,6 +152,8 @@ interface JanelaFicha {
     conflito: EditorFicha["conflito"];
     fichaExcluida: EditorFicha["fichaExcluida"];
     recusada: EditorFicha["recusada"];
+    tokensMudaram: EditorFicha["tokensMudaram"];
+    papelMudou: EditorFicha["papelMudou"];
 }
 
 /** O que o GERENTE dá a cada janela para ela avisar o que acontece (e perguntar o que só ele sabe). */
@@ -176,8 +183,8 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
     const campoNome = pegar<HTMLInputElement>("editor-ficha-nome");
     const campoTexto = pegar<HTMLTextAreaElement>("editor-ficha-texto");
     const avisoUnica = pegar("editor-ficha-aviso-unica"); // o aviso VERMELHO: ficha única com vários tokens ligados
+    const fileiraDeTokens = pegar("editor-ficha-tokens"); // os ÍCONES dos tokens ligados a esta ficha, à esquerda do nome (some se não há nenhum)
     const rotuloNaoSalvo = pegar("editor-ficha-nao-salvo"); // "alterações não salvas" (só aparece quando há; a versão da ficha não é mais mostrada no alto)
-    const contagem = pegar("editor-ficha-contagem");
     const aviso = pegar("editor-ficha-aviso");
     const caixaConflito = pegar("editor-ficha-conflito");
     const textoConflito = pegar("editor-ficha-conflito-texto");
@@ -191,11 +198,8 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
     const listaMudam = pegar("editor-ficha-mudam");
     const semMudam = pegar("editor-ficha-sem-mudam");
     const semVariaveis = pegar("editor-ficha-sem-variaveis");
-    const etiquetaDoTipo = pegar("editor-ficha-tipo"); // "Ficha Token Único" (tem recursos: um token só) ou "Ficha Multi Tokens" (sem recursos: vários tokens)
     const semRolagens = pegar("editor-ficha-sem-rolagens");
     const botaoX = pegar<HTMLButtonElement>("editor-ficha-x");
-    const botaoFonteMenos = pegar<HTMLButtonElement>("editor-ficha-fonte-menos");
-    const botaoFonteMais = pegar<HTMLButtonElement>("editor-ficha-fonte-mais");
     const alcaRedimensionar = pegar("editor-ficha-redimensionar");
     const camadaCores = pegar("editor-ficha-cores");
     const listaAbas = pegar("editor-ficha-abas-lista");
@@ -273,13 +277,9 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         });
     }
 
-    // --- Tamanho da LETRA (botões A− e A+) e da JANELA (alça do canto): as duas escolhas ficam guardadas no navegador, valem para todas as fichas ---
+    // --- Tamanho da JANELA (alça do canto): fica guardado no navegador e vale para todas as fichas. (A letra tem tamanho FIXO: os botões A− e A+ saíram em 06/12/2026, pedido do dono.) ---
 
-    const CHAVE_FONTE = "tabuleirinho.ficha.fonte";
     const CHAVE_TAMANHO = "tabuleirinho.ficha.tamanho"; // "largura,altura" em pixels
-    const FONTE_PADRAO = 15; // px (era 13: as fichas passaram a abrir com letra e janela um pouco maiores)
-    const FONTE_MIN = 10;
-    const FONTE_MAX = 28;
     const LARGURA_MIN_JANELA = 520; // (o mesmo do min-width do CSS)
     const ALTURA_MIN_JANELA = 360;
 
@@ -297,26 +297,6 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
             /* sem armazenamento: tudo bem */
         }
     }
-
-    const fonteGuardada = Number(lerTexto(CHAVE_FONTE));
-    let fonte = Number.isInteger(fonteGuardada) && fonteGuardada >= FONTE_MIN && fonteGuardada <= FONTE_MAX ? fonteGuardada : FONTE_PADRAO;
-
-    /** Aplica a letra: a variável CSS vale para o campo E para a camada de cores (têm de ter SEMPRE a mesma fonte, senão desalinham). */
-    function aplicarFonte(): void {
-        painel.style.setProperty("--fonte-ficha", `${fonte}px`);
-        botaoFonteMenos.disabled = fonte <= FONTE_MIN;
-        botaoFonteMais.disabled = fonte >= FONTE_MAX;
-        camadaCores.scrollTop = campoTexto.scrollTop; // (a letra mudou o tamanho do texto: as duas camadas continuam alinhadas)
-        agendarBarraDeRolagem();
-    }
-    function mudarFonte(passo: number): void {
-        fonte = limitar(fonte + passo, FONTE_MIN, FONTE_MAX);
-        guardarTexto(CHAVE_FONTE, String(fonte));
-        aplicarFonte();
-    }
-    botaoFonteMenos.addEventListener("click", () => mudarFonte(-1));
-    botaoFonteMais.addEventListener("click", () => mudarFonte(1));
-    aplicarFonte();
 
     /** Dá à janela este tamanho, sem deixar ficar menor que o mínimo nem passar da borda da tela (a partir de onde ela está). */
     function dimensionar(largura: number, altura: number): void {
@@ -497,6 +477,22 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         return normalizarNomeFicha(base.id, campoNome.value) !== base.nome || abas === null || !abasIguais(abas, base.abas);
     }
 
+    /**
+     * O LIMITE DE CARACTERES ALCANÇADO (06/12/2026, pedido do dono: o contador "N/25000" do rodapé saiu): quando o texto chega ao limite, o aviso do rodapé diz isso em vermelho.
+     * Dois momentos: ao TENTAR escrever com o campo já cheio (o navegador não deixa entrar nada, e sem o aviso a pessoa não saberia por quê) e quando uma colagem é CORTADA no limite.
+     */
+    function avisarLimiteDeTexto(): void {
+        mostrarAviso(`Limite de ${MAX_CARACTERES_TEXTO_FICHA.toLocaleString("pt-BR")} caracteres alcançado (somando todas as páginas da ficha).`, true);
+    }
+    campoTexto.addEventListener("beforeinput", (e) => {
+        if (!e.inputType.startsWith("insert")) return; // (apagar sempre pode)
+        const semSelecao = campoTexto.selectionStart === campoTexto.selectionEnd;
+        if (semSelecao && campoTexto.value.length >= campoTexto.maxLength) avisarLimiteDeTexto();
+    });
+    campoTexto.addEventListener("input", () => {
+        if (campoTexto.value.length >= campoTexto.maxLength) avisarLimiteDeTexto();
+    });
+
     /** O limite de caracteres é a SOMA das abas: o campo desta aba só aceita o que sobra depois dos textos das outras. */
     function ajustarLimiteDoCampo(): void {
         const dasOutras = tamanhoDoTextoDasAbas(rascunho) - (rascunho[abaAtual]?.texto.length ?? 0);
@@ -507,7 +503,6 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         if (!base) return;
         rotuloNaoSalvo.textContent = sujo() ? "alterações não salvas" : "";
         painel.dataset.versao = String(base.versao); // (não aparece na tela: só serve para os testes conferirem em que versão o editor está)
-        contagem.textContent = `${tamanhoDoTextoDasAbas(rascunho)}/${MAX_CARACTERES_TEXTO_FICHA}`;
         botaoNovaAba.disabled = rascunho.length >= MAX_ABAS_FICHA;
         botaoNovaAba.title = rascunho.length >= MAX_ABAS_FICHA ? `Limite de ${MAX_ABAS_FICHA} páginas` : "Nova página";
         botaoSalvar.disabled = !sujo() || salvando || maisNova !== null || excluida;
@@ -777,20 +772,13 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         )[abaAtual]; // (variáveis da ficha toda; rolagens só desta aba)
         ultimaAnalise = analise;
         if (!previa.hidden) desenharPrevia(); // (a leitura formatada acompanha a aba aberta; precisa da análise nova para as rolagens clicáveis)
-        // O TIPO da ficha, ao vivo: com pelo menos um recurso (válido) ela é uma "Ficha Token Único"; sem recursos, uma "Ficha Multi Tokens". (A mesma regra de `fichaDeJogador`, em
-        // `estado.ts`.) Passar o mouse na etiqueta mostra o resumo; clicar abre a telinha que explica melhor (`ui/infoTipoFicha.ts`).
+        // Ficha ÚNICA (tem pelo menos um recurso válido: a mesma regra de `fichaDeJogador`, em `estado.ts`) com VÁRIOS tokens ligados (ela ganhou recursos depois de ter vários):
+        // aviso em vermelho numa linha embaixo do nome. (A etiqueta "Ficha Token Único"/"Ficha Multi Tokens" do alto saiu em 06/12/2026, pedido do dono.)
         const unica = analise.variaveis.some((v) => v.muda !== null);
-        etiquetaDoTipo.classList.toggle("unica", unica);
-        etiquetaDoTipo.textContent = unica ? "Ficha Token Único" : "Ficha Multi Tokens";
-        // Ficha única com VÁRIOS tokens ligados (ela ganhou recursos depois de ter vários): aviso em vermelho, na etiqueta e numa linha embaixo do nome.
         const quantos = base ? modelosDaFicha(base.id).length : 0;
         const demais = unica && quantos > 1;
-        etiquetaDoTipo.classList.toggle("com-erro", demais);
         avisoUnica.hidden = !demais;
         if (demais) avisoUnica.textContent = `⚠ Esta ficha é única (tem recursos), mas ${quantos} tokens estão ligados a ela. Deixe só um (clique direito na ficha, na bolsa: "Tokens da ficha").`;
-        etiquetaDoTipo.title = unica
-            ? "Tem recursos, então só pode ser usada por um único token. Ideal para jogadores, chefões e personagens especiais do mestre. Clique para saber mais."
-            : "Sem recursos, pode ser usada por vários tokens. Clique para saber mais.";
         // Duas colunas: à esquerda as variáveis FIXAS ("NOME:: valor"), à direita as que MUDAM ("NOME::mín:inicial:máx"; o ":" no valor é o que as distingue).
         const fixas = analise.variaveis.filter((v) => !v.conta.includes(":"));
         const mudam = analise.variaveis.filter((v) => v.conta.includes(":"));
@@ -918,6 +906,42 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         renderizarAbas();
         atualizarTela();
         atualizarAssistente();
+        desenharTokensDaFicha();
+    }
+
+    // --- Os ÍCONES DOS TOKENS da ficha (pedido do dono, 06/12/2026): à esquerda do nome, um disco por token ligado (como o token no mapa: a cor por baixo, a imagem por
+    // cima e a borda na cor da borda), um cobrindo um pedacinho do outro; passar o mouse mostra o nome. Mais de MAX_ICONES_TOKENS_NA_FICHA: os primeiros e um "+N".
+    // Ficha sem token ligado: a fileira some. Só se refaz quando algo mudou de verdade (a "assinatura" dos tokens), porque o main avisa a cada mudança de token. ---
+    let assinaturaDosTokens: string | null = null;
+    function desenharTokensDaFicha(): void {
+        const ligados = base ? modelosDaFicha(base.id) : [];
+        const assinatura = ligados.map((t) => `${t.id}|${t.nome}|${t.cor}|${t.corBorda}|${t.imagem ?? ""}`).join("\n");
+        if (assinatura === assinaturaDosTokens) return;
+        assinaturaDosTokens = assinatura;
+        fileiraDeTokens.hidden = ligados.length === 0;
+        // O TAMANHO (06/12/2026, pedido do dono: "bem maior, principalmente se for 1"): os discos ficam no canto de cima, da altura do topo até a linha do nome; um token sozinho
+        // ocupa essa altura toda, vários ficam um pouco menores e sobrepostos. O CSS empurra o topo e o nome para a direita conforme QUANTOS são (variáveis CSS, editorFicha.css).
+        const mostrados = Math.min(ligados.length, MAX_ICONES_TOKENS_NA_FICHA);
+        painel.classList.toggle("com-tokens", ligados.length > 0);
+        painel.classList.toggle("varios-tokens", ligados.length > 1);
+        painel.style.setProperty("--ficha-tokens-qtd", String(Math.max(1, mostrados)));
+        painel.style.setProperty("--ficha-tokens-mais", ligados.length > MAX_ICONES_TOKENS_NA_FICHA ? "1" : "0");
+        const discos: HTMLElement[] = ligados.slice(0, MAX_ICONES_TOKENS_NA_FICHA).map((t) => {
+            const disco = document.createElement("span");
+            disco.className = "disco";
+            disco.title = t.nome;
+            pintarDisco(disco, t.cor, t.corBorda, t.imagem);
+            return disco;
+        });
+        if (ligados.length > MAX_ICONES_TOKENS_NA_FICHA) {
+            const mais = document.createElement("span");
+            mais.className = "mais";
+            mais.textContent = `+${ligados.length - MAX_ICONES_TOKENS_NA_FICHA}`;
+            mais.title = ligados.slice(MAX_ICONES_TOKENS_NA_FICHA).map((t) => t.nome).join(", ");
+            discos.push(mais);
+        }
+        fileiraDeTokens.replaceChildren(...discos);
+        fileiraDeTokens.setAttribute("aria-label", ligados.length === 1 ? `Token da ficha: ${ligados[0].nome}` : `Tokens da ficha: ${ligados.map((t) => t.nome).join(", ")}`);
     }
 
     // --- As ABAS (páginas): escolher, criar, renomear (duplo clique) e excluir. Tudo mexe só no rascunho: vale ao Salvar. ---
@@ -1440,7 +1464,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
             return;
         }
         carregar(ficha, true); // (o servidor pode ter limpado o texto: a janela mostra exatamente o que ficou guardado; continua na mesma aba)
-        mostrarAviso(`Salva na versão ${ficha.versao}.`);
+        mostrarAviso("Ficha salva."); // (06/12/2026, pedido do dono: sem o número da versão; ele continua existindo por dentro, para a checagem de conflito)
         if (lerAposSalvar) {
             lerAposSalvar = false;
             mostrarPrevia(true, false);
@@ -1529,7 +1553,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
 
     function aoTeclar(e: KeyboardEvent): void {
         // Com a caixa de confirmar (ou a das instruções) aberta por cima, o Esc e as teclas são DELAS.
-        if (document.getElementById("confirmar")?.hidden === false || document.getElementById("ajuda-fichas")?.hidden === false || document.getElementById("info-tipo-ficha")?.hidden === false) return;
+        if (document.getElementById("confirmar")?.hidden === false || document.getElementById("ajuda-fichas")?.hidden === false) return;
         // A janela não é modal: com o foco FORA dela (no chat, por exemplo) estas teclas são de quem tem o foco.
         if (!janela.contains(document.activeElement)) return;
         if (e.target instanceof HTMLElement && e.target.dataset.renomeandoAba !== undefined) return; // renomeando uma aba: Enter e Esc são do campo dela
@@ -1559,7 +1583,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
                 rascunho[abaAtual].texto = campoTexto.value; // (o rascunho da aba aberta acompanha cada tecla)
                 ajustarLimiteDoCampo();
             }
-            mostrarAviso(""); // ("Salva na versão N." já não vale: a pessoa voltou a escrever)
+            mostrarAviso(""); // ("Ficha salva." já não vale: a pessoa voltou a escrever)
             atualizarTela();
             atualizarAssistente();
         });
@@ -1573,15 +1597,16 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         fixada = valor;
         painel.classList.toggle("fixada", valor);
         botaoFixar.setAttribute("aria-pressed", String(valor));
-        botaoX.title = valor ? "Minimizar a ficha (ela está fixada: para fechar de verdade, solte-a clicando em Fixada)" : "Fechar a ficha (Esc)";
-        botaoFixar.textContent = valor ? "📌 Fixada" : "📌 Fixar";
+        botaoX.title = valor ? "Minimizar a ficha (ela está fixada: para fechar de verdade, solte-a clicando no alfinete)" : "Fechar a ficha (Esc)";
+        // (O botão é só o ALFINETE desenhado, desde 06/12/2026: fixada, ele fica cheio de dourado; quem diz o estado é o aria-pressed, o title e o aria-label.)
+        botaoFixar.setAttribute("aria-label", valor ? "Soltar a ficha (está fixada)" : "Fixar a ficha");
         botaoFixar.title = valor
             ? "Ficha FIXADA: não fecha ao abrir outra ficha e o Esc só a minimiza. Clique para soltar."
             : "Fixar a ficha: ela não fecha ao abrir outra ficha, o Esc só a minimiza, e ela lembra o lugar e o tamanho";
         if (avisar) gancho.aoMudarFixacao();
     }
     botaoFixar.addEventListener("click", () => {
-        if (!fixada && gancho.quantasFixadas() >= MAX_FICHAS_FIXADAS) return mostrarAviso(`Já há ${MAX_FICHAS_FIXADAS} fichas fixadas. Solte uma delas (clicando em "Fixada") para fixar esta.`, true);
+        if (!fixada && gancho.quantasFixadas() >= MAX_FICHAS_FIXADAS) return mostrarAviso(`Já há ${MAX_FICHAS_FIXADAS} fichas fixadas. Solte uma delas (clicando no alfinete) para fixar esta.`, true);
         definirFixada(!fixada);
     });
 
@@ -1774,6 +1799,8 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
             definirMinimizada(false); // (abrir uma ficha é querer vê-la: sai da barrinha, de volta onde estava)
             // A MESMA ficha já aberta (por outro token, ou de novo pela bolsa): só traz a janela e troca o token, se veio um (carregar de novo poderia descartar o que a pessoa escreveu e ainda não salvou).
             if (base && !janela.hidden && base.id === ficha.id) {
+                // (confere de novo se esta pessoa pode editar: se a janela nasceu "só leitura" antes de o servidor dizer que ela é mestre, abrir de novo a conserta)
+                aplicarSomenteLeitura();
                 if (token) definirTokenDaAbertura(token);
                 voltarAoInicio(); // (página 1 e topo, também quando já estava aberta)
                 // O duplo clique num documento chama `abrir` DUAS vezes (o 2º clique devolve o foco ao documento da bolsa e abre de novo): a 2ª chamada não pode tirar o cursor do campo de uma ficha
@@ -1837,6 +1864,12 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         aplicarGeometria,
         valoresMudaram(id) {
             if (!janela.hidden && base?.id === id) atualizarAssistente();
+        },
+        tokensMudaram() {
+            if (!janela.hidden) desenharTokensDaFicha();
+        },
+        papelMudou() {
+            if (!janela.hidden && base) aplicarSomenteLeitura(); // (virou mestre: os botões de editar voltam; deixou de ser: a janela passa à leitura)
         },
         fichaMudou(ficha) {
             if (!base || ficha.id !== base.id) return;
@@ -2010,5 +2043,7 @@ export function criarEditorFicha(opcoes: OpcoesEditorFicha): EditorFicha {
         conflito: (ficha) => janelas.forEach((j) => j.conflito(ficha)),
         fichaExcluida: (id) => janelas.forEach((j) => j.fichaExcluida(id)),
         recusada: (motivo) => janelas.forEach((j) => j.recusada(motivo)),
+        tokensMudaram: () => janelas.forEach((j) => j.tokensMudaram()),
+        papelMudou: () => janelas.forEach((j) => j.papelMudou()),
     };
 }

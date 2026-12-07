@@ -53,6 +53,10 @@ import {
     TAMANHO_MAX_MENSAGEM_REDE,
     MAX_BYTES_MAPA,
     MAX_NIVEIS_PASTA,
+    MAX_MAPAS_PARA_DESFAZER,
+    SEGUNDOS_DESFAZER_MAPA,
+    COR_GRUPO_JOGADOR,
+    NOME_GRUPO_JOGADOR,
 } from "../src/config.ts";
 import { rolarDados } from "../src/dados.ts";
 import {
@@ -103,6 +107,7 @@ import {
     definirAcoesDaMesa,
     frasePraChatDaAcao,
     definirStatusDaMesa,
+    statusDeFabricaComJogador,
     definirGradeDaMesa,
     type GradeDaMesa,
     definirTamanhoTabuleiro,
@@ -211,7 +216,9 @@ import {
     carregarMapas,
     criarMapasDeExemplo,
     guardarMapa,
+    lerArquivoDoMapa,
     listaDeMapas,
+    restaurarMapa,
     TIPO_MIME,
 } from "./mapas.ts";
 import { enviarBackup, instrucoesDoBackup } from "./backup.ts";
@@ -224,6 +231,9 @@ import {
     esquecerFog,
     carregarFog,
     gravarFogAgora,
+    fogDoMapa,
+    restaurarFog,
+    type FogDoMapa,
 } from "./fog.ts";
 import {
     apagarDaPasta,
@@ -264,6 +274,8 @@ import {
     lembrarGradeDaCena,
     esquecerCena,
     carregarCenas,
+    restaurarCena,
+    type ConfigDaCena,
 } from "./cenas.ts";
 import {
     SEM_PERMISSAO,
@@ -928,8 +940,34 @@ let exemplosCriados = false;
 let exemploDeDadosCriado = false; // a ficha "Teste de Dados" (uma rolagem de cada dado) também tem marca própria: mesas antigas a recebem UMA vez
 let exemploDeCuraCriado = false; // a Clériga Aurora (o token que cura) tem a marca própria: mesas que já tinham os outros exemplos também a recebem, UMA vez
 let mapasDeExemploCriados = false;
+/**
+ * O grupo "Jogador" (4º ajuste de 06/12/2026): devolve o id dele (o que já existe com esse nome; numa mesa NOVA, um criado agora). Com `mesaNova`, liga também as 2 BARRAS DE FÁBRICA
+ * (Jogador e Monstro; `statusDeFabricaComJogador`), que valem para os tokens de agora e os que vierem. Só é chamado junto com os EXEMPLOS: uma mesa que já existia mantém as
+ * barras dela, e os testes (SEM_EXEMPLOS=1) continuam com a barra única de HP. null se não deu para criar o grupo (o limite de grupos).
+ */
+async function garantirGrupoJogador(mesaNova: boolean): Promise<number | null> {
+    let grupo = estado.grupos.find((g) => g.nome.trim().toLowerCase() === NOME_GRUPO_JOGADOR.toLowerCase());
+    if (!grupo && !mesaNova) return null; // (numa mesa que já existia, só USA o grupo se o dono o tem: não cria grupo nenhum)
+    if (!grupo) {
+        const novo = montarGrupo(NOME_GRUPO_JOGADOR, COR_GRUPO_JOGADOR);
+        if (!novo) return null;
+        try {
+            await gravarNaPasta("grupos", novo);
+        } catch (falha) {
+            console.error("Não foi possível gravar o grupo Jogador:", falha);
+            return null;
+        }
+        receberGrupo(novo);
+        grupo = novo;
+    }
+    if (mesaNova) definirStatusDaMesa(statusDeFabricaComJogador(grupo.id)); // (o mesa.json é gravado logo depois dos exemplos)
+    return grupo.id;
+}
+
 /** Cria as fichas de exemplo (cada uma com o seu token na bolsa). `quais`: "todos" (mesa nova), "cura" (só a Clériga) ou "dados" (só o Teste de Dados), numa mesa que já tinha os outros exemplos. */
 async function semearExemplos(quais: "todos" | "cura" | "dados" = "todos"): Promise<void> {
+    // O grupo "Jogador" (4º ajuste de 06/12/2026): os personagens de JOGADOR dos exemplos (Thorin e a Clériga) entram nele; numa mesa NOVA ele nasce aqui, com as 2 barras de fábrica.
+    const grupoJogador = await garantirGrupoJogador(quais === "todos");
     const todos = [
         {
             nome: NOME_GOBLIN,
@@ -938,13 +976,14 @@ async function semearExemplos(quais: "todos" | "cura" | "dados" = "todos"): Prom
             corBorda: 0xffffff,
             imagem: IMAGEM_GOBLIN as string | null,
         },
-        { nome: NOME_THORIN, abas: ABAS_THORIN, cor: 0x2a4a7a, corBorda: 0xffd54f, imagem: null as string | null },
+        { nome: NOME_THORIN, abas: ABAS_THORIN, cor: 0x2a4a7a, corBorda: 0xffd54f, imagem: null as string | null, jogador: true },
         {
             nome: NOME_CLERIGA,
             abas: [{ nome: "Página 1", texto: TEXTO_CLERIGA }],
             cor: 0xf1c40f,
             corBorda: 0xffffff,
             imagem: null as string | null,
+            jogador: true,
         },
         {
             nome: NOME_DADOS,
@@ -966,16 +1005,41 @@ async function semearExemplos(quais: "todos" | "cura" | "dados" = "todos"): Prom
         if (!ficha || !abas) continue;
         ficha.nome = normalizarNomeFicha(ficha.id, e.nome);
         ficha.abas = abas;
+        const grupos = "jogador" in e && e.jogador && grupoJogador !== null ? [grupoJogador] : []; // (personagem de jogador: no grupo "Jogador"; os outros, sem grupo = monstro)
+        ficha.grupos = [...grupos];
         await gravarNaPasta("fichas", ficha); // (o arquivo nasce ANTES de a ficha entrar na mesa, como nas outras criações)
         receberFicha(ficha);
         const token = montarToken(e.cor, 1, e.nome, e.imagem, e.corBorda, ficha.id); // (nasce na bolsa, com a ficha atribuída)
         if (!token) continue;
+        token.grupos = [...grupos];
         await gravarNaPasta("tokens", token);
         receberToken(token);
     }
 }
 
 /** Grava `dados/mesa.json` com o estado de AGORA (tamanho do tabuleiro e status da mesa). */
+/** A CÓPIA de um mapa apagado, guardada na memória por SEGUNDOS_DESFAZER_MAPA para o "Desfazer" do mestre (pedido "restaurar_mapa"). */
+interface ExclusaoDeMapa {
+    registro: RegistroDeMapa;
+    bytes: Buffer;
+    cena: ConfigDaCena;
+    fog: FogDoMapa | null;
+    pecas: Token[];
+    eraAtual: boolean;
+    usuarios: string[];
+    esquecer: ReturnType<typeof setTimeout>;
+}
+const exclusoesDeMapas = new Map<string, ExclusaoDeMapa>();
+/** Guarda a cópia (no máximo MAX_MAPAS_PARA_DESFAZER: a mais antiga sai, porque cada uma tem a imagem inteira na memória). */
+function guardarExclusaoDeMapa(id: string, copia: ExclusaoDeMapa): void {
+    exclusoesDeMapas.set(id, copia);
+    while (exclusoesDeMapas.size > MAX_MAPAS_PARA_DESFAZER) {
+        const [maisAntiga, dela] = exclusoesDeMapas.entries().next().value as [string, ExclusaoDeMapa];
+        clearTimeout(dela.esquecer);
+        exclusoesDeMapas.delete(maisAntiga);
+    }
+}
+
 function gravarMesaAtual(): Promise<void> {
     return gravarMesa({
         colunas: estado.colunas,
@@ -2198,8 +2262,24 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             // O MESTRE apaga um mapa da biblioteca (o arquivo também). Se era o mapa atual, a mesa fica sem mapa.
             if (!c.mestre) return erro(c.ws, "Só o mestre pode apagar mapas.");
             const id = pedido.id;
-            if (!acharMapa(id)) return erro(c.ws, "Esse mapa não existe.");
+            const registro = acharMapa(id);
+            if (!registro) return erro(c.ws, "Esse mapa não existe.");
             naFilaDeArquivos(async () => {
+                // O DESFAZER (06/12/2026, pedido do dono): ANTES de apagar, guarda uma cópia de tudo o que vai embora (a imagem, quem vê, a cena, o fog, as peças com as posições
+                // e quem estava nele). O aviso do mestre ganha "Desfazer" por SEGUNDOS_DESFAZER_MAPA; depois disso a cópia é esquecida e a exclusão vale de vez.
+                const bytes = await lerArquivoDoMapa(id);
+                const copia: ExclusaoDeMapa | null = bytes
+                    ? {
+                          registro: structuredClone(registro),
+                          bytes,
+                          cena: structuredClone(configDaCena(id)),
+                          fog: fogDoMapa(id) ? structuredClone(fogDoMapa(id) as FogDoMapa) : null,
+                          pecas: estado.tokens.filter((t) => t.copiaDe !== null && t.mapa === id).map((t) => structuredClone(t)),
+                          eraAtual: mapaAtual === id,
+                          usuarios: [...mapaDoUsuario].filter(([, m]) => m === id).map(([u]) => u),
+                          esquecer: setTimeout(() => exclusoesDeMapas.delete(id), SEGUNDOS_DESFAZER_MAPA * 1000),
+                      }
+                    : null;
                 await apagarMapa(id);
                 esquecerCena(id); // (a configuração da cena vai junto)
                 esquecerFog(id); // (e o fog dele)
@@ -2219,6 +2299,47 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
                 }
                 for (const x of afetados) irParaMapa(x, mapaAtual); // (quem estava no mapa apagado vai para o do mestre)
                 for (const x of conexoes) if (x.mestre || afetados.includes(x)) avisarMapaDe(x, true);
+                avisarMapasDefinidos();
+                avisarJogadores();
+                if (copia) {
+                    guardarExclusaoDeMapa(id, copia);
+                    enviar(c.ws, { tipo: "mapa_excluido", id, nome: registro.nome, segundos: SEGUNDOS_DESFAZER_MAPA });
+                }
+            });
+            return;
+        }
+        case "restaurar_mapa": {
+            // DESFAZER a exclusão: só o mestre, e só enquanto a cópia existe. Volta tudo como estava: a imagem e quem vê, a cena (tamanho e grade), o fog, as peças nas MESMAS posições
+            // (as de um modelo que foi excluído nesse meio tempo ficam de fora), o mapa atual (se ninguém escolheu outro) e os jogadores que estavam nele.
+            if (!c.mestre) return erro(c.ws, "Só o mestre pode desfazer a exclusão de um mapa.");
+            const id = pedido.id;
+            const copia = exclusoesDeMapas.get(id);
+            if (!copia) return erro(c.ws, "Não dá mais para desfazer: o tempo acabou.");
+            clearTimeout(copia.esquecer);
+            exclusoesDeMapas.delete(id);
+            naFilaDeArquivos(async () => {
+                const volta = await restaurarMapa(copia.registro, copia.bytes);
+                if (!volta.ok) return erro(c.ws, volta.erro);
+                restaurarCena(id, copia.cena);
+                if (copia.fog) restaurarFog(id, copia.fog);
+                for (const peca of copia.pecas) {
+                    if (buscarToken(peca.id) || peca.copiaDe === null || !buscarToken(peca.copiaDe)) continue; // (o modelo foi excluído: a peça não tem de quem ser cópia)
+                    try {
+                        await gravarNaPasta("pecas", peca);
+                    } catch (falha) {
+                        console.error(`Não foi possível devolver a peça ${peca.id}:`, falha);
+                        continue;
+                    }
+                    receberToken(peca);
+                }
+                if (copia.eraAtual && mapaAtual === null) {
+                    definirMapaDoMestre(id);
+                    definirMapaAtual(id);
+                    await gravarMesaAtual();
+                }
+                const devolvidos = [...conexoes].filter((x) => !x.mestre && copia.usuarios.includes(x.usuario));
+                for (const x of devolvidos) irParaMapa(x, id);
+                for (const x of conexoes) if (x.mestre || devolvidos.includes(x)) avisarMapaDe(x, true); // (o mapa e as peças dele chegam a quem está nele)
                 avisarMapasDefinidos();
                 avisarJogadores();
             });

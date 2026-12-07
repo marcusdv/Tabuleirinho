@@ -15,7 +15,7 @@
     cursor: pointer; /* a barra inteira é o botão */
 }
 #dados > .cabecalho:hover h1 {
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 #dados-alternar {
     width: 26px;
@@ -155,8 +155,8 @@
     background: #3b3b49;
 }
 .dado.escolhido {
-    background: #5a4a1f;
-    border-color: #ffd54f;
+    background: #454556;
+    border-color: #9a9aab;
 }
 /* Coluna do Rolar: o texto ROLAR em cima e, embaixo, um quadrado grande com SÓ a fórmula. */
 #dados-coluna-rolar {
@@ -175,7 +175,7 @@
     letter-spacing: 0.12em;
     text-transform: uppercase;
     text-align: center;
-    color: #ffd54f;
+    color: #e8e8f0;
     cursor: pointer; /* clicar no texto também rola (é o rótulo do botão) */
 }
 /* A fórmula: o tamanho da letra é ajustado pelo painelDados.ts para ela caber inteira no quadrado. */
@@ -197,7 +197,7 @@
     align-items: center;
     justify-content: center;
     border-radius: 8px;
-    border-color: #6b5a2a;
+    border-color: #5a5a68;
     overflow: hidden;
 }
 #dados-coluna-valores {
@@ -261,7 +261,7 @@
 }
 .dados-linha input:focus {
     outline: none;
-    border-color: #ffd54f;
+    border-color: #9a9aab;
 }
 .dados-linha input::-webkit-inner-spin-button,
 .dados-linha input::-webkit-outer-spin-button {

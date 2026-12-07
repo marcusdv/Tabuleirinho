@@ -57,8 +57,8 @@
     padding: 0;
 }
 #atalhos-rapidos button.ativo {
-    border-color: #f1c40f;
-    background: #4a4430;
+    border-color: #9a9aab;
+    background: #454556;
 }
 .caixa-pilha {
     position: relative; /* a gaveta (.conteudo) é posicionada em relação à barra */
@@ -113,15 +113,15 @@
 #aviso {
     position: fixed;
     left: 12px;
-    bottom: 84px;
-    z-index: 30;
+    bottom: 100px; /* (acima da barra de acesso rápido e da aba de ocultar dela) */
+    z-index: 40; /* (06/12/2026: era 30. Acima da BOLSONA aberta (35), onde se exclui um mapa: o "Desfazer" precisa aparecer por cima dela; abaixo das janelas de ficha (50) e da caixa de confirmar (60)) */
     display: flex;
     align-items: center;
     gap: 14px;
     max-width: min(420px, calc(100vw - 24px - var(--recuo-chat)));
     padding: 10px 14px;
     background: rgba(34, 34, 42, 0.97);
-    border: 1px solid #ffd54f;
+    border: 1px solid #9a9aab;
     border-radius: 10px;
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
     font-size: 13px;
@@ -134,10 +134,10 @@
 #aviso-acao {
     flex: none;
     padding: 4px 12px;
-    background: #5a4a1f;
-    border: 1px solid #ffd54f;
+    background: #3b3b49;
+    border: 1px solid #8a8a99;
     border-radius: 6px;
-    color: #ffd54f;
+    color: #ffffff;
     font: inherit;
     font-weight: 600;
     cursor: pointer;
@@ -267,7 +267,7 @@
 }
 .controle input:focus {
     outline: none;
-    border-color: #ffd54f;
+    border-color: #9a9aab;
 }
 .controle input::-webkit-inner-spin-button,
 .controle input::-webkit-outer-spin-button {
@@ -306,8 +306,8 @@
     font-size: 12px;
 }
 #grade-cor-auto.escolhido {
-    color: #ffd54f;
-    border-color: #6b5a2a;
+    color: #ffffff;
+    border-color: #9a9aab;
 }
 .controle button:disabled {
     opacity: 0.35;
@@ -336,8 +336,8 @@
 }
 /* Botão de ferramenta ligada (ex.: "Alinhar mapa" em uso). */
 .botao-largo.ativo {
-    background: #5a4a1f;
-    border-color: #ffd54f;
+    background: #454556;
+    border-color: #9a9aab;
 }
 
 /* Painel da calibragem da grade: fixo no canto inferior direito, abaixo da barra de ferramentas. */
@@ -347,7 +347,7 @@
     box-sizing: border-box;
     padding: 12px 14px;
     background: rgba(34, 34, 42, 0.96);
-    border: 1px solid #ffd54f;
+    border: 1px solid #9a9aab;
     border-radius: 10px;
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
     font-size: 13px;

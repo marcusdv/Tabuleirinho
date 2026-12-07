@@ -47,6 +47,59 @@
     padding: 4px 6px;
     box-sizing: border-box;
 }
+/* O menu da LETRA mostra cada nome NA PRÓPRIA FONTE (5º ajuste de 06/12/2026): cada <option> tem `--fonte-opcao` (ui/notas.ts), e o menu fechado usa a escolhida.
+   Onde o navegador permite (o <select> personalizável, `appearance: base-select`: Chrome/Edge 135+, Safari 27+), a lista aberta é desenhada pela página, no padrão
+   do site e com as fontes; nos outros (Firefox), fica o menu comum do sistema, que mostra os nomes (com a fonte, se o sistema deixar). */
+#nota-janela #notas-campo-fonte {
+    font-family: var(--fonte-opcao, inherit), Georgia, serif;
+    font-size: 15px;
+    min-width: 170px;
+}
+#nota-janela #notas-campo-fonte option {
+    font-family: var(--fonte-opcao), Georgia, serif;
+    font-size: 17px;
+}
+@supports (appearance: base-select) {
+    #nota-janela #notas-campo-fonte,
+    #nota-janela #notas-campo-fonte::picker(select) {
+        appearance: base-select;
+    }
+    #nota-janela #notas-campo-fonte {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        width: 200px;
+        cursor: pointer;
+    }
+    #nota-janela #notas-campo-fonte::picker-icon {
+        color: #9a9aab;
+    }
+    #nota-janela #notas-campo-fonte::picker(select) {
+        max-height: min(420px, 60vh);
+        padding: 4px;
+        color: #e8e8ee;
+        background: #26262e;
+        border: 1px solid #4a4a58;
+        border-radius: 8px;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    }
+    #nota-janela #notas-campo-fonte option {
+        padding: 5px 10px;
+        border-radius: 5px;
+        color: #e8e8ee;
+        cursor: pointer;
+    }
+    #nota-janela #notas-campo-fonte option:hover,
+    #nota-janela #notas-campo-fonte option:focus-visible {
+        background: #3b3b49;
+    }
+    #nota-janela #notas-campo-fonte option:checked {
+        background: #454556;
+    }
+    #nota-janela #notas-campo-fonte option::checkmark {
+        color: #e8e8f0;
+    }
+}
 #nota-janela select:disabled {
     opacity: 0.6;
 }
@@ -61,14 +114,14 @@
     cursor: pointer;
 }
 .notas-botao:hover {
-    border-color: #ffd54f;
-    color: #ffd54f;
+    border-color: #6a6a7a;
+    color: #ffffff;
 }
 .notas-botao-principal {
     margin-left: auto;
-    background: #3a3218;
-    border-color: #8a7330;
-    color: #ffd54f;
+    background: #3b3b49;
+    border-color: #6a6a7a;
+    color: #ffffff;
     font-weight: 600;
 }
 .notas-botao-perigo {
@@ -107,19 +160,21 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
-    padding: 8px 10px 8px 12px;
+    padding: 8px 12px;
     text-align: left;
     font: inherit;
     color: #e8e8ee;
-    background: #26262e;
-    border: 1px solid #3a3a45;
-    border-left: 4px solid var(--cor-nota);
-    border-radius: 6px;
+    /* O cartão PADRÃO do site (o mesmo das fichas e tokens da bolsa; 06/12/2026, pedido do dono: sem a faixa colorida grossa à esquerda). O TIPO aparece pela bolinha de cor
+       na linha de informação (.nota-item-info::before), como as bolinhas de grupo. */
+    /* A COR DO TIPO (3º ajuste de 06/12/2026, pedido do dono: "uma cor diferente para cada tipo"): o fundo e a borda do cartão padrão levam um pouco da cor do tipo
+       (--cor-nota: anotação amarelada, carta azulada, pergaminho alaranjado), misturada ao cinza do site; o resto do cartão é o padrão. */
+    background: color-mix(in srgb, var(--cor-nota) 13%, #2f2f3a);
+    border: 1px solid color-mix(in srgb, var(--cor-nota) 40%, #4a4a58);
+    border-radius: 8px;
     cursor: pointer;
 }
 .nota-item:hover {
-    border-color: #ffd54f;
-    border-left-color: var(--cor-nota);
+    border-color: #9a9aab;
 }
 .nota-item-titulo {
     font-weight: 600;
@@ -130,8 +185,19 @@
     white-space: nowrap;
 }
 .nota-item-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     font-size: 11px;
     color: #9a9aa8;
+}
+.nota-item-info::before {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--cor-nota);
 }
 #notas-vazio {
     margin: 4px 0 0;
@@ -140,6 +206,13 @@
     line-height: 1.5;
 }
 /* A cor de cada TIPO (a faixa da lista e o papel da leitura). */
+/* Papel TIMBRADO (5º ajuste de 06/12/2026, pedido do dono; o 1º tipo, o da nota nova): papel branco, liso, com o "timbre" em vinho no alto. */
+.nota-tipo-timbrado {
+    --cor-nota: #b07a86;
+    --papel: #fbfaf6;
+    --tinta: #22222c;
+    --timbre: #6e2c36;
+}
 .nota-tipo-anotacao {
     --cor-nota: #c9c27a;
     --papel: #f4efcf;
@@ -165,8 +238,10 @@
     border-radius: 4px;
     background: var(--papel, #f4efcf);
     color: var(--tinta, #2e2a1a);
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 14px;
+    /* A LETRA escolhida na nota (`--fonte-nota`, que o ui/notas.ts põe na folha; fontesNotas.css), com a Georgia de reserva enquanto a fonte chega. */
+    font-family: var(--fonte-nota, "Jacquard 24"), Georgia, "Times New Roman", serif;
+    /* O TAMANHO escolhido na nota (`--tamanho-nota`, posto pelo ui/notas.ts; 5º ajuste de 06/12/2026). O título e os títulos internos (#, ##, ###) crescem junto (em "em"). */
+    font-size: var(--tamanho-nota, 18px);
     line-height: 1.55;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
     user-select: text;
@@ -189,6 +264,21 @@
 .nota-papel.nota-tipo-carta .nota-titulo {
     font-style: normal;
 }
+/* Papel timbrado: uma faixa grossa e um fio fino em vinho no ALTO (o "timbre"), e o título como cabeçalho, com um fio duplo embaixo. */
+.nota-papel.nota-tipo-timbrado {
+    border-top: 10px solid var(--timbre);
+    box-shadow: inset 0 3px 0 #fbfaf6, inset 0 4px 0 var(--timbre), 0 2px 10px rgba(0, 0, 0, 0.45);
+    padding-top: 24px;
+}
+.nota-papel.nota-tipo-timbrado .nota-titulo {
+    color: var(--timbre);
+}
+.nota-papel.nota-tipo-timbrado #notas-leitura .nota-titulo {
+    padding-bottom: 8px;
+    margin-bottom: 14px;
+    border-bottom: 3px double color-mix(in srgb, var(--timbre) 70%, transparent);
+    letter-spacing: 0.04em;
+}
 /* Pergaminho: tom envelhecido, manchas nas bordas e os "rolos" em cima e embaixo. */
 .nota-papel.nota-tipo-pergaminho {
     background-image: radial-gradient(ellipse at center, transparent 55%, rgba(120, 70, 20, 0.28) 100%);
@@ -198,7 +288,7 @@
 }
 .nota-titulo {
     margin: 0 0 10px;
-    font-size: 18px;
+    font-size: 1.25em;
     line-height: 1.3;
     text-align: center;
     overflow-wrap: anywhere;
@@ -212,15 +302,15 @@
     white-space: pre-wrap;
 }
 .nota-corpo h3 {
-    font-size: 17px;
+    font-size: 1.15em;
     margin-top: 6px;
 }
 .nota-corpo h4 {
-    font-size: 15px;
+    font-size: 1em;
     margin-top: 4px;
 }
 .nota-corpo h5 {
-    font-size: 14px;
+    font-size: 0.93em;
 }
 .nota-corpo .nota-linha-vazia {
     min-height: 1.55em;
@@ -245,11 +335,15 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    /* O LUGAR vem por variáveis CSS que o ui/notas.ts define ao arrastar; sem elas, a janela abre ao lado da coluna da direita. */
-    left: var(--nota-x, calc(100vw - var(--recuo-chat) - min(560px, calc(100vw - var(--recuo-chat) - 24px)) - 12px));
-    top: var(--nota-y, 40px);
-    width: min(560px, calc(100vw - 24px));
-    height: min(680px, calc(100vh - 56px));
+    /* TAMANHO e LUGAR (3º ajuste de 06/12/2026, pedido do dono: "maior ao abrir, redimensionável, no meio da tela ou onde o usuário a arrastou"): vêm por
+       variáveis CSS que o ui/notas.ts define ao arrastar (--nota-x, --nota-y) e ao redimensionar pela alça (--nota-largura, --nota-altura), e que o navegador lembra.
+       Sem elas: GRANDE (até 760 × 860) e CENTRALIZADA. (Antes: 560 × 680, ao lado da coluna da direita.) */
+    --nota-largura-padrao: min(760px, calc(100vw - 24px));
+    --nota-altura-padrao: min(860px, calc(100vh - 32px));
+    left: var(--nota-x, calc((100vw - var(--nota-largura, var(--nota-largura-padrao))) / 2));
+    top: var(--nota-y, calc((100vh - var(--nota-altura, var(--nota-altura-padrao))) / 2));
+    width: var(--nota-largura, var(--nota-largura-padrao));
+    height: var(--nota-altura, var(--nota-altura-padrao));
     min-height: 300px;
     padding: 12px 16px 14px;
     background: #22222a;
@@ -274,6 +368,10 @@
 #nota-folha {
     flex: 1 1 auto;
     min-height: 0;
+}
+/* A folha é a referência do DESENHO, que fica por cima dela inteira (o canvas, abaixo). */
+#nota-folha {
+    position: relative;
 }
 /* Na EDIÇÃO, o título e o texto são campos SEM caixa, por cima do mesmo papel, com a letra e as medidas da leitura: a nota já parece o que vai ser. */
 #notas-campos .nota-titulo {
@@ -310,28 +408,37 @@
 #notas-campos ::placeholder {
     color: color-mix(in srgb, var(--tinta) 45%, transparent);
 }
-/* A barra de baixo da edição: o tipo, quem vê e os botões. */
+/* A barra de baixo da EDIÇÃO, em LINHAS (2º ajuste de 06/12/2026): 1) o DESENHO; 2) o PAPEL e a dica do texto; 3) QUEM PODE VER (com os jogadores um a um); 4) os botões. */
 #notas-edicao {
     flex: none;
     display: flex;
-    align-items: flex-end;
-    flex-wrap: wrap;
-    gap: 8px 10px;
-}
-.notas-campo {
-    display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 8px;
+}
+.notas-linha {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+}
+/* O rótulo no começo de cada linha (a mesma letra e cor dos rótulos da aba Notas), com largura fixa: as ferramentas de linhas diferentes começam na mesma coluna. */
+.notas-rotulo-linha {
+    flex: none;
+    width: 64px;
+    font-size: 12px;
+    color: #9a9aa8;
+}
+.notas-rotulo-curto {
+    margin-left: 10px;
     font-size: 12px;
     color: #9a9aa8;
 }
 .notas-dica {
+    margin-left: auto;
     font-size: 11px;
     color: #6f6f7c;
-    padding-bottom: 6px;
 }
 .notas-botoes {
-    flex: 1 1 auto;
     display: flex;
     justify-content: flex-end;
     gap: 8px;
@@ -342,24 +449,36 @@
 .notas-botoes .notas-botao-perigo {
     margin-right: auto;
 }
-/* JOGADORES INDIVIDUAIS (06/12/2026): a lista da edição, na largura toda da barra, com rolagem se houver muitos. */
-#notas-pessoas {
-    flex: 1 1 100%;
-    margin: 0;
-    padding: 6px 8px 8px;
-    border: 1px solid #3a3a45;
-    border-radius: 6px;
-    min-width: 0;
+/* QUEM VÊ: a linha com o menu e o "?" (a explicação aparece embaixo ao clicar), e os jogadores um a um. */
+#notas-compartilhar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
 }
-#notas-pessoas legend {
-    padding: 0 4px;
-    font-size: 12px;
-    color: #9a9aa8;
+.notas-ajuda-botao {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    font-weight: 700;
+}
+.notas-ajuda-botao[aria-expanded="true"] {
+    border-color: #9a9aab;
+    color: #ffffff;
+}
+#notas-acesso-explica {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.45;
+    color: #9a9aab;
+}
+#notas-acesso-explica[hidden],
+#notas-pessoas[hidden] {
+    display: none;
 }
 #notas-pessoas-lista {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-    gap: 4px 10px;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 4px 12px;
     max-height: 96px;
     overflow-y: auto;
 }
@@ -377,8 +496,111 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-#notas-pessoas-vazio {
+
+/* ===== O DESENHO DA NOTA (06/12/2026; ui/desenhoNota.ts) ===== */
+/* O canvas fica POR CIMA do texto (3º ajuste de 06/12/2026; antes embaixo dele), no alto da folha, na largura toda e com a proporção da folha de desenho (800 × 500,
+   LARGURA_DESENHO_NOTA × ALTURA_DESENHO_NOTA em config.ts). É transparente: o papel e as letras aparecem por trás, e a borracha só apaga o desenho.
+   Ele NÃO recebe o mouse (o texto embaixo continua clicável e selecionável), a não ser no modo DESENHAR da edição (abaixo). */
+#nota-desenho {
+    display: block;
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: var(--altura-desenho, 100%); /* (o ui/desenhoNota.ts mede: a altura da nota à vista, ou até o fim do texto ou do desenho) */
+    pointer-events: none;
+}
+#nota-desenho[hidden] {
+    display: none;
+}
+/* No modo DESENHAR da edição: o canvas recebe o mouse, com a borda tracejada (a mesma do título editável) e o cursor de mira; nada de rolar a folha com o dedo. */
+#nota-janela-painel.modo-desenho #nota-desenho.editavel {
+    pointer-events: auto;
+    outline: 1px dashed color-mix(in srgb, var(--tinta) 35%, transparent);
+    outline-offset: -3px; /* (por dentro: o canvas vai até a borda do papel) */
+    cursor: crosshair;
+    touch-action: none;
+}
+#nota-janela-painel.modo-desenho #nota-desenho.editavel[data-ferramenta="borracha"] {
+    cursor: cell;
+}
+/* As ferramentas, na barra de baixo da edição: o rótulo, o lápis e a borracha (quadrados, com o ícone; a escolhida fica DOURADA, como as ferramentas do painel de desenho),
+   a cor do lápis (o seletor de cor do site) e "Limpar". */
+#notas-desenho-ferramentas,
+#notas-desenho-controles {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+#notas-desenho-controles {
+    margin-left: 6px;
+}
+#notas-desenho-controles[hidden],
+#notas-dica-texto[hidden] {
+    display: none;
+}
+/* O MODO (Escrever / Desenhar): botões do site, o escolhido DOURADO (como as ferramentas). */
+#notas-desenho-ferramentas .notas-modo {
+    height: 28px;
+}
+#notas-desenho-ferramentas .notas-ferramenta[aria-pressed="true"],
+#notas-desenho-ferramentas .notas-modo[aria-pressed="true"] {
+    background: #454556;
+    border-color: #9a9aab;
+    color: #ffffff;
+}
+#notas-desenho-ferramentas .notas-ferramenta {
+    width: 30px;
+    height: 28px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+}
+#notas-desenho-ferramentas .seletor-cor-botao {
+    width: 34px;
+    height: 28px;
     margin: 0;
-    font-size: 11px;
-    color: #6f6f7c;
+}
+#notas-desenho-ferramentas #notas-desenho-limpar {
+    height: 28px;
+}
+/* DESFAZER e REFAZER (↶ ↷, 5º ajuste de 06/12/2026): do tamanho do lápis e da borracha; apagados quando não há o que desfazer/refazer. */
+#notas-desenho-ferramentas .notas-ferramenta-historico {
+    width: 30px;
+    height: 28px;
+    padding: 0;
+    font-size: 16px;
+}
+#notas-desenho-ferramentas .notas-ferramenta-historico:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+/* A ESPESSURA (2º ajuste de 06/12/2026): − deslizante + e o número, como o pincel do fog (fog.css); vale para a ferramenta escolhida. */
+#notas-espessura {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 6px;
+}
+#notas-espessura .notas-botao {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+}
+#notas-espessura .notas-botao:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+#notas-espessura-valor {
+    width: 110px;
+    accent-color: #9a9aab;
+}
+#notas-espessura-numero {
+    min-width: 2ch;
+    font-size: 12px;
+    color: #e8e8f0;
+    font-variant-numeric: tabular-nums;
 }

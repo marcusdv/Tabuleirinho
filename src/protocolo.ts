@@ -17,7 +17,7 @@ import { idDeUsuarioValido, LIMITE_MAXIMO_POR_JOGADOR, type NivelDeAcesso, type 
 import { limparCondicao, type Condicao } from "./condicoes.ts";
 import { limparDesenho, type Desenho, type NovoDesenho } from "./estado.ts";
 import { limparTraco, MAX_TRACOS_FOG, type TracoDeFog } from "./fog.ts";
-import { eAcessoDeNota, eTipoDeNota, limparPessoas, type AcessoDaNota, type Nota, type PessoaDaNota, type TipoDeNota } from "./notas.ts";
+import { eAcessoDeNota, eFonteDeNota, eTamanhoDeFonteDaNota, eTipoDeNota, limparDesenhoDaNota, limparPessoas, type AcessoDaNota, type FonteDaNota, type Nota, type PessoaDaNota, type TipoDeNota, type TracoDaNota } from "./notas.ts";
 import type { AbaFicha, AcaoDaMesa, AcaoNova, Ficha, GradeDaMesa, Grupo, Mensagem, MudancasToken, Pasta, StatusDoToken, StatusNovo, Token, ValorDeStatus } from "./estado.ts";
 
 /** Os tipos de ping: ponto comum, "?" (Sumiu), "X" (Perigo), duas setas (Avançar), escudo (Ajuda) e os outros que estão em `DADOS_DAS_FORMAS_DE_PING` (config.ts). */
@@ -109,7 +109,7 @@ export type PedidoDoCliente =
     | { tipo: "duplicar_ficha"; id: number } // DUPLICA uma ficha (mesmo texto e páginas, sem o favorito e SEM tokens ligados): o SERVIDOR cria o arquivo e responde com "ficha_criada"
     | { tipo: "excluir_ficha"; id: number } // apaga a ficha E o arquivo dela
     | { tipo: "criar_nota"; tipoNota: TipoDeNota } // NOTAS (06/12/2026): o SERVIDOR dá o id, grava `dados/notas/<id>.json` e devolve "nota" (nasce privada, de quem pediu)
-    | { tipo: "editar_nota"; id: number; titulo?: string; tipoNota?: TipoDeNota; texto?: string; acesso?: AcessoDaNota; pessoas?: PessoaDaNota[] } // `pessoas`: os jogadores com acesso individual (a lista inteira); o servidor confere a permissão (`mudarNota`, notas.ts)
+    | { tipo: "editar_nota"; id: number; titulo?: string; tipoNota?: TipoDeNota; fonte?: FonteDaNota; tamanhoFonte?: number; texto?: string; acesso?: AcessoDaNota; pessoas?: PessoaDaNota[]; desenho?: TracoDaNota[] } // `pessoas`: os jogadores com acesso individual (a lista inteira); o servidor confere a permissão (`mudarNota`, notas.ts)
     | { tipo: "excluir_nota"; id: number } // só o dono e o mestre
     | { tipo: "marcar_ficha"; id: number; favorito?: boolean; grupos?: number[] } // estrela e/ou grupos da ficha: NÃO sobe a versão (não é o conteúdo)
     | { tipo: "criar_grupo"; nome: string; cor: number } // o SERVIDOR dá o id e cria o arquivo em dados/grupos/
@@ -133,6 +133,7 @@ export type PedidoDoCliente =
     | { tipo: "banir"; usuario: string; banir: boolean; nome?: string } // o MESTRE bane (ou desbane) um jogador da mesa: ele é desconectado e não consegue entrar de novo
     | { tipo: "definir_mestre"; usuario: string; mestre: boolean } // o MESTRE dá (ou tira) o poder de mestre a outro usuário (o dono do servidor nunca perde)
     | { tipo: "excluir_mapa"; id: string } // o MESTRE apaga um mapa da biblioteca (e o arquivo)
+    | { tipo: "restaurar_mapa"; id: string } // o MESTRE clicou em "Desfazer" logo depois de apagar um mapa: o servidor o põe de volta (imagem, cena, fog, peças e posições), se ainda guarda a cópia
     | { tipo: "conta_senha"; usuario: string; senha: string } // (tela Contas, mestre pelo computador do servidor) redefine a senha de uma conta para uma provisória; a pessoa escolhe a dela no próximo acesso
     | { tipo: "conta_sessoes"; usuario: string } // (idem) encerra todas as sessões de uma conta: ela é desconectada e precisa entrar de novo
     | { tipo: "conta_apagar"; usuario: string } // (idem) apaga a conta (o nome volta a ficar livre); a do mestre não se apaga
@@ -163,6 +164,7 @@ export type EventoDoServidor =
     | { tipo: "pasta_excluida"; id: number } // a pasta sumiu (apagada, ou esta pessoa deixou de poder vê-la)
     | { tipo: "mapa_definido"; mapa: string | null; colunas?: number; linhas?: number; grade?: GradeDaMesa; semPermissao?: boolean } // `semPermissao`: o mestre levou esta pessoa a um mapa que ela NÃO pode ver (tabuleiro vazio) // o mapa atual mudou (o id na biblioteca; null = nenhum)
     | { tipo: "mapas_definidos"; mapas: RegistroDeMapa[] } // a biblioteca mudou (enviaram ou apagaram um mapa): a lista inteira
+    | { tipo: "mapa_excluido"; id: string; nome: string; segundos: number } // (só ao mestre que apagou) o mapa foi apagado; dá para DESFAZER por `segundos` (pedido "restaurar_mapa")
     | { tipo: "grade_definida"; grade: GradeDaMesa } // a espessura e a cor da grade DO MAPA em que você está mudaram (já limpas)
     | { tipo: "tamanho_definido"; colunas: number; linhas: number } // o tamanho do tabuleiro mudou (já limitado ao permitido); cada navegador puxa para dentro os tokens que ficaram fora
     | { tipo: "peca_criada"; token: Token } // uma PEÇA nova no tabuleiro (cópia de um token da bolsa), já gravada no servidor
@@ -388,6 +390,8 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
             return { tipo: "mover_jogadores" };
         case "excluir_mapa":
             return typeof p.id === "string" && ID_DE_MAPA.test(p.id) ? { tipo: "excluir_mapa", id: p.id } : null;
+        case "restaurar_mapa":
+            return typeof p.id === "string" && ID_DE_MAPA.test(p.id) ? { tipo: "restaurar_mapa", id: p.id } : null;
         case "definir_grade":
             return typeof p.espessura === "number" && Number.isFinite(p.espessura) && (p.cor === null || (typeof p.cor === "string" && p.cor.length <= 7)) ? { tipo: "definir_grade", espessura: p.espessura, cor: p.cor, ...(typeof p.alfa === "number" && Number.isFinite(p.alfa) && { alfa: p.alfa }) } : null; // (o sentido e os limites: `limparGradeDaMesa`)
         case "definir_tamanho":
@@ -486,10 +490,14 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
         case "editar_nota": {
             const pessoas = p.pessoas === undefined ? undefined : limparPessoas(p.pessoas);
             if (pessoas === null) return null;
+            const desenho = p.desenho === undefined ? undefined : limparDesenhoDaNota(p.desenho); // (o DESENHO: traços conferidos um a um, com limites; ver src/notas.ts)
+            if (desenho === null) return null;
             return eInteiro(p.id) &&
                 (p.titulo === undefined || eTexto(p.titulo, MAX_TITULO_NOTA)) &&
                 (p.texto === undefined || eTexto(p.texto, MAX_TEXTO_NOTA)) &&
                 (p.tipoNota === undefined || eTipoDeNota(p.tipoNota)) &&
+                (p.fonte === undefined || eFonteDeNota(p.fonte)) && // (a LETRA: só as da lista fechada)
+                (p.tamanhoFonte === undefined || eTamanhoDeFonteDaNota(p.tamanhoFonte)) && // (o TAMANHO: só os da lista fechada)
                 (p.acesso === undefined || eAcessoDeNota(p.acesso))
                 ? {
                       tipo: "editar_nota",
@@ -497,8 +505,11 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
                       ...(p.titulo !== undefined && { titulo: p.titulo }),
                       ...(p.texto !== undefined && { texto: p.texto }),
                       ...(p.tipoNota !== undefined && { tipoNota: p.tipoNota }),
+                      ...(p.fonte !== undefined && { fonte: p.fonte }),
+                      ...(p.tamanhoFonte !== undefined && { tamanhoFonte: p.tamanhoFonte }),
                       ...(p.acesso !== undefined && { acesso: p.acesso }),
                       ...(pessoas !== undefined && { pessoas }),
+                      ...(desenho !== undefined && { desenho }),
                   }
                 : null;
         }

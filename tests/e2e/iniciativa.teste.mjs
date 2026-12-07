@@ -66,7 +66,7 @@ ok("1a) a gaveta Iniciativa existe na pilha e começa RECOLHIDA", await p.evalua
 await p.click("#iniciativa .cabecalho");
 await p.waitForTimeout(450);
 ok("1b) aberta, a lista vazia mostra a dica", !(await p.evaluate(() => document.getElementById("iniciativa").classList.contains("recolhida"))) && (await visivel("#iniciativa-vazia")));
-ok("1c) a caixa COMEÇA em edição: aparecem o '+', 'Limpar' e 'Confirmar' (sem mensagem de edição) e o 'Próximo turno' NÃO aparece", (await visivel("#iniciativa-criatura")) && (await visivel("#iniciativa-limpar")) && (await p.locator("#iniciativa-editar").innerText()) === "Confirmar" && !(await visivel("#iniciativa-proxima")) && (await p.locator("#iniciativa-aviso").count()) === 0);
+ok("1c) a caixa COMEÇA em edição: aparecem o '+', 'Limpar' e 'Confirmar' (sem mensagem de edição) e o 'Próximo turno' NÃO aparece", (await visivel("#iniciativa-criatura")) && (await visivel("#iniciativa-limpar")) && (await p.locator("#iniciativa-editar").innerText()) === "Iniciar" && !(await visivel("#iniciativa-proxima")) && (await p.locator("#iniciativa-aviso").count()) === 0);
 
 // 2) + Criatura abre a janelinha de edição do novo (foco no nome)
 await p.click("#iniciativa-criatura");
@@ -120,7 +120,7 @@ await p.locator("#menu-grupo-mapa button", { hasText: "Adicionar à iniciativa" 
 await p.waitForTimeout(300);
 const entradaThorin = (await itens()).find((i) => /^Thorin/.test(i.nome));
 const totalNoChat = await p.evaluate(() => { const m = window.__tabuleirinho.estado.mensagens.filter((x) => x.rolagemFicha && x.rolagemFicha.nome.toLowerCase() === "iniciativa").at(-1); return m ? m.rolagemFicha.total : null; });
-ok("5a) 'Adicionar à iniciativa' acrescenta o token, volta ao modo de EDIÇÃO (Confirmar) e NÃO abre a janelinha (o valor vem da ficha)", !!entradaThorin && (await p.locator("#iniciativa-editar").innerText()) === "Confirmar" && !(await modalAberto()), await nomes());
+ok("5a) 'Adicionar à iniciativa' acrescenta o token, volta ao modo de EDIÇÃO (Confirmar) e NÃO abre a janelinha (o valor vem da ficha)", !!entradaThorin && (await p.locator("#iniciativa-editar").innerText()) === "Iniciar" && !(await modalAberto()), await nomes());
 ok("5b) o valor do Thorin é o da rolagem 'Iniciativa' da ficha dele (que foi para o chat) ou 0, se a ficha não tem essa rolagem", entradaThorin.valor === (totalNoChat ?? 0), `valor=${entradaThorin.valor} chat=${totalNoChat}`);
 // deixa o Thorin com 18 (pelo menu do botão direito) para os testes seguintes
 {
@@ -152,7 +152,7 @@ const destacou = await arrastarTotalParaACaixa("#iniciativa-lista li:nth-child(2
 const depois = await itens();
 ok("6a) durante o arrasto por cima da caixa, ela se DESTACA", destacou);
 ok("6b) soltar o total EM CIMA de um personagem NÃO muda o valor dele: entra uma 'Criatura' NOVA com o total", depois.length === antes.length + 1 && depois.find((i) => /^Thorin/.test(i.nome)).valor === 18 && depois.some((i) => i.nome === "Criatura" && i.valor === total), JSON.stringify(depois));
-ok("6c) a caixa voltou ao modo de edição (alguém chegou) e o 'Próximo turno' sumiu", (await p.locator("#iniciativa-editar").innerText()) === "Confirmar" && !(await visivel("#iniciativa-proxima")));
+ok("6c) a caixa voltou ao modo de edição (alguém chegou) e o 'Próximo turno' sumiu", (await p.locator("#iniciativa-editar").innerText()) === "Iniciar" && !(await visivel("#iniciativa-proxima")));
 ok("6d) soltar assim NÃO abre a janelinha de edição", !(await modalAberto()));
 
 // 7) rolagem de uma FICHA aberta por um token: o personagem novo entra com o ícone e o nome do token
@@ -214,7 +214,7 @@ await p.waitForTimeout(250);
 ok("11b) 'Limpar' pergunta antes (caixa de confirmar do jogo, com o botão 'Limpar')", (await visivel("#confirmar")) && (await visivel("#confirmar button:has-text('Limpar')")));
 await p.locator("#confirmar button", { hasText: "Limpar" }).click();
 await p.waitForTimeout(300);
-ok("11c) confirmado, a lista, a vez e a rodada são apagadas e a caixa continua em edição", (await itens()).length === 0 && (await p.locator("#iniciativa-editar").innerText()) === "Confirmar" && (await visivel("#iniciativa-vazia")));
+ok("11c) confirmado, a lista, a vez e a rodada são apagadas e a caixa continua em edição", (await itens()).length === 0 && (await p.locator("#iniciativa-editar").innerText()) === "Iniciar" && (await visivel("#iniciativa-vazia")));
 
 ok("12) nenhum erro de JavaScript", erros.length === 0, erros.join(" | "));
 const codigo = terminar(erros);

@@ -8,7 +8,7 @@
 }
 #fog-ativo {
     margin: 0;
-    accent-color: #ffd54f;
+    accent-color: #9a9aab;
 }
 #fog-botoes {
     display: grid;
@@ -21,7 +21,7 @@
 #fog-raio {
     flex: 1;
     min-width: 0;
-    accent-color: #ffd54f;
+    accent-color: #9a9aab;
 }
 #fog-formas {
     display: grid;
@@ -39,7 +39,7 @@
     letter-spacing: 0;
 }
 #fog-raio-valor {
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 .fog-raio-linha {
     display: flex;
@@ -66,7 +66,7 @@
 #fog-altura-menos:hover,
 #fog-altura-mais:hover,
 #fog-raio-mais:hover {
-    border-color: #ffd54f;
+    border-color: #6a6a7a;
 }
 #fog-tamanhos {
     display: grid;
@@ -84,11 +84,11 @@
     cursor: pointer;
 }
 #fog-tamanhos button:hover {
-    border-color: #ffd54f;
+    border-color: #6a6a7a;
 }
 #fog-tamanhos button.ativo {
-    border-color: #ffd54f;
-    color: #ffd54f;
+    border-color: #9a9aab;
+    color: #ffffff;
 }
 #fog-alinhamento {
     display: grid;
@@ -126,10 +126,10 @@
 #fog-altura {
     flex: 1;
     min-width: 0;
-    accent-color: #ffd54f;
+    accent-color: #9a9aab;
 }
 #fog-altura-valor {
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 #fog-proporcional {
     margin: 8px 0 0; /* logo abaixo da prévia */
@@ -163,7 +163,7 @@
     cursor: pointer;
 }
 #fog-altura-coluna button:hover {
-    border-color: #ffd54f;
+    border-color: #6a6a7a;
 }
 #fog-altura {
     /* vertical (o maior valor em cima): o próprio <input type="range"> nativo, só girado pela direção da escrita (mantém teclado, toque e acessibilidade) */

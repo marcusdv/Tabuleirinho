@@ -43,11 +43,18 @@ ok("4a2) a seta vai de 'Fichas' para 'Notas' (subaba desde 06/12/2026) e mostra 
 await p.keyboard.press("ArrowRight");
 ok("4b) a seta para a direita vai de 'Notas' para 'Mapas' (pula a 'Status', que só existe na tela cheia)", (await selecionada("#bolsa-aba-mapas")) === "true" && (await p.locator("#bolsa-mapas").isVisible()));
 await p.keyboard.press("ArrowRight");
-ok("4b2) a seta vai de 'Mapas' para 'Contas' (pula a 'Condições', só da tela cheia; Contas é SEMPRE a última aba, desde 06/12/2026)", (await selecionada("#bolsa-aba-jogadores")) === "true" && (await p.locator("#bolsa-jogadores").isVisible()) && (await p.locator("#bolsa-mapas").isHidden()) && (await selecionada("#bolsa-aba-condicoes")) === "false");
-await p.keyboard.press("ArrowRight");
-ok("4c) a seta dá a volta: de 'Contas' vai para 'Tokens'", (await selecionada("#bolsa-aba-tokens")) === "true" && (await p.locator("#bolsa-jogadores").isHidden()));
+ok("4c) na bolsinha a seta dá a volta: de 'Mapas' vai para 'Tokens' (pula Condições e Contas, que só existem na tela cheia; Contas desde 06/12/2026)", (await selecionada("#bolsa-aba-tokens")) === "true" && (await p.locator("#bolsa-aba-jogadores").isHidden()));
 await p.keyboard.press("End");
-ok("4d) End vai para a última aba ('Contas')", (await selecionada("#bolsa-aba-jogadores")) === "true");
+ok("4d) End vai para a última aba da bolsinha ('Mapas')", (await selecionada("#bolsa-aba-mapas")) === "true");
+// (na bolsa em TELA CHEIA, Contas é a última aba)
+await p.click("#bolsa-gerenciar");
+await p.click("#bolsa-aba-mapas");
+await p.focus("#bolsa-aba-mapas");
+await p.keyboard.press("End");
+ok("4b2) na tela cheia, End vai para 'Contas' (SEMPRE a última aba, desde 06/12/2026)", (await selecionada("#bolsa-aba-jogadores")) === "true" && (await p.locator("#bolsa-jogadores").isVisible()) && (await p.locator("#bolsa-mapas").isHidden()) && (await selecionada("#bolsa-aba-condicoes")) === "false");
+await p.click("#bolsa-fechar");
+await p.click("#bolsa-aba-mapas"); // (de volta à bolsinha: o foco num botão de aba, para o Home abaixo)
+await p.focus("#bolsa-aba-mapas");
 ok("4d2) a ordem das abas é Tokens, Fichas, Notas, Status, Mapas, Condições, Contas", JSON.stringify(await p.locator("#bolsa-abas .bolsa-aba").evaluateAll((els) => els.map((e) => e.dataset.aba))) === JSON.stringify(["tokens", "fichas", "notas", "status", "mapas", "condicoes", "jogadores"]));
 await p.keyboard.press("Home");
 ok("4e) Home volta para a primeira ('Tokens')", (await selecionada("#bolsa-aba-tokens")) === "true");

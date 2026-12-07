@@ -317,7 +317,7 @@
     font-size: 12px;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #ffd54f;
+    color: #e8e8f0;
 }
 #menu-grupo-mapa > button {
     display: block;
@@ -393,7 +393,7 @@
     background: #3b3b49;
 }
 .condicao-grupo.ativa {
-    border-color: #ffd54f;
+    border-color: #9a9aab;
     background: #46425a;
 }
 .condicao-grupo img {
@@ -438,13 +438,13 @@
 }
 .linha-valor-grupo input:focus {
     outline: none;
-    border-color: #ffd54f;
+    border-color: #9a9aab;
 }
 .linha-valor-grupo button.aplicar {
     flex: none;
     padding: 0 12px;
     background: #3a3a46;
-    border: 1px solid #ffd54f;
+    border: 1px solid #8a8a99;
     border-radius: 6px;
     color: inherit;
     font: inherit;

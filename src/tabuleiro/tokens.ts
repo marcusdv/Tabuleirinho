@@ -464,6 +464,9 @@ export function criarTokens(
                 view.fotoUrl = null; // sem imagem: o token mostra só o fundo escuro e a borda
                 return;
             }
+            // O DESENHO deste token foi DESTRUÍDO enquanto a imagem carregava (ao entrar na mesa, a lista de tokens do servidor troca a de antes e os desenhos são refeitos):
+            // não há mais onde pôr a imagem; o desenho novo carrega a dele. (06/12/2026: mexer no Sprite destruído dava erro no PixiJS, "reading 'x'", toda vez que se abria a mesa.)
+            if (view.foto.destroyed) return;
             textura.source.autoGenerateMipmaps = true; // reduzir bem em tamanho pequeno, como nos ícones
             if (token.imagem !== url) return; // trocou de imagem enquanto carregava
             view.foto.texture = textura;
@@ -612,8 +615,8 @@ export function criarTokens(
         const raio = raioDoToken(token.size);
         const anel = view.anelVez ?? new Graphics();
         anel.clear();
-        anel.circle(0, 0, raio + 5).stroke({ width: 9, color: 0xffd54f, alpha: 0.25 }); // o brilho largo e fraco
-        anel.circle(0, 0, raio + 3).stroke({ width: 3, color: 0xffd54f, alpha: 0.9 }); // o fio mais nítido
+        anel.circle(0, 0, raio + 5).stroke({ width: 9, color: 0xe8e8f0, alpha: 0.25 }); // o brilho largo e fraco
+        anel.circle(0, 0, raio + 3).stroke({ width: 3, color: 0xe8e8f0, alpha: 0.9 }); // o fio mais nítido
         if (!view.anelVez) {
             view.raiz.addChildAt(anel, 0); // por trás do corpo: só a parte de fora aparece
             view.anelVez = anel;

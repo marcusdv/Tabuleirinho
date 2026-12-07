@@ -49,7 +49,7 @@ ok("5-) confirmada, a caixa NÃO está em edição", iniciativa.editando === fal
 add("D", 0);
 ok("5a) alguém CHEGAR põe a caixa de volta em EDIÇÃO", iniciativa.editando === true);
 const bloqueada = ap({ acao: "proxima" });
-ok("5b) em edição o 'Próximo turno' é RECUSADO com o motivo", !bloqueada.ok && /Confirme/.test(bloqueada.erro), JSON.stringify(bloqueada));
+ok("5b) em edição o 'Próximo turno' é RECUSADO com o motivo", !bloqueada.ok && /Inicie/.test(bloqueada.erro), JSON.stringify(bloqueada));
 ap({ acao: "confirmar" });
 ok("5c) depois de CONFIRMAR a vez passa de novo", ap({ acao: "proxima" }).ok);
 ap({ acao: "editar" });

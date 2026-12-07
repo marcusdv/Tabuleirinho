@@ -41,8 +41,11 @@ export interface ItemDoAcessoRapido {
 }
 
 export interface OpcoesAcessoRapido {
-    /** O usuário desta pessoa ("local" no modo local): cada conta tem a sua barra. */
-    usuario(): string;
+    /**
+     * O usuário desta pessoa: cada conta tem a sua barra, GUARDADA no navegador. `null` = modo LOCAL (ou online antes de entrar): a barra vive só na MEMÓRIA e some ao
+     * recarregar, como tudo no modo local (06/12/2026: guardada, ela trazia de volta rolagens de um teste antigo, já que as fichas de exemplo renascem com os mesmos números).
+     */
+    usuario(): string | null;
     /** O nome da ficha, se esta pessoa a tem (senão o espaço aparece vazio). */
     nomeDaFicha(id: number): string | null;
     /** A imagem do token do item (o fundo do espaço), ou null. */
@@ -118,7 +121,8 @@ export function criarAcessoRapido(opcoes: OpcoesAcessoRapido): AcessoRapido {
     const botaoOcultar = document.getElementById("acesso-rapido-alternar") as HTMLButtonElement;
     let espacos: Espaco[] = limparEspacos(null);
 
-    // OCULTAR a barra (o botão da seta): a classe "recolhida" esconde os espaços (src/css/estados.css) e o botão ganha "recolhido" (a seta gira para ‹).
+    // OCULTAR a barra (a ABA da seta, no meio do topo da barra; aparece ao passar o mouse): a classe "recolhida" esconde os espaços e a moldura, e a aba desce até o
+    // rodapé da tela, sempre à vista (src/css/estados.css); o botão ganha "recolhido" (a seta gira de ▾ para ▴).
     function mostrarOculta(oculta: boolean): void {
         caixa.classList.toggle("recolhida", oculta);
         botaoOcultar.classList.toggle("recolhido", oculta);
@@ -136,13 +140,16 @@ export function criarAcessoRapido(opcoes: OpcoesAcessoRapido): AcessoRapido {
 
     const chave = (): string => `${CHAVE_ACESSO_RAPIDO}.${opcoes.usuario()}`;
     function ler(): void {
+        if (opcoes.usuario() === null) return; // (modo local: a barra é só a da memória, que continua como está)
         try {
             espacos = limparEspacos(JSON.parse(lerPreferencia(chave()) ?? "[]"));
         } catch {
             espacos = limparEspacos(null); // (estragado: começa vazia)
         }
     }
-    const guardar = (): void => guardarPreferencia(chave(), JSON.stringify(espacos));
+    const guardar = (): void => {
+        if (opcoes.usuario() !== null) guardarPreferencia(chave(), JSON.stringify(espacos)); // (modo local: não guarda nada)
+    };
 
     /** O item do espaço, se a ficha dele está com esta pessoa (senão, o espaço conta como vazio na tela). */
     const visivel = (n: number): ItemDoAcessoRapido | null => {
