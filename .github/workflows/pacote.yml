@@ -1,0 +1,45 @@
+# =====================================================================
+# O PACOTE DA RELEASE, AUTOMÁTICO (08/12/2026, pedido do dono: "como eu gero um novo release? tenho que fazer manualmente toda vez?").
+#
+# Quando uma RELEASE é PUBLICADA no GitHub (página Releases -> "Draft a new release" -> escolher uma tag nova, ex.: v0.0.2 -> Publish), o GitHub:
+#   1) baixa o código daquela tag;
+#   2) instala as dependências (npm ci) e roda `npm run pacote` (confere os tipos, gera o site e o .zip; scripts/empacotar.ts), com a versão da tag;
+#   3) anexa o `Tabuleirinho-<versão>.zip` à própria release (se já houver um com o mesmo nome, troca).
+# Se algo falhar (ex.: um erro de tipos), a release fica sem o zip e a aba "Actions" do repositório mostra o motivo.
+# Os testes NÃO rodam aqui (os e2e precisam de navegador e levam minutos): rode-os antes de publicar.
+# =====================================================================
+name: Pacote da release
+
+on:
+    release:
+        types: [published]
+
+permissions:
+    contents: write # (para anexar o zip à release)
+
+jobs:
+    pacote:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Baixar o código da tag
+              uses: actions/checkout@v4
+
+            - name: Instalar o Node
+              uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+                  cache: npm
+
+            - name: Instalar as dependências
+              run: npm ci
+
+            - name: Gerar o pacote (build + zip)
+              run: npm run pacote
+              env:
+                  VERSAO: ${{ github.event.release.tag_name }}
+
+            - name: Anexar o zip à release
+              run: gh release upload "$TAG" pacote-pronto/*.zip --clobber
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TAG: ${{ github.event.release.tag_name }}

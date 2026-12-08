@@ -29,7 +29,7 @@ Resumo:
 | Amigos fora de casa | Túnel do cloudflared (passo a passo no `LEIA-ME.txt`). O endereço muda a cada vez. |
 | Amigos na mesma rede | `HOST=0.0.0.0 npm run servidor`; eles abrem `http://IP-DO-PC:3737/`. |
 | Senha da mesa | `senha_da_mesa=...` em `dados/config.txt` (a mesma para todos). Use sempre com o túnel. |
-| Esqueci a senha do mestre | Servidor desligado: `npm run mestre -- senha`. |
+| Senha do mestre | Opcional. Pôr, trocar ou tirar: aba **Contas** do site (cartão "Senha do mestre"). Esqueceu? Servidor desligado: `npm run mestre -- senha`. |
 | Dados da campanha | Pasta `dados/` (é sua: faça backup; nunca vai para o git). Backup pelo site: aba **Contas**. |
 
 Variáveis do servidor: `PORT` (porta, padrão 3737), `HOST` (`0.0.0.0` aceita a rede), `DADOS` (outra pasta de dados), `SITE` (outra pasta do site), `SEM_EXEMPLOS=1` (não cria os exemplos).
@@ -50,10 +50,12 @@ npm run servidor     # servidor do jogo (porta 3737); com o dev ligado, abra htt
 | Comando | O que faz |
 |---|---|
 | `npm run build` | Confere os tipos (navegador e servidor) e gera o site em `dist/`. Refaça sempre que o código mudar. |
-| `npm run pacote` | Build + o `.zip` para distribuir, em `pacote-pronto/` (suba numa Release do GitHub). |
+| `npm run pacote` | Build + o `.zip` para distribuir, em `pacote-pronto/`. |
 | `npm run test:unidade` | Testes rápidos (menos de 1 s). |
 | `npm run test:e2e` | Testes no navegador (precisa do `npm run dev` ligado; ver `tests/e2e/CLAUDE.md`). |
 | `npx tsc --noEmit` | Só os tipos do navegador (`npx tsc -p servidor/tsconfig.json`: os do servidor). |
+
+**Nova versão:** no GitHub, **Releases → Draft a new release**, crie uma tag nova (ex.: `v0.0.2`) e publique. O GitHub gera o `.zip` e o anexa sozinho (`.github/workflows/pacote.yml`; acompanhe na aba **Actions**). Rode os testes antes: lá eles não rodam.
 
 O código baixado do GitHub não traz `node_modules/` nem `dist/`: `npm install` e `npm run build` (os iniciadores fazem isso sozinhos).
 

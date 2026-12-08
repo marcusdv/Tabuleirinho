@@ -66,12 +66,15 @@ COMO FUNCIONA
 
        http://127.0.0.1:3737/
 
-  Escreva o seu nome e uma senha (pelo menos 4 letras ou números) e clique
-  em "Criar a conta do mestre". Quem entra primeiro neste computador vira
-  o mestre; até isso acontecer, nenhum jogador consegue entrar.
+  Escreva o seu nome e clique em "Criar a conta do mestre". A SENHA É
+  OPCIONAL: sem ela, você entra só com o nome. Quem entra primeiro neste
+  computador vira o mestre; até isso acontecer, nenhum jogador entra.
 
   O mestre só entra por este computador. Quem vem de fora entra sempre
   como jogador.
+
+  Para PÔR, TROCAR ou TIRAR a senha do mestre: no site, abra a bolsa em
+  tela cheia (tecla Q) -> aba "Contas" -> cartão "Senha do mestre".
 
 
 --------------------------------------------------------------------------

@@ -5,6 +5,9 @@
 //     preencheu `senha_da_mesa` no `dados/config.txt` (servidor/configuracao.ts), com essa senha, a MESMA para todos. Sem senha configurada (o padrão), o nome basta.
 //     A conta do jogador continua existindo (é o nome que guarda as permissões, os favoritos e o banimento), mas sem sal nem hash. Um nome que já está ONLINE é
 //     recusado (para ninguém "virar" outro jogador enquanto ele joga). Só o MESTRE tem senha própria (e só entra pelo computador do servidor).
+//   - A SENHA DO MESTRE É OPCIONAL (08/12/2026, pedido do dono): na 1ª entrada ele pode deixá-la vazia, e depois pôr, trocar ou tirar pela aba Contas (`mudarSenha`;
+//     `POST /conta/senha`, só no computador do servidor). Sem senha, o mestre entra só com o NOME, e continua só pelo computador do servidor (a conexão direta é a
+//     proteção; um proxy que esconda os cabeçalhos de túnel a enganaria: por isso a senha é recomendada a quem expõe o servidor de outro jeito que não o cloudflared).
 //   - A conta é um NOME e existe SÓ NESTE SERVIDOR (o mestre é o dono dela; não há e-mail nem login do Google).
 //   - O nome é ÚNICO (sem diferenciar maiúsculas, acentos nem pontuação: "Ana" e "ana!" são a mesma conta). O ID do usuário que as permissões usam vem dele.
 //   - A senha DO MESTRE nunca é guardada: só o resultado do `scrypt` (com um sal próprio). A comparação é de tempo constante (a da senha da mesa também).
@@ -41,8 +44,8 @@ const MAX_CHAVES_DE_TENTATIVA = 5000;
 export interface Conta {
     id: string; // o id de usuário (`u_ana`): é o que as permissões, os favoritos e o banimento usam
     nome: string; // como a pessoa escreveu ao criar (é o que aparece no jogo)
-    sal: string; // hexadecimal ("" nas contas de JOGADOR: desde 08/12/2026 só o mestre tem senha própria)
-    hash: string; // hexadecimal (scrypt da senha com o sal; "" nas contas de jogador)
+    sal: string; // hexadecimal ("" nas contas de JOGADOR, e no MESTRE SEM SENHA: desde 08/12/2026 a senha do mestre é opcional)
+    hash: string; // hexadecimal (scrypt da senha com o sal; "" = sem senha)
     criadaEm: number;
     ultimoAcesso: number | null;
     mestre: boolean; // a conta do mestre (a 1ª criada no computador do servidor)
@@ -118,6 +121,10 @@ function gravarContas(): void {
 // ---------------------------------------------------------------------
 
 export const temMestre = (): boolean => Object.values(contas).some((c) => c.mestre);
+/** O mestre tem senha? (Opcional desde 08/12/2026: hash vazio = entra só com o nome, e só pelo computador do servidor.) */
+export const temSenha = (conta: Conta): boolean => conta.hash !== "";
+/** A conta do MESTRE (o dono da mesa), se já existe. */
+export const contaDoMestre = (): Conta | null => Object.values(contas).find((c) => c.mestre) ?? null;
 export const quantasContas = (): number => Object.keys(contas).length;
 export const contaDoId = (id: string): Conta | null => contas[id] ?? null;
 
@@ -139,11 +146,15 @@ export function conferirSenha(bruta: unknown): string | null {
     return null;
 }
 
-/** O nome existe? É o do mestre? (A tela de login usa isto para mostrar o campo certo: a senha do MESTRE ou a senha da mesa.) */
-export function situacaoDoNome(bruto: unknown): { valido: boolean; existe: boolean; mestre: boolean; erro?: string } {
+/**
+ * O nome existe? É o do mestre? O mestre tem senha? (A tela de login usa isto para mostrar o campo certo: a senha do MESTRE, nenhuma, ou a senha da mesa.
+ * O servidor só conta se o mestre tem senha a quem está no computador do servidor: de fora, o mestre nem entra.)
+ */
+export function situacaoDoNome(bruto: unknown): { valido: boolean; existe: boolean; mestre: boolean; mestreComSenha: boolean; erro?: string } {
     const n = conferirNome(bruto);
-    if ("erro" in n) return { valido: false, existe: false, mestre: false, erro: n.erro };
-    return { valido: true, existe: contas[n.id] !== undefined, mestre: contas[n.id]?.mestre === true };
+    if ("erro" in n) return { valido: false, existe: false, mestre: false, mestreComSenha: false, erro: n.erro };
+    const conta = contas[n.id];
+    return { valido: true, existe: conta !== undefined, mestre: conta?.mestre === true, mestreComSenha: conta?.mestre === true && temSenha(conta) };
 }
 
 // ---------------------------------------------------------------------
@@ -215,8 +226,8 @@ function senhaDaMesaConfere(digitada: string, certa: string): boolean {
 
 /**
  * ENTRAR NA MESA (08/12/2026). Três caminhos, decididos AQUI (nunca pela tela):
- *   1) o nome é o do MESTRE: só pelo computador do servidor, com a senha DELE;
- *   2) a mesa ainda não tem mestre: só pelo computador do servidor, e quem entra CRIA a conta do mestre (com a senha que digitou);
+ *   1) o nome é o do MESTRE: só pelo computador do servidor, com a senha DELE (se ele tem uma: é opcional desde 08/12/2026);
+ *   2) a mesa ainda não tem mestre: só pelo computador do servidor, e quem entra CRIA a conta do mestre (com a senha que digitou, ou sem senha, se veio vazia);
  *   3) JOGADOR: com a senha da mesa, se o dono configurou uma (senão, só o nome). O nome novo vira uma conta (sem senha); um nome ONLINE é recusado.
  * Devolve o token da sessão, ou o motivo (em português, para mostrar na tela).
  */
@@ -233,10 +244,10 @@ export async function entrar(p: PedidoDeEntrada, agora: number = Date.now()): Pr
     if (p.banido(n.id)) return { ok: false, erro: "Você foi banido desta mesa." };
 
     const existente = contas[n.id];
-    // 1) A conta do MESTRE: senha própria, só no computador do servidor.
+    // 1) A conta do MESTRE: só no computador do servidor, e com a senha dele, SE ele tem uma.
     if (existente?.mestre) {
         if (!p.direto) return { ok: false, erro: "O mestre só entra pelo computador do servidor." };
-        if (!eTexto(p.senha) || !(await senhaConfere(existente, p.senha))) {
+        if (temSenha(existente) && (!eTexto(p.senha) || !(await senhaConfere(existente, p.senha)))) {
             registrarFalha(chaveIp, agora);
             registrarFalha(chaveNome, agora);
             registrarFalha(chaveSoNome, agora, FALHAS_POR_NOME_ATE_TRAVAR);
@@ -250,9 +261,12 @@ export async function entrar(p: PedidoDeEntrada, agora: number = Date.now()): Pr
     // 2) A mesa ainda NÃO tem mestre: só o computador do servidor entra, e cria a conta do mestre.
     if (!temMestre()) {
         if (!p.direto) return { ok: false, erro: "A mesa ainda não foi aberta pelo mestre. Tente de novo mais tarde." };
-        const erroDeSenha = conferirSenha(p.senha);
-        if (erroDeSenha !== null) return { ok: false, erro: erroDeSenha };
-        const { sal, hash } = await novaSenhaGravada(p.senha as string);
+        const semSenha = p.senha === undefined || p.senha === null || p.senha === ""; // (a senha do mestre é OPCIONAL)
+        if (!semSenha) {
+            const erroDeSenha = conferirSenha(p.senha);
+            if (erroDeSenha !== null) return { ok: false, erro: erroDeSenha };
+        }
+        const { sal, hash } = semSenha ? { sal: "", hash: "" } : await novaSenhaGravada(p.senha as string);
         // (conferido de novo depois do `await`: dois pedidos juntos não podem criar dois mestres)
         if (temMestre()) return { ok: false, erro: "A mesa acabou de ganhar um mestre. Entre de novo." };
         const conta: Conta = { id: n.id, nome: n.nome, sal, hash, criadaEm: agora, ultimoAcesso: null, mestre: true, trocarSenha: false };
@@ -297,13 +311,29 @@ export function encerrarSessoesDe(id: string): number {
     return n;
 }
 
-/** O MESTRE escolhe uma senha nova (confere a atual). Os jogadores não têm senha própria desde 08/12/2026. */
-export async function mudarSenha(conta: Conta, senhaAtual: unknown, nova: unknown): Promise<Resultado<object>> {
+/**
+ * A SENHA DO MESTRE (aba Contas, 08/12/2026, pedido do dono: "uma opção de adicionar senha ao login do mestre, e mudar essa senha"): PÔR (ele não tinha),
+ * TROCAR ou TIRAR (`nova` vazia). Se ele já tem senha, a ATUAL é conferida (com o mesmo limite de tentativas do login, pelo nome). Os jogadores não têm senha própria.
+ * Quem chama confere que o pedido veio do computador do servidor.
+ */
+export async function mudarSenha(conta: Conta, senhaAtual: unknown, nova: unknown, agora: number = Date.now()): Promise<Resultado<object>> {
     if (!conta.mestre) return { ok: false, erro: "Os jogadores não têm senha própria: a mesa usa a senha do config.txt (se houver)." };
-    const erro = conferirSenha(nova);
-    if (erro !== null) return { ok: false, erro };
-    if (!conta.trocarSenha && !(eTexto(senhaAtual) && (await senhaConfere(conta, senhaAtual)))) return { ok: false, erro: "A senha atual não confere." };
-    Object.assign(conta, await novaSenhaGravada(nova as string));
+    const tirar = nova === undefined || nova === null || nova === "";
+    if (!tirar) {
+        const erro = conferirSenha(nova);
+        if (erro !== null) return { ok: false, erro };
+    }
+    if (temSenha(conta) && !conta.trocarSenha) {
+        const chave = `senha|${conta.id}`;
+        const espera = segundosDeEspera(chave, agora);
+        if (espera > 0) return { ok: false, erro: `Muitas tentativas. Espere ${espera >= 60 ? `${Math.ceil(espera / 60)} min` : `${espera} s`} e tente de novo.`, esperaSegundos: espera };
+        if (!(eTexto(senhaAtual) && (await senhaConfere(conta, senhaAtual)))) {
+            registrarFalha(chave, agora);
+            return { ok: false, erro: "A senha atual não confere." };
+        }
+        zerarFalhas(chave);
+    }
+    Object.assign(conta, tirar ? { sal: "", hash: "" } : await novaSenhaGravada(nova as string));
     conta.trocarSenha = false;
     gravarContas();
     return { ok: true };

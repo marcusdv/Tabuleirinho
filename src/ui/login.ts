@@ -2,8 +2,10 @@
 // TELA DE LOGIN (HTML criado aqui), só no modo online. Desde 08/12/2026 (pedido do dono) os JOGADORES não têm senha própria:
 //   - a mesa SEM senha (o padrão): o jogador escreve só o NOME e entra com ele;
 //   - a mesa COM senha (o dono preencheu `senha_da_mesa` no `dados/config.txt` do servidor): nome + a SENHA DA MESA, a mesma para todos;
-//   - o nome é o do MESTRE: a senha DELE (e só no computador do servidor);
-//   - a mesa ainda não tem mestre: no computador do servidor, quem entra CRIA a conta do mestre (com a senha repetida); de fora, a tela avisa que a mesa está fechada.
+//   - o nome é o do MESTRE: a senha DELE, se ele tem uma (e só no computador do servidor);
+//   - a mesa ainda não tem mestre: no computador do servidor, quem entra CRIA a conta do mestre; de fora, a tela avisa que a mesa está fechada.
+//   A SENHA DO MESTRE É OPCIONAL (08/12/2026, pedido do dono): ao criar, o campo pode ficar vazio (o "Repita" só aparece se algo foi digitado); depois ela é
+//   posta, trocada ou tirada na aba Contas (ui/senhaMestre.ts). Um mestre sem senha entra só com o nome.
 // O campo "Nome" pergunta ao servidor (`GET /conta/situacao`) qual desses casos vale. Toda regra de verdade está no servidor (servidor/contas.ts): aqui só se mostra.
 // Todo texto entra por textContent (nunca como HTML).
 // =====================================================================
@@ -15,6 +17,7 @@ interface SituacaoDaMesa {
     direto: boolean;
     existe: boolean;
     mestre: boolean; // o nome digitado é o do mestre
+    mestreComSenha: boolean; // e ele tem senha (o servidor só conta a quem está no computador do servidor)
     senhaDaMesa: boolean; // o dono configurou uma senha da mesa (o servidor nunca diz QUAL)
     erro?: string;
 }
@@ -130,7 +133,7 @@ export function entrarNaMesa(aviso = ""): Promise<Sessao> {
         document.body.append(tela);
         campoNome.focus();
 
-        let situacao: SituacaoDaMesa = { mesaAberta: true, direto: false, existe: false, mestre: false, senhaDaMesa: false };
+        let situacao: SituacaoDaMesa = { mesaAberta: true, direto: false, existe: false, mestre: false, mestreComSenha: false, senhaDaMesa: false };
         let modo: Modo = "jogador";
         let ocupado = false;
         let pergunta = 0;
@@ -146,15 +149,16 @@ export function entrarNaMesa(aviso = ""): Promise<Sessao> {
         /** Reflete a situação na tela: que senha pedir (nenhuma, a da mesa, a do mestre, ou criar a do mestre), o botão e o aviso da mesa. */
         function atualizar(): void {
             modo = modoAtual();
-            const pedeSenha = modo !== "jogador" && modo !== "fechada";
+            // (o mestre SEM senha não vê o campo; ao CRIAR o mestre, a senha é opcional e o "Repita" só aparece se algo foi digitado)
+            const pedeSenha = modo === "jogador-com-senha" || modo === "criar-mestre" || (modo === "mestre" && (situacao.mestreComSenha || !situacao.direto));
             linhaSenha.hidden = !pedeSenha;
-            linhaRepetir.hidden = modo !== "criar-mestre";
-            rotuloSenha.textContent = modo === "jogador-com-senha" ? "Senha da mesa" : "Senha do mestre";
+            linhaRepetir.hidden = modo !== "criar-mestre" || campoSenha.value === "";
+            rotuloSenha.textContent = modo === "jogador-com-senha" ? "Senha da mesa" : modo === "criar-mestre" ? "Senha do mestre (opcional)" : "Senha do mestre";
             campoSenha.autocomplete = modo === "criar-mestre" ? "new-password" : "current-password";
             botao.textContent = modo === "criar-mestre" ? "Criar a conta do mestre" : "Entrar";
             const textoDaMesa =
                 modo === "criar-mestre"
-                    ? "Esta mesa ainda não tem mestre. Quem entrar agora será o MESTRE: escolha o seu nome e uma senha."
+                    ? "Esta mesa ainda não tem mestre. Quem entrar agora será o MESTRE: escolha o seu nome. A senha é opcional (dá para pôr ou trocar depois, na aba Contas)."
                     : modo === "fechada"
                       ? "O mestre ainda não abriu a mesa. Tente de novo mais tarde."
                       : modo === "mestre" && !situacao.direto
@@ -177,6 +181,7 @@ export function entrarNaMesa(aviso = ""): Promise<Sessao> {
                     direto: r.json.direto === true,
                     existe: r.json.existe === true,
                     mestre: r.json.mestre === true,
+                    mestreComSenha: r.json.mestreComSenha === true,
                     senhaDaMesa: r.json.senhaDaMesa === true,
                 };
                 if (mensagemErro.textContent?.startsWith("Não consegui")) dizerErro("");
@@ -190,6 +195,9 @@ export function entrarNaMesa(aviso = ""): Promise<Sessao> {
             window.clearTimeout(espera);
             espera = window.setTimeout(() => void perguntarSituacao(), 250);
         });
+        campoSenha.addEventListener("input", () => {
+            if (modo === "criar-mestre") linhaRepetir.hidden = campoSenha.value === "";
+        });
         olho.addEventListener("click", () => {
             const mostrar = campoSenha.type === "password";
             for (const c of [campoSenha, campoRepetir]) c.type = mostrar ? "text" : "password";
@@ -201,15 +209,16 @@ export function entrarNaMesa(aviso = ""): Promise<Sessao> {
             if (ocupado) return;
             dizerErro("");
             if (campoNome.value.trim() === "") return dizerErro("Escreva o seu nome.");
-            if (modo === "criar-mestre" || modo === "mestre") {
-                if (campoSenha.value.length < SENHA_MIN) return dizerErro(`A senha do mestre tem pelo menos ${SENHA_MIN} caracteres.`);
-                if (modo === "criar-mestre" && campoSenha.value !== campoRepetir.value) return dizerErro("As duas senhas não são iguais.");
+            if (modo === "criar-mestre" && campoSenha.value !== "") {
+                if (campoSenha.value.length < SENHA_MIN) return dizerErro(`A senha do mestre tem pelo menos ${SENHA_MIN} caracteres (ou deixe vazia).`);
+                if (campoSenha.value !== campoRepetir.value) return dizerErro("As duas senhas não são iguais.");
             }
+            if (modo === "mestre" && situacao.mestreComSenha && campoSenha.value === "") return dizerErro("Escreva a senha do mestre.");
             if (modo === "jogador-com-senha" && campoSenha.value === "") return dizerErro("Escreva a senha da mesa.");
             ocupado = true;
             atualizar();
             try {
-                const senha = modo === "jogador" ? "" : campoSenha.value;
+                const senha = modo === "jogador" || (modo === "mestre" && !situacao.mestreComSenha) ? "" : campoSenha.value;
                 const r = await pedirJson<RespostaDeEntrada>("/conta/entrar", { nome: campoNome.value, senha });
                 if (!r.ok || typeof r.json.token !== "string") {
                     dizerErro(r.json.erro ?? "Não foi possível entrar.");

@@ -53,9 +53,9 @@ test("mesa SEM senha: o jogador entra só com o NOME (a conta nasce sem senha); 
     assert.ok(b.ok);
     assert.equal(b.criada, false);
     assert.equal(b.conta.id, "u_ana");
-    assert.deepEqual(C.situacaoDoNome("ANA"), { valido: true, existe: true, mestre: false });
-    assert.deepEqual(C.situacaoDoNome("marcus"), { valido: true, existe: true, mestre: true });
-    assert.deepEqual(C.situacaoDoNome("Beto"), { valido: true, existe: false, mestre: false });
+    assert.deepEqual(C.situacaoDoNome("ANA"), { valido: true, existe: true, mestre: false, mestreComSenha: false });
+    assert.deepEqual(C.situacaoDoNome("marcus"), { valido: true, existe: true, mestre: true, mestreComSenha: true });
+    assert.deepEqual(C.situacaoDoNome("Beto"), { valido: true, existe: false, mestre: false, mestreComSenha: false });
 });
 
 test("mesa COM senha: só entra quem digita a senha da mesa (a mesma para todos)", async () => {
@@ -136,7 +136,7 @@ test("apagar a conta libera o nome e derruba a sessão; a do mestre não se apag
     assert.ok(r.ok);
     assert.ok(C.apagarConta("u_dora").ok);
     assert.equal(C.contaDaSessao(r.token), null);
-    assert.deepEqual(C.situacaoDoNome("Dora"), { valido: true, existe: false, mestre: false });
+    assert.deepEqual(C.situacaoDoNome("Dora"), { valido: true, existe: false, mestre: false, mestreComSenha: false });
     assert.equal(C.apagarConta("u_marcus").ok, false);
 });
 
@@ -185,4 +185,32 @@ test("config.txt: é criado explicado, sem senha; a senha é lida a cada vez (se
     await writeFile(CFG.ARQUIVO_DE_CONFIGURACAO(), `senha_da_mesa=${"x".repeat(CFG.SENHA_DA_MESA_MAX + 1)}\n`);
     assert.equal(CFG.senhaDaMesa(), null); // (longa demais: inválida, a mesa fecha aos jogadores)
     assert.equal(CFG.lerOpcoes("a=1=2\nsem igual\n=x").get("a"), "1=2");
+});
+
+test("SENHA DO MESTRE OPCIONAL (08/12/2026): tirar (pede a atual), entrar só com o nome (só no computador do servidor) e pôr de novo", async () => {
+    C.esquecerTentativas();
+    const mestre = C.contaDoMestre();
+    assert.ok(mestre);
+    assert.equal((await C.mudarSenha(mestre, "errada", "")).ok, false); // (tirar também pede a atual)
+    assert.ok((await C.mudarSenha(mestre, "novosegredo", "")).ok);
+    assert.equal(C.temSenha(mestre), false);
+    assert.equal(C.situacaoDoNome("Marcus").mestreComSenha, false);
+    assert.ok((await C.entrar(direto("Marcus"))).ok); // (sem senha: só o nome)
+    assert.equal((await C.entrar(deFora("Marcus", "", { ip: "10.2.2.2" }))).ok, false); // (e continua só pelo computador do servidor)
+    assert.equal((await C.mudarSenha(mestre, "", "12")).ok, false); // (a senha posta tem o mínimo)
+    assert.ok((await C.mudarSenha(mestre, "", "voltei")).ok); // (sem senha, pôr uma não pede a atual)
+    assert.equal(C.situacaoDoNome("Marcus").mestreComSenha, true);
+    assert.equal((await C.entrar(direto("Marcus"))).ok, false); // (agora a senha é pedida)
+    assert.ok((await C.entrar(direto("Marcus", "voltei"))).ok);
+});
+
+test("trocar a senha do mestre: muitas tentativas com a atual errada travam por um tempo", async () => {
+    C.esquecerTentativas();
+    const mestre = C.contaDoMestre();
+    assert.ok(mestre);
+    const t0 = 2_000_000;
+    for (let i = 0; i < C.FALHAS_ATE_TRAVAR; i++) await C.mudarSenha(mestre, "errada", "qualquer", t0);
+    const travada = await C.mudarSenha(mestre, "voltei", "outra1", t0 + 1000);
+    assert.ok(!travada.ok && (travada.esperaSegundos ?? 0) > 0);
+    assert.ok((await C.mudarSenha(mestre, "voltei", "outra1", t0 + C.MS_DE_TRAVA + 1)).ok);
 });

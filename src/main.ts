@@ -239,6 +239,7 @@ import { criarMenuToken } from "./ui/menuToken";
 import { criarPainelCalibragem } from "./ui/painelCalibragem";
 import { criarPilha } from "./ui/pilha";
 import { criarBotaoBackup } from "./ui/backup";
+import { criarSenhaMestre } from "./ui/senhaMestre";
 import { organizarAbasEmLinhas } from "./ui/abasEmLinhas";
 import { criarPainelDados } from "./ui/painelDados";
 import { criarPainelDesenho, type NomeFerramenta } from "./ui/painelDesenho";
@@ -2042,6 +2043,13 @@ async function iniciar(): Promise<void> {
             }),
         avisar: (texto) => mostrarAvisoDoMapa(texto),
     });
+
+    // A SENHA DO MESTRE (cartão da aba Contas, 08/12/2026; ui/senhaMestre.ts): opcional; pôr, trocar ou tirar. Só aparece ao mestre no computador do servidor.
+    const senhaMestre = criarSenhaMestre({
+        online: () => rede?.ativa === true,
+        confirmar: (pergunta) => confirmacao.perguntar(pergunta),
+    });
+    void senhaMestre.atualizar();
 
     // O FOG (névoa): a camada fica por cima do mapa, da grade e dos desenhos e por baixo dos tokens (por isso é criada aqui, antes deles). O pincel é uma ferramenta de arrasto, só do mestre.
     const fog = criarFog(camera, {
