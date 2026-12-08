@@ -222,6 +222,8 @@
                 <div class="conteudo">
                     <!-- LIGAR, RESETAR E REMOVER o fog deste mapa (eram uma caixinha "Fog neste mapa" até 08/12/2026, pedido do dono). Desligado, só aparece "Ativar fog";
                          ligado, aparecem "Resetar fog" e "Remover fog" (o painelFog.ts troca qual se vê pelo atributo hidden). Todos pedem confirmação (main.ts). -->
+                    <!-- SITE DE TESTE (modo local, sem servidor; 08/12/2026, pedido do dono): o aviso de que o fog só funciona de verdade online. O main.ts o mostra se !modoOnline(). -->
+                    <p id="fog-aviso-local" hidden>Site de teste: o fog só funciona no modo online (com o servidor). Aqui dá para pintar e ver, mas não há jogadores para ele esconder.</p>
                     <section>
                         <div id="fog-estado">
                             <button type="button" id="fog-ativar" class="botao-largo" title="Ativa a névoa neste mapa: começa todo coberto e os jogadores só veem o que você revelar (e nem recebem as peças e os desenhos que estão sob o fog)">Ativar fog</button>
@@ -756,9 +758,9 @@
                 <section id="notas" aria-label="Notas">
                     <div id="notas-tela-lista">
                         <div class="notas-topo">
-                            <!-- (06/12/2026, pedido do dono) O "+ Nova nota" no MESMO estilo dos outros botões (antes era dourado), primeiro, e o tipo da nota ao lado. -->
-                            <button id="notas-criar" type="button" class="notas-botao">+ Nova nota</button>
+                            <!-- O TIPO da nota nova à ESQUERDA e o "+ Nova nota" à DIREITA, na MESMA linha (08/12/2026, pedido do dono; como o "+ Criar token" e o "+ Criar ficha"). -->
                             <label class="notas-rotulo">Tipo <select id="notas-novo-tipo" aria-label="Tipo da nota nova"></select></label>
+                            <button id="notas-criar" type="button" class="notas-botao">+ Nova nota</button>
                         </div>
                         <ul id="notas-lista"></ul>
                         <p id="notas-vazio">Nenhuma nota ainda. Crie uma anotação, uma carta ou um pergaminho: começa só sua, e você escolhe se os outros podem ler.</p>
@@ -840,6 +842,15 @@
             <button id="menu-ficha-excluir" role="menuitem">Excluir token</button>
         </div>
         <!-- Menu do clique direito num DOCUMENTO (ficha) da aba Fichas. Ids usados no ui/bolsa.ts. -->
+        <!-- Menu do clique direito numa NOTA da lista (08/12/2026, pedido do dono: "siga o padrão dos tokens e fichas"). Ids usados no ui/notas.ts; cada item
+             só aparece para quem pode (o servidor confere de novo). -->
+        <div id="menu-nota" hidden role="menu">
+            <button id="menu-nota-abrir" role="menuitem">Abrir</button>
+            <button id="menu-nota-editar" role="menuitem">Editar</button>
+            <button id="menu-nota-renomear" role="menuitem" title="Muda o nome que aparece na lista (sem mudar o título escrito no papel)">Renomear</button>
+            <button id="menu-nota-mostrar" role="menuitem" title="Abre esta nota na tela de todos os jogadores (uma nota privada passa a &quot;Todos leem&quot;)">Mostrar aos jogadores</button>
+            <button id="menu-nota-excluir" role="menuitem">Excluir nota</button>
+        </div>
         <!-- Menu do clique direito numa ABA (página) da ficha. -->
         <div id="menu-aba" hidden role="menu">
             <button id="menu-aba-renomear" role="menuitem">Renomear página</button>
@@ -1030,6 +1041,7 @@
             <div id="nota-janela-painel" tabindex="-1">
                 <div id="nota-janela-topo" title="Arraste para mover a janela">
                     <span id="notas-info"></span>
+                    <button id="notas-mostrar" type="button" class="notas-botao" title="Abre esta nota na tela de todos os jogadores (uma nota privada passa a &quot;Todos leem&quot;)">Mostrar aos jogadores</button>
                     <button id="notas-editar" type="button" class="notas-botao notas-botao-principal">Editar</button>
                     <button id="nota-janela-fechar" type="button" class="notas-botao" title="Fechar (Esc)" aria-label="Fechar a nota">✕</button>
                 </div>
@@ -1037,6 +1049,12 @@
                     <!-- O CONTEÚDO da folha (o texto: a leitura ou os campos da edição). O DESENHO fica POR CIMA da folha inteira (o canvas abaixo, fora deste bloco). Quem
                          recebe o mouse na edição é o MODO: "Escrever" (o texto) ou "Desenhar" (o canvas; a classe `modo-desenho` no painel da janela). -->
                     <div id="nota-folha-conteudo">
+                    <!-- A IMAGEM da nota de imagem (08/12/2026, pedido do dono): à ESQUERDA, com o texto ao lado (o CSS põe os dois lado a lado; numa janela estreita,
+                         a imagem fica em cima). Só aparece no tipo "Imagem". -->
+                    <figure id="nota-imagem-quadro" hidden>
+                        <img id="nota-imagem" alt="" decoding="async" hidden />
+                        <p id="nota-imagem-vazia"></p>
+                    </figure>
                     <article id="notas-leitura"></article>
                     <div id="notas-campos" hidden>
                         <input id="notas-campo-titulo" class="nota-titulo" type="text" form="notas-edicao" placeholder="Título" aria-label="Título da nota" />
@@ -1048,55 +1066,82 @@
                     <canvas id="nota-desenho" hidden role="img" aria-label="Desenho da nota"></canvas>
                 </div>
                 <form id="notas-edicao" hidden autocomplete="off">
-                    <!-- A barra da EDIÇÃO, em LINHAS (2º ajuste de 06/12/2026, pedido do dono: o desenho e a dica do texto ficavam misturados, e os jogadores confusos):
-                         1) O MODO: Escrever (com a dica de formatação) ou Desenhar (lápis, borracha, a espessura (− deslizante +, como o pincel do fog; cada ferramenta lembra
-                            a sua), a cor do lápis e "Limpar");
-                         2) PAPEL: o tipo da nota;
-                         3) QUEM VÊ: o acesso geral e o "?" que explica; embaixo, os jogadores um a um (com as opções que fazem sentido para o acesso escolhido). -->
-                    <!-- 1) O MODO (3º ajuste de 06/12/2026, pedido do dono): "Escrever" (o mouse vai para o texto; à direita, a dica da formatação) ou "Desenhar" (o mouse vai
-                         para o desenho, por cima das letras; aparecem as ferramentas). -->
-                    <div id="notas-desenho-ferramentas" class="notas-linha" role="group" aria-label="Escrever ou desenhar">
-                        <button id="notas-modo-escrever" type="button" class="notas-botao notas-modo" aria-pressed="true" title="Escrever: o mouse vai para o texto">Escrever</button>
-                        <button id="notas-modo-desenhar" type="button" class="notas-botao notas-modo" aria-pressed="false" title="Desenhar: lápis e borracha por cima do papel (e das letras)">Desenhar</button>
-                        <span id="notas-dica-texto" class="notas-dica">No texto: # título, **negrito**, *itálico*</span>
-                        <span id="notas-desenho-controles" hidden>
-                        <button id="notas-lapis" type="button" class="notas-botao notas-ferramenta" aria-pressed="true" title="Lápis: desenhar no papel" aria-label="Lápis"><span class="icone-svg icone-lapis" aria-hidden="true"></span></button>
-                        <button id="notas-borracha" type="button" class="notas-botao notas-ferramenta" aria-pressed="false" title="Borracha: apagar o desenho" aria-label="Borracha"><span class="icone-svg icone-borracha" aria-hidden="true"></span></button>
-                        <span id="notas-espessura" title="Espessura da ferramenta escolhida">
-                            <button id="notas-espessura-menos" type="button" class="notas-botao" aria-label="Mais fina" title="Mais fina">−</button>
-                            <input id="notas-espessura-valor" type="range" min="1" max="40" step="1" value="3" aria-label="Espessura" />
-                            <button id="notas-espessura-mais" type="button" class="notas-botao" aria-label="Mais grossa" title="Mais grossa">+</button>
-                            <span id="notas-espessura-numero">3</span>
-                        </span>
-                        <input id="notas-desenho-cor" type="color" value="#3a2e1e" aria-label="Cor do lápis" title="Cor do lápis" />
-                        <button id="notas-desenho-desfazer" type="button" class="notas-botao notas-ferramenta-historico" aria-label="Desfazer" title="Desfazer o último traço (Ctrl+Z)" disabled>↶</button>
-                        <button id="notas-desenho-refazer" type="button" class="notas-botao notas-ferramenta-historico" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z ou Ctrl+Y)" disabled>↷</button>
-                        <button id="notas-desenho-limpar" type="button" class="notas-botao" title="Apagar o desenho inteiro (vale ao Salvar; Cancelar desfaz)">Limpar</button>
-                        </span>
-                    </div>
-                    <div class="notas-linha">
-                        <label class="notas-rotulo-linha" for="notas-campo-tipo">Papel</label>
-                        <select id="notas-campo-tipo"></select>
-                        <!-- A LETRA da nota (4º ajuste de 06/12/2026): as fontes de public/fontes/, só para as notas; a lista vem de FONTES_DE_NOTA (src/notas.ts). -->
-                        <!-- Cada nome do menu da letra aparece escrito na própria fonte (5º ajuste de 06/12/2026). -->
-                        <label class="notas-rotulo-curto" for="notas-campo-fonte">Letra</label>
-                        <select id="notas-campo-fonte"></select>
-                        <!-- O TAMANHO da letra (5º ajuste de 06/12/2026): a lista vem de TAMANHOS_FONTE_NOTA (config.ts). -->
-                        <label class="notas-rotulo-curto" for="notas-campo-tamanho">Tamanho</label>
-                        <select id="notas-campo-tamanho"></select>
-                    </div>
-                    <!-- QUEM PODE VER (3º ajuste de 06/12/2026, pedido do dono: "só o dropdown é suficiente, com uma interrogação para as dicas"): o rótulo, o menu do acesso e o "?"
-                         (como o do Status), que mostra ou esconde a explicação. Embaixo, os JOGADORES um a um (nome + menu), só quando há jogadores e nem todos já editam. -->
-                    <div id="notas-compartilhar">
-                        <div class="notas-linha">
-                            <label class="notas-rotulo-linha" for="notas-campo-acesso">Quem vê</label>
-                            <select id="notas-campo-acesso"></select>
-                            <button id="notas-acesso-ajuda" type="button" class="notas-botao notas-ajuda-botao" aria-expanded="false" aria-controls="notas-acesso-explica" title="O que cada opção faz">?</button>
-                        </div>
-                        <p id="notas-acesso-explica" hidden></p>
-                        <div id="notas-pessoas">
-                            <div id="notas-pessoas-lista"></div>
-                        </div>
+                    <!-- A barra da EDIÇÃO em SEÇÕES (08/12/2026, pedido do dono: "o layout está confuso, principalmente o da imagem; separe a parte de texto da parte de
+                         imagem da parte de quem vê"): cada seção é uma caixa com título; numa janela larga elas ficam lado a lado, numa estreita, uma embaixo da outra.
+                         1) NOTA: o nome na lista e o papel (o tipo);
+                         2) TEXTO E DESENHO: o MODO (Escrever, com a dica da formatação; ou Desenhar, com lápis, borracha, espessura, cor, desfazer e "Limpar"), a letra e o tamanho;
+                         3) IMAGEM: só no tipo "Imagem" e só para o MESTRE (enviada do computador; as de public/images/notas/ são só das notas de EXEMPLO);
+                         4) QUEM VÊ: o acesso geral e o "?" que explica; embaixo, os jogadores um a um. -->
+                    <div id="notas-secoes">
+                        <fieldset class="notas-secao" id="notas-secao-nota">
+                            <legend>Nota</legend>
+                            <!-- O NOME na LISTA (vazio = a lista mostra o título; também muda pelo menu do clique direito na lista). -->
+                            <div class="notas-linha">
+                                <label class="notas-rotulo-linha" for="notas-campo-nome">Nome</label>
+                                <input id="notas-campo-nome" type="text" form="notas-edicao" placeholder="Na lista (sem ele, vale o título)" />
+                            </div>
+                            <div class="notas-linha">
+                                <label class="notas-rotulo-linha" for="notas-campo-tipo">Papel</label>
+                                <select id="notas-campo-tipo"></select>
+                            </div>
+                        </fieldset>
+                        <fieldset class="notas-secao" id="notas-secao-texto">
+                            <legend>Texto e desenho</legend>
+                            <!-- O MODO: "Escrever" (o mouse vai para o texto; ao lado, a dica da formatação) ou "Desenhar" (o mouse vai para o desenho, por cima das letras). -->
+                            <div id="notas-desenho-ferramentas" class="notas-linha" role="group" aria-label="Escrever ou desenhar">
+                                <button id="notas-modo-escrever" type="button" class="notas-botao notas-modo" aria-pressed="true" title="Escrever: o mouse vai para o texto">Escrever</button>
+                                <button id="notas-modo-desenhar" type="button" class="notas-botao notas-modo" aria-pressed="false" title="Desenhar: lápis e borracha por cima do papel (e das letras)">Desenhar</button>
+                                <span id="notas-dica-texto" class="notas-dica"># título, **negrito**, *itálico*</span>
+                                <span id="notas-desenho-controles" hidden>
+                                <button id="notas-lapis" type="button" class="notas-botao notas-ferramenta" aria-pressed="true" title="Lápis: desenhar no papel" aria-label="Lápis"><span class="icone-svg icone-lapis" aria-hidden="true"></span></button>
+                                <button id="notas-borracha" type="button" class="notas-botao notas-ferramenta" aria-pressed="false" title="Borracha: apagar o desenho" aria-label="Borracha"><span class="icone-svg icone-borracha" aria-hidden="true"></span></button>
+                                <span id="notas-espessura" title="Espessura da ferramenta escolhida">
+                                    <button id="notas-espessura-menos" type="button" class="notas-botao" aria-label="Mais fina" title="Mais fina">−</button>
+                                    <input id="notas-espessura-valor" type="range" min="1" max="40" step="1" value="3" aria-label="Espessura" />
+                                    <button id="notas-espessura-mais" type="button" class="notas-botao" aria-label="Mais grossa" title="Mais grossa">+</button>
+                                    <span id="notas-espessura-numero">3</span>
+                                </span>
+                                <input id="notas-desenho-cor" type="color" value="#3a2e1e" aria-label="Cor do lápis" title="Cor do lápis" />
+                                <button id="notas-desenho-desfazer" type="button" class="notas-botao notas-ferramenta-historico" aria-label="Desfazer" title="Desfazer o último traço (Ctrl+Z)" disabled>↶</button>
+                                <button id="notas-desenho-refazer" type="button" class="notas-botao notas-ferramenta-historico" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z ou Ctrl+Y)" disabled>↷</button>
+                                <button id="notas-desenho-limpar" type="button" class="notas-botao" title="Apagar o desenho inteiro (vale ao Salvar; Cancelar desfaz)">Limpar</button>
+                                </span>
+                            </div>
+                            <!-- A LETRA (as fontes de public/fontes/; a lista vem de FONTES_DE_NOTA, e cada nome aparece escrito na própria fonte) e o TAMANHO (TAMANHOS_FONTE_NOTA). -->
+                            <div class="notas-linha">
+                                <label class="notas-rotulo-linha" for="notas-campo-fonte">Letra</label>
+                                <select id="notas-campo-fonte"></select>
+                            </div>
+                            <div class="notas-linha">
+                                <label class="notas-rotulo-linha" for="notas-campo-tamanho">Tamanho</label>
+                                <select id="notas-campo-tamanho"></select>
+                            </div>
+                        </fieldset>
+                        <!-- A IMAGEM: online, vai para o servidor (dados/notas-imagens/); no modo local, fica só nesta aba do navegador. -->
+                        <fieldset class="notas-secao" id="notas-secao-imagem" hidden>
+                            <legend>Imagem</legend>
+                            <div class="notas-linha">
+                                <button id="notas-imagem-enviar" type="button" class="notas-botao" title="Enviar uma imagem PNG, JPEG ou WebP do computador">Enviar imagem</button>
+                                <button id="notas-imagem-tirar" type="button" class="notas-botao" title="Tira a imagem da nota (vale ao Salvar)">Tirar imagem</button>
+                                <input id="notas-imagem-arquivo" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+                            </div>
+                            <p class="notas-dica">PNG, JPEG ou WebP. Mais alta que larga: o texto fica ao lado; senão, embaixo.</p>
+                            <p id="notas-imagem-estado" class="notas-dica" role="status"></p>
+                        </fieldset>
+                        <!-- QUEM PODE VER: o menu do acesso e o "?" (como o do Status), que mostra ou esconde a explicação. Embaixo, os JOGADORES um a um (nome + menu), só quando
+                             há jogadores e nem todos já editam. -->
+                        <fieldset class="notas-secao" id="notas-compartilhar">
+                            <legend>Quem vê</legend>
+                            <div class="notas-linha">
+                                <label class="notas-rotulo-linha" for="notas-campo-acesso">Acesso</label>
+                                <select id="notas-campo-acesso"></select>
+                                <button id="notas-acesso-ajuda" type="button" class="notas-botao notas-ajuda-botao" aria-expanded="false" aria-controls="notas-acesso-explica" title="O que cada opção faz">?</button>
+                            </div>
+                            <p id="notas-acesso-explica" hidden></p>
+                            <div id="notas-pessoas">
+                                <div id="notas-pessoas-lista"></div>
+                            </div>
+                        </fieldset>
                     </div>
                     <div class="notas-botoes">
                         <button id="notas-excluir" type="button" class="notas-botao notas-botao-perigo">Apagar</button>
@@ -1163,9 +1208,9 @@
                                 </div>
                             </div>
                             <div id="editor-ficha-secao-rolagens" data-secao="rolagens">
-                                <h4><button type="button" class="secao-botao" aria-expanded="true" title="Cada página tem as suas rolagens. Clique para recolher ou abrir.">Rolagens desta página</button></h4>
+                                <h4><button type="button" class="secao-botao" aria-expanded="true" title="Cada página tem as suas rolagens e os seus cartões. Clique para recolher ou abrir.">Rolagens e cartões desta página</button></h4>
                                 <ul id="editor-ficha-rolagens"></ul>
-                                <p id="editor-ficha-sem-rolagens">Nenhuma rolagem definida.</p>
+                                <p id="editor-ficha-sem-rolagens">Nenhuma rolagem nem cartão.</p>
                             </div>
                         </div>
                     </aside>
@@ -1175,7 +1220,7 @@
                     <button id="editor-ficha-recarregar">Carregar a versão atual (descarta o que você escreveu)</button>
                 </div>
                 <div id="editor-ficha-rodape">
-                    <!-- As ABAS (páginas) da ficha: até 6, todas no mesmo arquivo. Duplo clique no nome renomeia; o ✕ exclui; o "+" cria. No RODAPÉ, ao lado dos botões
+                    <!-- As ABAS (páginas) da ficha: até 8 (MAX_ABAS_FICHA), todas no mesmo arquivo. Duplo clique no nome renomeia; o ✕ exclui; o "+" cria. No RODAPÉ, ao lado dos botões
                          (08/12/2026, pedido do dono, para ganhar espaço: antes eram uma linha só delas, embaixo do nome). -->
                     <div id="editor-ficha-abas">
                         <div id="editor-ficha-abas-lista" role="tablist" aria-label="Páginas da ficha"></div>

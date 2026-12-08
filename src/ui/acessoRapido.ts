@@ -38,6 +38,7 @@ export interface ItemDoAcessoRapido {
     token: number | null; // o token da ficha quando a rolagem foi adicionada (o ícone no chat e a imagem do espaço); o servidor só aceita se o token ainda tem essa ficha
     cor?: number | null; // uma das CORES_ACESSO_RAPIDO (null/ausente = o cinza padrão)
     icone?: IconeDoEspaco | null; // um dos ícones dos pings (null/ausente = sem ícone)
+    cartao?: boolean; // é um CARTÃO da ficha, e não uma rolagem (08/12/2026): usar = mandar o cartão ao chat (achado pelo NOME na versão atual da ficha)
 }
 
 export interface OpcoesAcessoRapido {
@@ -58,11 +59,11 @@ export interface OpcoesAcessoRapido {
 
 export interface AcessoRapido {
     /** Esta rolagem (ficha, página e nome) já está na barra? */
-    tem(ficha: number, aba: number, nome: string): boolean;
+    tem(ficha: number, aba: number, nome: string, cartao?: boolean): boolean;
     /** Põe a rolagem no 1º espaço vazio (ou avisa que a barra está cheia). */
     adicionar(item: ItemDoAcessoRapido): void;
     /** Tira a rolagem da barra (o espaço fica vazio). */
-    tirar(ficha: number, aba: number, nome: string): void;
+    tirar(ficha: number, aba: number, nome: string, cartao?: boolean): void;
     /** Rola o espaço `numero` (1 a 9; a TECLA do número). */
     rolarEspaco(numero: number, secreta: boolean): void;
     /** Relê a barra (o usuário pode ter mudado) e redesenha (as fichas visíveis mudaram). */
@@ -74,7 +75,7 @@ type Espaco = ItemDoAcessoRapido | null;
 /** O tipo do dado arrastado (só os espaços desta barra o entendem: arrastar outra coisa por cima não faz nada). */
 const TIPO_ARRASTO = "application/x-tabuleirinho-acesso-rapido";
 
-const mesmo = (a: Espaco, ficha: number, aba: number, nome: string): boolean => !!a && a.ficha === ficha && a.aba === aba && a.nome === nome;
+const mesmo = (a: Espaco, ficha: number, aba: number, nome: string, cartao = false): boolean => !!a && a.ficha === ficha && a.aba === aba && a.nome === nome && !!a.cartao === cartao;
 const eInteiro = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v);
 const eIcone = (v: unknown): v is IconeDoEspaco => typeof v === "string" && (FORMAS_ESPECIAIS_DE_PING as readonly string[]).includes(v);
 
@@ -100,6 +101,7 @@ function limparEspacos(bruto: unknown): Espaco[] {
             token: eInteiro(i.token) ? i.token : null,
             cor: eInteiro(i.cor) && CORES_ACESSO_RAPIDO.includes(i.cor) ? i.cor : null,
             icone: eIcone(i.icone) ? i.icone : null,
+            ...(i.cartao === true && { cartao: true }),
         };
     }
     return espacos;
@@ -321,7 +323,7 @@ export function criarAcessoRapido(opcoes: OpcoesAcessoRapido): AcessoRapido {
                     e.clientX,
                     e.clientY,
                     (secreta) => rolar(item, secreta),
-                    [{ titulo: "Tirar do acesso rápido", acao: () => api.tirar(item.ficha, item.aba, item.nome) }],
+                    [{ titulo: "Tirar do acesso rápido", acao: () => api.tirar(item.ficha, item.aba, item.nome, !!item.cartao) }],
                     montarPersonalizar(n, item),
                 );
             });
@@ -330,9 +332,9 @@ export function criarAcessoRapido(opcoes: OpcoesAcessoRapido): AcessoRapido {
     }
 
     const api: AcessoRapido = {
-        tem: (ficha, aba, nome) => espacos.some((e) => mesmo(e, ficha, aba, nome)),
+        tem: (ficha, aba, nome, cartao = false) => espacos.some((e) => mesmo(e, ficha, aba, nome, cartao)),
         adicionar(item) {
-            if (api.tem(item.ficha, item.aba, item.nome)) return;
+            if (api.tem(item.ficha, item.aba, item.nome, !!item.cartao)) return;
             // O 1º espaço VAZIO (um item de uma ficha que esta pessoa não tem mais também conta como vazio: ele é trocado).
             const livre = espacos.findIndex((_, n) => visivel(n) === null);
             if (livre < 0) return opcoes.avisar(`O acesso rápido já tem ${MAX_ACESSO_RAPIDO} rolagens: tire uma (botão direito nela) para pôr outra.`);
@@ -341,8 +343,8 @@ export function criarAcessoRapido(opcoes: OpcoesAcessoRapido): AcessoRapido {
             desenhar();
             opcoes.avisar(`"${item.nome}" foi para o espaço ${livre + 1} do acesso rápido (tecla ${livre + 1}).`);
         },
-        tirar(ficha, aba, nome) {
-            espacos = espacos.map((e) => (mesmo(e, ficha, aba, nome) ? null : e));
+        tirar(ficha, aba, nome, cartao = false) {
+            espacos = espacos.map((e) => (mesmo(e, ficha, aba, nome, cartao) ? null : e));
             guardar();
             desenhar();
         },

@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "servidor": "node servidor/servidor.ts",
     "mestre": "node servidor/mestre.ts",
+    "pacote": "npm run build && node scripts/empacotar.ts",
     "icone": "node scripts/gerar-icone.mjs",
     "test:e2e": "node tests/e2e/rodar.mjs",
     "test:unidade": "node --test \"tests/unidade/*.test.ts\""

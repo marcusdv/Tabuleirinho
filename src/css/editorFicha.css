@@ -370,6 +370,17 @@
 #editor-ficha-lateral li.rolagem[data-lados] .nome {
     color: var(--texto-dado);
 }
+/* Um CARTÃO na lista (08/12/2026): o fundo e o nome na COR do cartão (`--cor-cartao`; sem cor, o verde-água de sempre). */
+#editor-ficha-lateral #editor-ficha-rolagens li.rolagem.cartao {
+    background: color-mix(in srgb, var(--cor-cartao, #4dd0b4) 20%, #2f2f3a);
+}
+#editor-ficha-lateral #editor-ficha-rolagens li.rolagem.cartao:hover,
+#editor-ficha-lateral #editor-ficha-rolagens li.rolagem.cartao:focus-visible {
+    background: color-mix(in srgb, var(--cor-cartao, #4dd0b4) 34%, #2f2f3a);
+}
+#editor-ficha-lateral li.rolagem.cartao .nome {
+    color: color-mix(in srgb, var(--cor-cartao, #4dd0b4) 60%, white);
+}
 /* A leitura: o botão da rolagem (o nome) na cor do primeiro dado; cada termo "1d6" da fórmula e o ícone dele ficam na cor do próprio dado (a regra `.termo-dado`, abaixo). */
 #editor-ficha-previa .rolagem-previa[data-lados] .rolagem-previa-nome {
     color: var(--texto-dado);
@@ -411,7 +422,7 @@
 }
 /* As ABAS (páginas) da ficha: no RODAPÉ, à esquerda dos botões (08/12/2026; antes eram uma linha embaixo do nome). Ocupam TODO o espaço livre do rodapé e,
    sem lugar, QUEBRAM EM DUAS LINHAS (pedido do dono: na linha única, da 5ª página em diante elas sumiam). Cada aba tem no máximo 25% da largura desta área
-   (`25cqi`: a área é um "contêiner" de consulta, container-type), então cabem 4 por linha e as 6 páginas (MAX_ABAS_FICHA) nunca passam de duas linhas. */
+   (`25cqi`: a área é um "contêiner" de consulta, container-type), então cabem 4 por linha e as 8 páginas (MAX_ABAS_FICHA) nunca passam de duas linhas. */
 #editor-ficha-abas {
     flex: 1 1 auto;
     min-width: 0;

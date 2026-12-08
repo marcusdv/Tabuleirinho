@@ -1,0 +1,177 @@
+==========================================================================
+  TABULEIRINHO - LEIA-ME
+  Mesa virtual de RPG (D&D 5.5) no navegador, para jogar online com amigos.
+==========================================================================
+
+COMO FUNCIONA
+  O MESTRE liga o Tabuleirinho no computador dele. Esse computador vira a
+  "sala": enquanto ele estiver ligado, os jogadores entram por um link,
+  pelo navegador. Tudo o que a mesa guarda fica na pasta "dados", no
+  computador do mestre.
+
+
+--------------------------------------------------------------------------
+1. O QUE BAIXAR
+--------------------------------------------------------------------------
+
+  JOGADORES: nada. Só um navegador (Chrome, Firefox, Edge...) e o link
+  que o mestre manda.
+
+  MESTRE (quem vai hospedar a mesa):
+
+  a) Node.js, versão 22.18 ou mais nova (é o programa que roda o servidor)
+       https://nodejs.org  ->  baixe a versão "LTS" e instale.
+
+  b) O Tabuleirinho: o arquivo "Tabuleirinho-<versão>.zip" da página
+       https://github.com/marcusdv/Tabuleirinho/releases
+     Descompacte numa pasta (fica uma pasta "Tabuleirinho").
+     (Também dá para baixar o CÓDIGO: botão verde "Code" -> "Download ZIP"
+     na página do projeto. Na primeira vez, o iniciador baixa as bibliotecas
+     e prepara o site sozinho, com internet.)
+
+  c) (Opcional) cloudflared: só se os amigos forem jogar de FORA da sua
+     casa. Veja a parte 4.
+
+
+--------------------------------------------------------------------------
+2. COMO LIGAR
+--------------------------------------------------------------------------
+
+  WINDOWS:  dê dois cliques em   iniciar_windows.bat
+
+  LINUX:    dê dois cliques em   iniciar_linux.sh
+            (ou, num terminal nesta pasta:  ./iniciar_linux.sh)
+            - Se abrir num editor de texto: botão direito no arquivo e a
+              opção de executar.
+            - Se aparecer "Permission denied", rode uma vez no terminal:
+                chmod +x iniciar_linux.sh
+
+  macOS:    use o mesmo iniciar_linux.sh: abra o Terminal nesta pasta e
+            rode  ./iniciar_linux.sh
+
+  Se você baixou o CÓDIGO (e não o .zip das Releases), na primeira vez o
+  iniciador baixa as bibliotecas e prepara o site sozinho. Precisa de
+  internet e pode levar alguns minutos.
+
+  Depois aparece uma janela com o endereço da mesa e os passos do mestre
+  e dos jogadores. DEIXE ESSA JANELA ABERTA enquanto jogam: fechá-la (ou
+  apertar Ctrl+C nela) fecha a mesa.
+
+
+--------------------------------------------------------------------------
+3. ENTRAR COMO MESTRE (na primeira vez)
+--------------------------------------------------------------------------
+
+  No MESMO computador onde o Tabuleirinho está ligado, abra o navegador em:
+
+       http://127.0.0.1:3737/
+
+  Escreva o seu nome e uma senha (pelo menos 4 letras ou números) e clique
+  em "Criar a conta do mestre". Quem entra primeiro neste computador vira
+  o mestre; até isso acontecer, nenhum jogador consegue entrar.
+
+  O mestre só entra por este computador. Quem vem de fora entra sempre
+  como jogador.
+
+
+--------------------------------------------------------------------------
+4. CHAMAR OS JOGADORES
+--------------------------------------------------------------------------
+
+  Antes, ponha uma SENHA NA MESA (recomendado na internet). Abra o arquivo
+
+       dados/config.txt
+
+  (ele é criado na primeira vez que o Tabuleirinho liga) e preencha:
+
+       senha_da_mesa=suasenha
+
+  A senha é a mesma para todos os jogadores. Vale no próximo login, sem
+  precisar religar. Sem senha, qualquer pessoa com o link entra.
+
+  A) AMIGOS FORA DE CASA (pela internet): o túnel do cloudflared.
+     É grátis, não precisa de conta nem de abrir portas no roteador.
+
+     1. Instale o cloudflared (uma vez só):
+          Windows:  no Prompt de Comando:
+                      winget install --id Cloudflare.cloudflared
+                    (depois feche e abra o Prompt de Comando)
+          macOS:    brew install cloudflared
+          Linux:    mkdir -p ~/bin
+                    curl -L -o ~/bin/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+                    chmod +x ~/bin/cloudflared
+                    (se "cloudflared" não for encontrado, use ~/bin/cloudflared)
+
+     2. Com o Tabuleirinho ligado, abra OUTRO terminal (ou Prompt de
+        Comando) e rode:
+
+          cloudflared tunnel --url http://127.0.0.1:3737
+
+     3. Aparece um endereço parecido com
+          https://algo.trycloudflare.com
+        Mande esse endereço aos jogadores. Ele MUDA toda vez que você abre
+        o túnel. Deixe essa janela aberta também.
+
+  B) AMIGOS NA MESMA REDE (mesmo Wi-Fi): ligue aceitando a rede.
+          Linux e macOS, no terminal:   HOST=0.0.0.0 ./iniciar_linux.sh
+          Windows, no Prompt de Comando, nesta pasta:
+                                        set "HOST=0.0.0.0" && iniciar_windows.bat
+     Os jogadores abrem  http://IP-DO-SEU-COMPUTADOR:3737/
+     (o IP aparece com "ipconfig" no Windows ou "hostname -I" no Linux).
+     Se não conectar, libere a porta 3737 no firewall.
+
+
+--------------------------------------------------------------------------
+5. COMO O JOGADOR ENTRA
+--------------------------------------------------------------------------
+
+  Abre o link que o mestre mandou, escreve o NOME (e a senha da mesa, se
+  houver) e entra. O jogador não tem senha própria. Use SEMPRE o mesmo
+  nome: é ele que guarda as suas fichas e os seus tokens. O navegador
+  lembra a pessoa nas próximas vezes.
+
+
+--------------------------------------------------------------------------
+6. DESLIGAR, SEUS DADOS E BACKUP
+--------------------------------------------------------------------------
+
+  - Para desligar: Ctrl+C na janela do Tabuleirinho (e na do túnel), ou
+    feche as janelas. Ao ligar de novo, a mesa volta como estava (só o
+    chat começa vazio).
+  - Tudo da campanha (fichas, tokens, mapas, notas, contas) fica na pasta
+    "dados". Faça cópias dela de vez em quando.
+  - O mestre também pode baixar um backup pelo site: bolsa em tela cheia
+    (tecla Q) -> aba "Contas" -> "Baixar backup da campanha".
+  - Ao baixar uma versão nova do Tabuleirinho, copie a sua pasta "dados"
+    para dentro da pasta nova.
+
+
+--------------------------------------------------------------------------
+7. PROBLEMAS COMUNS
+--------------------------------------------------------------------------
+
+  "O Node.js não foi encontrado" ou "é antigo demais"
+      Instale o Node 22.18 ou mais novo (https://nodejs.org), feche a
+      janela e abra o iniciador de novo.
+
+  "A porta 3737 já está em uso"
+      O Tabuleirinho já está ligado em outra janela. Use aquela, ou
+      feche-a e ligue de novo.
+
+  O jogador vê "A mesa ainda não foi aberta pelo mestre"
+      O mestre ainda não criou a conta dele (parte 3).
+
+  "O mestre só entra pelo computador do servidor"
+      Abra http://127.0.0.1:3737/ no computador onde o Tabuleirinho está
+      ligado.
+
+  O link do túnel não abre ("connection refused" ou página de erro)
+      O Tabuleirinho não está ligado, ou o túnel foi aberto antes dele.
+      Ligue o Tabuleirinho e abra o túnel de novo.
+
+  Esqueci a senha do mestre
+      Desligue o Tabuleirinho e, num terminal nesta pasta, rode:
+          npm run mestre -- senha
+      Ele pede a senha nova. Fichas, tokens e mapas não são tocados.
+
+  Mais detalhes (para quem mexe no código): README.md

@@ -121,7 +121,8 @@
 /* Menu do clique direito numa ficha da bolsa. */
 #menu-ficha,
 #menu-selecao,
-#menu-doc {
+#menu-doc,
+#menu-nota {
     position: fixed;
     z-index: 45;
     min-width: 170px;
@@ -133,7 +134,8 @@
 }
 #menu-ficha button,
 #menu-selecao button,
-#menu-doc button {
+#menu-doc button,
+#menu-nota button {
     display: block;
     width: 100%;
     padding: 7px 10px;
@@ -148,7 +150,8 @@
 }
 #menu-ficha button:hover,
 #menu-selecao button:hover,
-#menu-doc button:hover:not(:disabled) {
+#menu-doc button:hover:not(:disabled),
+#menu-nota button:hover {
     background: #3b3b49;
 }
 /* Apagado (ex.: "Adicionar a um token" numa ficha única que já tem token): a dica (title) diz o motivo. */
@@ -243,7 +246,8 @@
 }
 #menu-ficha #menu-ficha-excluir,
 #menu-selecao #menu-selecao-excluir,
-#menu-doc #menu-doc-excluir {
+#menu-doc #menu-doc-excluir,
+#menu-nota #menu-nota-excluir {
     color: #ff9a9a;
 }
 .editor-imagem-botoes button:disabled {

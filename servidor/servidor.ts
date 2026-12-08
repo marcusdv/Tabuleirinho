@@ -53,6 +53,7 @@ import {
     TAMANHO_MAX_ARQUIVO_TOKEN,
     TAMANHO_MAX_MENSAGEM_REDE,
     MAX_BYTES_MAPA,
+    MAX_BYTES_IMAGEM_NOTA,
     MAX_NIVEIS_PASTA,
     MAX_MAPAS_PARA_DESFAZER,
     SEGUNDOS_DESFAZER_MAPA,
@@ -253,7 +254,8 @@ import {
 } from "./dados.ts";
 
 import { filaDeArquivos, naFilaDeArquivos } from "./fila.ts";
-import { carregarNotas, notasPara, tratarPedidoDeNota } from "./notas.ts";
+import { carregarNotas, imagensEmUso, notasPara, podeVerImagemDeNota, tratarPedidoDeNota } from "./notas.ts";
+import { apagarImagensSemNota, arquivoDaImagemDeNota, carregarImagensDeNotas, guardarImagemDeNota } from "./imagensNotas.ts";
 import {
     type Conexao,
     SEM_LIMITE_SPAM,
@@ -494,6 +496,90 @@ async function tratarMapas(requisicao: IncomingMessage, resposta: ServerResponse
     return false;
 }
 
+/** Quem fez o pedido HTTP, para as regras das NOTAS: o id da conta e se age como MESTRE (o papel de mestre, ou o PODER de mestre dado a um jogador: a mesma regra das conexões). null = sem sessão válida ou banido. */
+function quemNasNotasPelaRequisicao(requisicao: IncomingMessage): { usuario: string; mestre: boolean } | null {
+    const conta = contaDaRequisicao(requisicao);
+    const papel = papelDaRequisicao(requisicao);
+    if (conta === null || !("papel" in papel)) return null;
+    return { usuario: conta.id, mestre: papel.papel === "mestre" || temPoderDeMestre(permissoes, conta.id) };
+}
+
+/** Lê o CORPO do pedido até `maximo` bytes. Passou disso: para de guardar (o resto é descartado) e devolve null. */
+async function lerCorpoLimitado(requisicao: IncomingMessage, maximo: number): Promise<Buffer | null> {
+    const pedacos: Buffer[] = [];
+    let total = 0;
+    let estourou = false;
+    await new Promise<void>((pronto) => {
+        requisicao.on("data", (parte: Buffer) => {
+            if (estourou) return;
+            total += parte.length;
+            if (total > maximo) {
+                estourou = true;
+                pedacos.length = 0;
+                return;
+            }
+            pedacos.push(parte);
+        });
+        requisicao.on("end", () => pronto());
+        requisicao.on("error", () => pronto());
+        requisicao.on("close", () => pronto());
+    });
+    return estourou ? null : Buffer.concat(pedacos);
+}
+
+/**
+ * As IMAGENS DAS NOTAS DE IMAGEM pelo HTTP (08/12/2026; como os mapas, a imagem NUNCA vai pelo WebSocket):
+ *   - POST /notas-imagens          o MESTRE envia uma imagem (o corpo é a imagem pura); devolve { id }. Depois, a nota passa a usá-la com "editar_nota" (imagem: "enviada:<id>").
+ *   - GET /notas-imagens/<id>      entrega a imagem SÓ a quem pode ler uma nota que a usa (ou ao mestre). O navegador manda o token em `?token=` (uma <img> não manda cabeçalhos).
+ * Devolve true se o pedido era deste caminho (e já foi respondido).
+ */
+async function tratarImagensDeNotas(requisicao: IncomingMessage, resposta: ServerResponse): Promise<boolean> {
+    let url: URL;
+    try {
+        url = new URL(requisicao.url ?? "/", "http://local");
+    } catch {
+        return false;
+    }
+    const caminho = url.pathname;
+    if (caminho === "/notas-imagens" && requisicao.method === "POST") {
+        const quem = quemNasNotasPelaRequisicao(requisicao);
+        if (!quem?.mestre) return (responderJson(resposta, 403, { erro: "Só o mestre envia imagens de nota." }), true);
+        if (!origemPermitida(requisicao)) return (responderJson(resposta, 403, { erro: "Origem não permitida." }), true);
+        const declarado = Number(requisicao.headers["content-length"]);
+        if (Number.isFinite(declarado) && declarado > MAX_BYTES_IMAGEM_NOTA) {
+            requisicao.resume();
+            return (responderJson(resposta, 413, { erro: `Imagem grande demais: o máximo é ${MAX_BYTES_IMAGEM_NOTA / 1048576} MB.` }), true);
+        }
+        const corpo = await lerCorpoLimitado(requisicao, MAX_BYTES_IMAGEM_NOTA);
+        if (corpo === null) return (responderJson(resposta, 413, { erro: `Imagem grande demais: o máximo é ${MAX_BYTES_IMAGEM_NOTA / 1048576} MB.` }), true);
+        const resultado = await guardarImagemDeNota(corpo);
+        if (!resultado.ok) return (responderJson(resposta, 400, { erro: resultado.erro }), true);
+        console.log(`Imagem de nota enviada (${(corpo.length / 1048576).toFixed(1)} MB).`);
+        return (responderJson(resposta, 201, resultado.valor), true);
+    }
+    const achou = /^\/notas-imagens\/([0-9a-f]{16})$/.exec(caminho);
+    if (achou && (requisicao.method === "GET" || requisicao.method === "HEAD")) {
+        const quem = quemNasNotasPelaRequisicao(requisicao);
+        const arquivo = arquivoDaImagemDeNota(achou[1]);
+        // (sem permissão ou sem a imagem, a MESMA resposta: quem não pode ver não descobre se a imagem existe)
+        if (!quem || !arquivo || !podeVerImagemDeNota(achou[1], quem)) return (responder(resposta, 404, "Imagem não encontrada."), true);
+        try {
+            const conteudo = await readFile(arquivo.caminho);
+            resposta.writeHead(200, {
+                "content-type": arquivo.mime,
+                "content-length": conteudo.length,
+                "x-content-type-options": "nosniff",
+                "cache-control": "private, max-age=3600", // (só no navegador desta pessoa: a imagem não é pública)
+            });
+            resposta.end(requisicao.method === "HEAD" ? undefined : conteudo);
+        } catch {
+            responder(resposta, 404, "Imagem não encontrada.");
+        }
+        return true;
+    }
+    return false;
+}
+
 /**
  * GET /backup: o BACKUP DA CAMPANHA (a pasta `dados/` inteira num .zip). SÓ o mestre baixa (o servidor confere pelo endereço, como no envio de mapas). Antes de empacotar, grava o que
  * ainda estava esperando para ser gravado, para o backup não sair com a edição de um segundo atrás faltando. Devolve true se o pedido era deste caminho.
@@ -636,6 +722,7 @@ async function servirSite(requisicao: IncomingMessage, resposta: ServerResponse)
     if (await tratarContas(requisicao, resposta)) return;
     if (await tratarBackup(requisicao, resposta)) return;
     if (await tratarMapas(requisicao, resposta)) return;
+    if (await tratarImagensDeNotas(requisicao, resposta)) return;
     if (requisicao.method !== "GET" && requisicao.method !== "HEAD")
         return responder(resposta, 405, "Método não permitido.");
     let caminho: string;
@@ -992,6 +1079,8 @@ async function garantirGrupoJogador(mesaNova: boolean): Promise<number | null> {
 async function criarMapaDeTesteDaVisao(): Promise<void> {
     const original = listaDeMapas().find((m) => /caverna/i.test(m.nome) && !/vis[aã]o/i.test(m.nome));
     let bytes = original ? await lerArquivoDoMapa(original.id) : null;
+    // (sem a caverna na biblioteca: a que vem com o SITE pronto (dist/; é a que existe no PACOTE, que não leva a pasta public/) ou, no código, a de public/)
+    if (!bytes) bytes = await readFile(join(PASTA_DO_SITE, "images", "maps", "caverna.png")).catch(() => null);
     if (!bytes) bytes = await readFile(resolve(dirname(fileURLToPath(import.meta.url)), "..", "public", "images", "maps", "caverna.png")).catch(() => null);
     if (!bytes) return console.warn("Mapa de teste da visão não criado: a imagem da caverna não foi achada.");
     const resultado = await guardarMapa(bytes, "Caverna (teste de visão)", true);
@@ -2550,6 +2639,7 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
         case "criar_nota":
         case "editar_nota":
         case "excluir_nota":
+        case "mostrar_nota":
             // NOTAS (06/12/2026; servidor/notas.ts): na fila de arquivos, como as fichas (o arquivo é gravado antes de avisar).
             naFilaDeArquivos(async () => {
                 const recusa = await tratarPedidoDeNota(c, pedido, autor).catch(() => "Não consegui gravar a nota.");
@@ -2712,6 +2802,9 @@ try {
     await carregarPreferencias(); // (os favoritos de cada usuário: `dados/usuarios.json`; migra do permissoes.json na 1ª vez)
     await carregarDesenhos(); // (os desenhos de cada mapa: `dados/desenhos.json`)
     await carregarNotas(); // (as NOTAS: `dados/notas/`)
+    await carregarImagensDeNotas(); // (as IMAGENS das notas de imagem: `dados/notas-imagens/`; 08/12/2026)
+    const semNota = await apagarImagensSemNota(imagensEmUso()); // (as enviadas e nunca salvas numa nota: a pessoa cancelou a edição)
+    if (semNota > 0) console.log(`${semNota} imagem(ns) de nota sem uso apagada(s).`);
     const fichasLidas = await carregarPasta("fichas", fichaValida, TAMANHO_MAX_ARQUIVO_FICHA);
     const tokensLidos = await carregarPasta("tokens", tokenValido, TAMANHO_MAX_ARQUIVO_TOKEN);
     const pecasLidas = await carregarPasta("pecas", tokenValido, TAMANHO_MAX_ARQUIVO_TOKEN);
@@ -2864,7 +2957,7 @@ servidorHttp.listen(porta, host, () => {
         })(),
         "",
         "TÚNEL (amigos fora de casa)",
-        "  • Instale o cloudflared (passo a passo no README).",
+        "  • Instale o cloudflared (passo a passo no LEIA-ME.txt).",
         "  • Com este servidor ligado, abra OUTRO terminal e rode:",
         `      cloudflared tunnel --url http://127.0.0.1:${porta}`,
         "  • É o mesmo comando no Linux, no macOS e no Windows.",

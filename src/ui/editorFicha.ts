@@ -33,9 +33,9 @@
 // (ids "editor-ficha-*").
 // =====================================================================
 
-import { abrirMenuDeRolagem } from "./menuRolagem";
+import { abrirMenuDeRolagem, fecharMenuDeRolagem } from "./menuRolagem";
 import { pintarDisco } from "./aparenciaToken";
-import { DURACAO_CARTAO_MS, MAX_ABAS_FICHA, MAX_ICONES_TOKENS_NA_FICHA, MAX_CARACTERES_NOME_ABA_FICHA, MAX_CARACTERES_NOME_FICHA, MAX_CARACTERES_TEXTO_FICHA, MAX_FICHAS_FIXADAS, TEMPO_TOAST_FICHA_ERRO_MS, TEMPO_TOAST_FICHA_MS } from "../config";
+import { CORES_CARTAO, DURACAO_CARTAO_MS, MAX_ABAS_FICHA, MAX_ICONES_TOKENS_NA_FICHA, MAX_CARACTERES_NOME_ABA_FICHA, MAX_CARACTERES_NOME_FICHA, MAX_CARACTERES_TEXTO_FICHA, MAX_FICHAS_FIXADAS, TEMPO_TOAST_FICHA_ERRO_MS, TEMPO_TOAST_FICHA_MS } from "../config";
 import { limitar } from "../coordenadas";
 import {
     abasIguais,
@@ -81,9 +81,9 @@ export interface OpcoesEditorFicha {
      */
     aoRolar(id: number, versao: number, aba: number, indice: number, token: number | null, secreta?: boolean): string | null;
     /** ACESSO RÁPIDO (06/12/2026): esta rolagem (ficha, página, nome) já está lá? */
-    estaNoAcessoRapido(ficha: number, aba: number, nome: string): boolean;
+    estaNoAcessoRapido(ficha: number, aba: number, nome: string, cartao?: boolean): boolean;
     /** Põe (`colocar`) ou tira a rolagem do acesso rápido (pelo clique direito nela). */
-    aoAlternarAcessoRapido(item: { ficha: number; aba: number; indice: number; nome: string; token: number | null }, colocar: boolean): void;
+    aoAlternarAcessoRapido(item: { ficha: number; aba: number; indice: number; nome: string; token: number | null; cartao?: boolean }, colocar: boolean): void;
     /**
      * A pessoa mudou o valor ATUAL de uma variável que muda (−, + ou o número digitado): SOMAR `delta` ao valor da variável `nome` da ficha `id`. Quem recebe aplica (o servidor
      * limita ao intervalo, grava e avisa todos; no modo local, aplica aqui mesmo) e depois chama `valoresMudaram`, que refaz o painel. Nada disto edita o texto nem sobe a versão.
@@ -799,7 +799,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         const mudam = analise.variaveis.filter((v) => v.conta.includes(":"));
         semVariaveis.hidden = fixas.length > 0;
         semMudam.hidden = mudam.length > 0;
-        semRolagens.hidden = analise.rolagens.length > 0;
+        semRolagens.hidden = analise.rolagens.length > 0 || analise.cartoes.length > 0;
         const foco = lembrarFocoDasVariaveisQueMudam(); // (as listas são refeitas: sem isto, apertar + ou − tiraria o foco do botão)
         listaVariaveis.replaceChildren(
             ...fixas.map((v) => {
@@ -816,8 +816,13 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         const titulos = titulosDoTexto(texto, analise);
         const itensDaLista: HTMLElement[] = [];
         let grupoAtual = -1; // (o índice do título do grupo que está sendo montado; -1 = ainda sem título)
-        analise.rolagens.forEach((r, i) => {
-            const grupo = titulos.reduce((achado, titulo, indiceDoTitulo) => (titulo.inicio < (r.posNome ?? r.posFormula).inicio ? indiceDoTitulo : achado), -1);
+        // Os CARTÕES também entram na lista (08/12/2026, pedido do dono: "permitir colocar cartões na rolagem rápida"), na ordem do texto, misturados às rolagens.
+        const entradas = [
+            ...analise.rolagens.map((r, i) => ({ cartao: false, i, inicio: (r.posNome ?? r.posFormula).inicio })),
+            ...analise.cartoes.map((c, i) => ({ cartao: true, i, inicio: c.posTotal.inicio })),
+        ].sort((a, b) => a.inicio - b.inicio);
+        for (const entrada of entradas) {
+            const grupo = titulos.reduce((achado, titulo, indiceDoTitulo) => (titulo.inicio < entrada.inicio ? indiceDoTitulo : achado), -1);
             if (grupo !== grupoAtual) {
                 grupoAtual = grupo;
                 if (grupo >= 0) {
@@ -830,13 +835,26 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
                     itensDaLista.push(cabecalho);
                 }
             }
+            if (entrada.cartao) {
+                // Um CARTÃO na lista: clicar manda ao chat (como o nome dele no texto); a cor é a dele.
+                const c = analise.cartoes[entrada.i];
+                const item = itemDaLista("rolagem cartao", c.nome, c.erro ?? "Cartão", c.erro !== null ? `${c.nome}: ${c.erro}` : `Clique para mandar o cartão ao chat: ${c.nome}`, c.erro !== null);
+                item.dataset.cartao = String(entrada.i);
+                item.tabIndex = 0;
+                item.setAttribute("role", "button");
+                if (c.cor !== null) item.style.setProperty("--cor-cartao", corHex(c.cor));
+                itensDaLista.push(item);
+                continue;
+            }
+            const i = entrada.i;
+            const r = analise.rolagens[i];
             const item = itemDaLista("rolagem", r.nome, r.erro ?? r.resolvida ?? "", r.erro !== null ? `${r.nome}: ${r.erro}` : `Clique para rolar: ${r.nome} [${r.formula}]`, r.erro !== null, i); // (o nome e o cálculo podem terminar em reticências: a dica traz o nome inteiro)
             if (TEM_D20.test(r.formula)) item.classList.add("d20"); // (cor levemente diferente: testes e ataques de d20 se acham mais rápido no meio dos danos e outros dados)
             item.querySelector(".nome")?.prepend(...iconesDosDados(r.formula)); // (o ícone de cada tipo de dado da rolagem, na cor dele, antes do nome)
             const principal = dadoPrincipal(r.formula);
             if (principal !== null) item.dataset.lados = String(principal); // (o botão ganha a cor e o fundo do dado)
             itensDaLista.push(item);
-        });
+        }
         listaRolagens.replaceChildren(...itensDaLista);
         try {
             pintarTexto(texto, analise);
@@ -1268,6 +1286,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
     function caixaDoCartao(cartao: CartaoFicha, indice: number): HTMLElement {
         const caixa = document.createElement("div");
         caixa.className = "cartao-previa" + (cartao.erro ? " com-erro" : "");
+        if (cartao.cor !== null) caixa.style.setProperty("--cor-cartao", corHex(cartao.cor)); // (a COR escrita no cartão; 08/12/2026)
         const botao = document.createElement("span");
         botao.className = "cartao-previa-nome";
         botao.dataset.cartao = String(indice);
@@ -1373,13 +1392,30 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         const cartoes = (ultimaAnalise?.cartoes ?? []).map((cartao, indice) => ({ cartao, indice })).sort((x, y) => x.cartao.posTotal.inicio - y.cartao.posTotal.inicio);
         const pecas: HTMLElement[] = [];
         let cursor = 0;
+        /**
+         * O texto entre dois cartões (ou antes/depois de um): as LINHAS EM BRANCO que encostam num cartão não são desenhadas (08/12/2026, pedido do dono: os cartões ficavam
+         * "muitas linhas um longe do outro"); a distância fica a margem de UMA linha do cartão (editorFichaJanelas.css). `depoisDeCartao`/`antesDeCartao`: de que lado há um cartão.
+         */
+        const pedacoDeTexto = (inicio: number, fim: number, depoisDeCartao: boolean, antesDeCartao: boolean): void => {
+            let trecho = texto.slice(inicio, fim);
+            if (depoisDeCartao) {
+                const sobra = /^[ \t]*(?:\n[ \t]*)*(?:\n|$)/.exec(trecho)?.[0].length ?? 0; // (o resto da linha do fim do cartão e as linhas vazias seguintes)
+                trecho = trecho.slice(sobra);
+                inicio += sobra;
+            }
+            if (antesDeCartao) trecho = trecho.replace(/\n[ \t\n]*$/, ""); // (as linhas vazias antes do cartão)
+            if (trecho.trim() !== "") pecas.push(...blocosDoTexto(trecho, inicio));
+        };
         for (const { cartao, indice } of cartoes) {
             if (cartao.posTotal.inicio < cursor || cartao.posTotal.fim > texto.length) continue; // (cartões que se encostam, ou uma análise velha demais: ignora)
-            if (cartao.posTotal.inicio > cursor) pecas.push(...blocosDoTexto(texto.slice(cursor, cartao.posTotal.inicio), cursor));
+            if (cartao.posTotal.inicio > cursor) pedacoDeTexto(cursor, cartao.posTotal.inicio, pecas.length > 0 && cursor > 0, true);
             pecas.push(caixaDoCartao(cartao, indice));
             cursor = cartao.posTotal.fim;
         }
-        if (cursor <= texto.length) pecas.push(...blocosDoTexto(texto.slice(cursor), cursor));
+        if (cursor <= texto.length) {
+            if (cartoes.length === 0) pecas.push(...blocosDoTexto(texto, 0)); // (sem cartões: o texto como sempre, inteiro)
+            else pedacoDeTexto(cursor, texto.length, cursor > 0, false);
+        }
         previa.replaceChildren(...pecas);
     }
     /** LEITOR: esta pessoa só pode ler e rolar a ficha (não editar nem salvar). Os botões de editar somem e o texto fica só na leitura. */
@@ -1752,13 +1788,17 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
     listaRolagens.addEventListener("click", (e) => {
         const item = (e.target as HTMLElement).closest<HTMLElement>("li[data-rolagem]");
         if (item) rolar(Number(item.dataset.rolagem));
+        const cartao = (e.target as HTMLElement).closest<HTMLElement>("li[data-cartao]"); // (um CARTÃO da lista: vai ao chat)
+        if (cartao) usarCartao(Number(cartao.dataset.cartao));
     });
     listaRolagens.addEventListener("keydown", (e) => {
         if (e.key !== "Enter" && e.key !== " ") return;
         const item = (e.target as HTMLElement).closest<HTMLElement>("li[data-rolagem]");
-        if (!item) return;
+        const cartao = (e.target as HTMLElement).closest<HTMLElement>("li[data-cartao]");
+        if (!item && !cartao) return;
         e.preventDefault();
-        rolar(Number(item.dataset.rolagem));
+        if (item) rolar(Number(item.dataset.rolagem));
+        else if (cartao) usarCartao(Number(cartao.dataset.cartao));
     });
     // CLIQUE DIREITO numa rolagem ou num cartão (no texto em leitura, nos nomes coloridos do campo ou na lista lateral): o MENU DE ROLAGEM (ui/menuRolagem.ts, o mesmo dos Dados) pergunta
     // "Rolar livre" (todos veem) ou "Rolar em modo mestre" (só o mestre e quem rolou veem; quem filtra é o SERVIDOR). Pedido do dono, 06/12/2026.
@@ -1787,8 +1827,73 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
                     : [];
             abrirMenuDeRolagem(e.clientX, e.clientY, (secreta) => rolar(indice, secreta), extras);
         }
-        else if (cartao) abrirMenuDeRolagem(e.clientX, e.clientY, (secreta) => usarCartao(Number(cartao.dataset.cartao), secreta));
+        else if (cartao) {
+            const indice = Number(cartao.dataset.cartao);
+            // A COR do cartão (08/12/2026, pedido do dono): a linha de cores embaixo do menu (as da barra rápida). Só quem pode editar a ficha.
+            // O ACESSO RÁPIDO (08/12/2026, pedido do dono): o cartão também vai para a barra do pé do mapa (teclas 1 a 9), como uma rolagem.
+            const nome = ultimaAnalise?.cartoes[indice]?.nome;
+            const extras =
+                base && nome !== undefined
+                    ? (() => {
+                          const item = { ficha: base.id, aba: abaAtual, indice, nome, token: tokenDaAbertura?.id ?? null, cartao: true };
+                          return opcoes.estaNoAcessoRapido(base.id, abaAtual, nome, true)
+                              ? [{ titulo: "Tirar do acesso rápido", acao: () => opcoes.aoAlternarAcessoRapido(item, false) }]
+                              : [{ titulo: "Adicionar ao acesso rápido", dica: "Um espaço na barra do pé do mapa (teclas 1 a 9)", acao: () => opcoes.aoAlternarAcessoRapido(item, true) }];
+                      })()
+                    : [];
+            abrirMenuDeRolagem(e.clientX, e.clientY, (secreta) => usarCartao(indice, secreta), extras, somenteLeitura ? undefined : linhaDeCoresDoCartao(indice));
+        }
     };
+
+    /** A linha de CORES do menu do clique direito de um cartão: "sem cor" (o verde-água) e as CORES_CARTAO. A amostra da cor atual fica marcada. */
+    function linhaDeCoresDoCartao(indice: number): HTMLElement | undefined {
+        const cartao = ultimaAnalise?.cartoes[indice];
+        if (!cartao) return undefined;
+        const caixa = document.createElement("div");
+        caixa.className = "acesso-rapido-personalizar"; // (o mesmo visual da cor de um espaço do acesso rápido)
+        const rotulo = document.createElement("span");
+        rotulo.className = "acesso-rapido-rotulo";
+        rotulo.textContent = "Cor do cartão";
+        const linha = document.createElement("div");
+        linha.className = "acesso-rapido-amostras";
+        linha.setAttribute("role", "group");
+        linha.setAttribute("aria-label", "Cor do cartão");
+        for (const opcao of [null, ...CORES_CARTAO]) {
+            const botao = document.createElement("button");
+            botao.type = "button";
+            botao.className = "acesso-rapido-amostra";
+            botao.setAttribute("aria-pressed", String((opcao?.cor ?? null) === cartao.cor));
+            if (opcao === null) {
+                botao.classList.add("sem");
+                botao.title = "Cor padrão";
+            } else {
+                botao.style.setProperty("--amostra", corHex(opcao.cor));
+                botao.title = opcao.nome;
+            }
+            botao.addEventListener("click", () => {
+                fecharMenuDeRolagem();
+                mudarCorDoCartao(indice, opcao?.nome ?? null);
+            });
+            linha.append(botao);
+        }
+        caixa.append(rotulo, linha);
+        return caixa;
+    }
+
+    /**
+     * Muda a COR de um cartão: escreve (ou troca, ou tira) a marca `{cor}` logo depois do nome, no TEXTO da ficha (é dele que o servidor lê a cor, ao mandar o cartão
+     * ao chat). Se a ficha não tinha outras mudanças, ela é SALVA na hora (a cor vale já); senão, entra junto com as outras e vale ao Salvar.
+     */
+    function mudarCorDoCartao(indice: number, nomeDaCor: string | null): void {
+        const cartao = ultimaAnalise?.cartoes[indice];
+        if (!cartao || somenteLeitura) return;
+        const estavaSalva = !sujo();
+        const texto = campoTexto.value;
+        const [inicio, fim] = cartao.posCor ? [cartao.posCor.inicio, cartao.posCor.fim] : [cartao.posNome.fim, cartao.posNome.fim];
+        campoTexto.value = texto.slice(0, inicio) + (nomeDaCor ? `{${nomeDaCor}}` : "") + texto.slice(fim);
+        campoTexto.dispatchEvent(new Event("input")); // (o rascunho, a análise e a leitura se refazem como numa digitação)
+        if (estavaSalva) salvar(!previa.hidden);
+    }
     previa.addEventListener("contextmenu", rolarComMenu);
     camadaCores.addEventListener("contextmenu", rolarComMenu);
     listaRolagens.addEventListener("contextmenu", rolarComMenu);
@@ -1956,6 +2061,9 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
 const CHAVE_FIXADAS = "tabuleirinho.ficha.fixadas";
 const Z_BASE_FICHAS = 50;
 const AFASTAMENTO_JANELAS = 28; // px de diferença (para baixo e para a direita) entre a posição inicial de uma janela e a da anterior
+
+/** Uma cor 0xRRGGBB como "#rrggbb" (para o CSS; a cor do cartão, 08/12/2026). */
+const corHex = (cor: number): string => `#${cor.toString(16).padStart(6, "0")}`;
 
 export function criarEditorFicha(opcoes: OpcoesEditorFicha): EditorFicha {
     const primeira = document.getElementById("editor-ficha") as HTMLElement;

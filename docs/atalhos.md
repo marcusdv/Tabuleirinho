@@ -69,6 +69,8 @@ Atalhos de uma letra só moram em `src/ui/atalhos.ts` (não valem enquanto se di
 | **Arrastar** na área de desenho da **nota** (editando, no modo **Desenhar**) | Desenha com o **lápis** (na cor escolhida) ou apaga com a **borracha** (os botões da barra de baixo), por cima do texto; no modo **Escrever** o mouse vai para o texto. Vale ao Salvar, Cancelar desfaz | `ui/desenhoNota.ts` |
 | **Arrastar** tokens ou fichas até o ladrilho **Pasta de cima** (o 1º da grade, dentro de uma pasta) / **duplo clique** nele | Tira os itens desta pasta (vão para a pasta pai) / sobe um nível | `ui/pastas.ts` |
 | **Arrastar** a barra de cima / o **canto inferior direito** da janela da **nota** | Move / redimensiona a janela; o navegador lembra o lugar e o tamanho (sem nada guardado, ela abre grande e no meio da tela) | `ui/notas.ts` |
+| **Clique direito** numa nota da **lista** (aba Notas da bolsa) | Abre o **menu da nota** (como nos tokens e fichas): Abrir, Editar, Renomear (o NOME na lista: Enter ou clicar fora salva, Esc cancela), Mostrar aos jogadores (só o mestre) e Excluir; cada item só para quem pode (08/12/2026) | `ui/notas.ts` |
+| **Clique direito** num **cartão** da ficha (no texto em leitura ou na lista lateral) | Além de rolar livre/de mestre: **Adicionar ao acesso rápido** e a linha **Cor do cartão** (as cores da barra rápida; escreve `{cor}` no texto e salva, se a ficha não tinha outras mudanças) (08/12/2026) | `ui/editorFicha.ts` |
 | **Clique** no botão **"Rolar <próxima>"** de um cartão de rolagem no chat (rolagens ENCADEADAS: `(Ataque)[..](Dano)[..]` coladas na ficha) | Rola a próxima da corrente, com o mesmo token e do mesmo jeito (de mestre ou livre) da que a criou | `ui/chat.ts`, `main.ts` (`rolarRolagemDeFicha`) |
 
 ### Toque (celular)

@@ -15,6 +15,7 @@ export default defineConfig({
             "/conta": { target: `http://127.0.0.1:${portaDoServidor}` }, // o login (contas e sessões)
             "/backup": { target: `http://127.0.0.1:${portaDoServidor}` }, // o backup da campanha (só o mestre)
             "/mapas": { target: `http://127.0.0.1:${portaDoServidor}` }, // a biblioteca de mapas: o envio (POST) e o download das imagens (GET)
+            "/notas-imagens": { target: `http://127.0.0.1:${portaDoServidor}` }, // as imagens das NOTAS DE IMAGEM: o envio (POST, só o mestre) e o download (GET, só quem lê a nota)
         },
     },
 });

@@ -6,7 +6,7 @@
 //
 // A JANELA abre grande e no meio da tela, ou onde a pessoa a deixou da última vez (arrastando); a alça do canto inferior direito muda o tamanho (o navegador lembra os dois).
 //
-// A aba mostra a LISTA (as mais recentes primeiro), com "+ Nova nota" e o tipo da nota nova. Clicar numa nota abre a JANELA DA NOTA (pedido do dono:
+// A aba mostra a LISTA (como uma PILHA: a criada por último em cima), com "+ Nova nota" e o tipo da nota nova. Clicar numa nota abre a JANELA DA NOTA (pedido do dono:
 // "bem parecido com as fichas"), que se arrasta pela barra de cima e fecha no ✕ ou no Esc. Dentro dela, a FOLHA tem o visual do tipo (papel de anotação,
 // de carta ou de pergaminho) tanto na LEITURA quanto na EDIÇÃO (pedido do dono: editar mantendo a estilização final): editar troca o texto formatado
 // por um título e um texto editáveis EM CIMA DO MESMO PAPEL, com a mesma letra; trocar o tipo na edição troca o papel na hora.
@@ -20,7 +20,13 @@ import {
     ALTURA_MIN_JANELA_NOTA,
     CHAVE_LUGAR_JANELA_NOTA,
     CHAVE_TAMANHO_JANELA_NOTA,
+    FRACAO_MAX_IMAGEM_AO_LADO_NOTA,
+    FRACAO_MIN_IMAGEM_NOTA,
+    FRACAO_TELA_JANELA_IMAGEM_NOTA,
     LARGURA_MIN_JANELA_NOTA,
+    LARGURA_TEXTO_AO_LADO_NOTA,
+    MAX_BYTES_IMAGEM_NOTA,
+    MAX_NOME_NOTA,
     MAX_TEXTO_NOTA,
     MAX_TITULO_NOTA,
     TAMANHO_FONTE_PADRAO_NOTA,
@@ -32,9 +38,13 @@ import {
     eDonoDaNota,
     FONTE_PADRAO_NOTA,
     FONTES_DE_NOTA,
+    idDaImagemEnviada,
+    imagemDeExemplo,
+    nomeDaNota,
     notasEmOrdem,
     podeEditarNota,
     podeGerenciarNota,
+    podeUsarTipoDeNota,
     tituloDaNota,
     TIPOS_DE_NOTA,
     type AcessoDaNota,
@@ -57,8 +67,14 @@ export interface OpcoesNotas {
     aoCriar(tipo: TipoDeNota): void;
     aoSalvar(id: number, mudancas: MudancasDaNota): void;
     aoExcluir(id: number): void;
+    /** MOSTRAR AOS JOGADORES (só o mestre): a nota abre na tela de todos. */
+    aoMostrar(id: number): void;
     /** Um aviso curto para a pessoa (ex.: o desenho chegou ao limite). */
     avisar(texto: string): void;
+    /** NOTA DE IMAGEM: envia a imagem (online, ao servidor; no modo local, fica só nesta aba); devolve o id dela ou a mensagem de erro. */
+    enviarImagem(arquivo: File): Promise<{ ok: true; id: string } | { ok: false; erro: string }>;
+    /** O endereço de uma imagem ENVIADA (com a sessão: o servidor só a entrega a quem pode ler a nota). */
+    enderecoDaImagemEnviada(id: string): string;
 }
 
 export interface PainelNotas {
@@ -67,6 +83,8 @@ export interface PainelNotas {
     /** Uma nota criada ou mudada (a que EU acabei de pedir abre direto na edição). */
     receber(nota: Nota): void;
     remover(id: number): void;
+    /** O mestre MOSTROU esta nota a todos: abre a janela dela (se a pessoa está editando outra nota, só avisa, para não perder o que ela escreve). */
+    mostrar(id: number): void;
     /** Redesenha (ex.: depois de mudar o papel: os botões que aparecem mudam). */
     atualizar(): void;
 }
@@ -90,10 +108,19 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
     const folha = pegar("nota-folha");
     const campos = pegar("notas-campos");
     const botaoEditar = pegar<HTMLButtonElement>("notas-editar");
+    const botaoMostrar = pegar<HTMLButtonElement>("notas-mostrar");
+    // O MENU DO CLIQUE DIREITO numa nota da lista (08/12/2026, pedido do dono: "siga o padrão dos tokens e fichas"; no index.html, junto dos menus da bolsa)
+    const menu = pegar("menu-nota");
+    const menuAbrir = pegar<HTMLButtonElement>("menu-nota-abrir");
+    const menuEditar = pegar<HTMLButtonElement>("menu-nota-editar");
+    const menuRenomear = pegar<HTMLButtonElement>("menu-nota-renomear");
+    const menuMostrar = pegar<HTMLButtonElement>("menu-nota-mostrar");
+    const menuExcluir = pegar<HTMLButtonElement>("menu-nota-excluir");
     const rotuloQuem = pegar("notas-info");
     const leitura = pegar("notas-leitura");
     const form = pegar<HTMLFormElement>("notas-edicao");
     const campoTitulo = pegar<HTMLInputElement>("notas-campo-titulo");
+    const campoNome = pegar<HTMLInputElement>("notas-campo-nome");
     const campoTipo = pegar<HTMLSelectElement>("notas-campo-tipo");
     const campoFonte = pegar<HTMLSelectElement>("notas-campo-fonte");
     const campoTamanho = pegar<HTMLSelectElement>("notas-campo-tamanho");
@@ -110,6 +137,15 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
         botaoAjudaAcesso.setAttribute("aria-expanded", String(!explicaAcesso.hidden));
     });
     const listaPessoas = pegar("notas-pessoas-lista");
+    // A NOTA DE IMAGEM (08/12/2026): o quadro da imagem no ALTO da folha (o texto embaixo) e a linha "Imagem" da edição (só do mestre).
+    const quadroImagem = pegar("nota-imagem-quadro");
+    const imagemDaFolha = pegar<HTMLImageElement>("nota-imagem");
+    const semImagem = pegar("nota-imagem-vazia");
+    const linhaImagem = pegar("notas-secao-imagem"); // (a SEÇÃO "Imagem" da edição: só no tipo Imagem e para o mestre)
+    const botaoTirarImagem = pegar<HTMLButtonElement>("notas-imagem-tirar");
+    const botaoEnviarImagem = pegar<HTMLButtonElement>("notas-imagem-enviar");
+    const arquivoImagem = pegar<HTMLInputElement>("notas-imagem-arquivo");
+    const estadoImagem = pegar("notas-imagem-estado");
     const canvasDesenho = pegar<HTMLCanvasElement>("nota-desenho");
     // O DESENHO da nota (lápis, borracha e cor; ui/desenhoNota.ts): embaixo do texto, no papel. Vale ao Salvar, junto com o texto.
     const desenho = criarDesenhoNota({
@@ -152,6 +188,7 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
     botaoModoDesenhar.addEventListener("click", () => escolherModo(true));
 
     campoTitulo.maxLength = MAX_TITULO_NOTA;
+    campoNome.maxLength = MAX_NOME_NOTA;
     campoTexto.maxLength = MAX_TEXTO_NOTA;
     // As opções dos <select> vêm das listas de src/notas.ts (uma fonte só).
     for (const sel of [tipoNovo, campoTipo]) for (const t of TIPOS_DE_NOTA) sel.add(new Option(t.nome, t.id));
@@ -170,6 +207,151 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
     let editando = false;
     let abrirAProximaMinha = false; // acabei de pedir uma nota nova: quando ela chegar, abre direto na edição
     let pessoasEditadas = new Map<string, { nome: string; nivel: NivelNaNota }>(); // as escolhas da edição (usuário -> nível); só viram pedido ao salvar
+    let imagemEditada = ""; // a IMAGEM escolhida na edição ("", "exemplo:<id>" ou "enviada:<id>"); só vira pedido ao salvar
+    let enviandoImagem = false;
+
+    /** O "Imagem" dos menus de tipo só aparece para o MESTRE (quem não é mestre não cria nem passa uma nota para esse tipo; o servidor também recusa). */
+    function ajustarTiposPermitidos(nota: Nota | undefined): void {
+        const quem = opcoes.quem();
+        for (const sel of [tipoNovo, campoTipo])
+            for (const opcao of sel.options) {
+                const permitido = podeUsarTipoDeNota(opcao.value as TipoDeNota, quem) || (sel === campoTipo && nota?.tipo === opcao.value); // (o tipo que a nota JÁ tem fica)
+                opcao.hidden = !permitido;
+                opcao.disabled = !permitido;
+            }
+        if (tipoNovo.selectedOptions[0]?.disabled) tipoNovo.selectedIndex = 0;
+    }
+
+    /** O endereço de uma imagem da nota ("" = sem imagem). As de exemplo vêm do site; as enviadas, do servidor. */
+    function enderecoDaImagem(imagem: string): string {
+        const exemplo = imagemDeExemplo(imagem);
+        if (exemplo) return `/images/notas/${exemplo.arquivo}`;
+        const id = idDaImagemEnviada(imagem);
+        return id ? opcoes.enderecoDaImagemEnviada(id) : "";
+    }
+
+    /**
+     * O QUADRO DA IMAGEM na folha: só no tipo "Imagem", no ALTO da folha, com o texto embaixo; sem imagem, uma frase no lugar.
+     * `soImagem`: na leitura, sem título e sem texto, a imagem ocupa a nota inteira (a classe `nota-so-imagem` da folha; notas.css).
+     */
+    function mostrarImagem(tipo: TipoDeNota, imagem: string, titulo: string, soImagem = false): void {
+        // O DESENHO da nota de imagem fica PRESO À IMAGEM (08/12/2026; ui/desenhoNota.ts): o traço não escorrega quando a janela muda de tamanho.
+        desenho.prenderNaImagem(tipo === "imagem" && enderecoDaImagem(imagem) !== "" ? imagemDaFolha : null);
+        folha.classList.toggle("nota-so-imagem", tipo === "imagem" && soImagem && enderecoDaImagem(imagem) !== "");
+        quadroImagem.hidden = tipo !== "imagem";
+        if (tipo !== "imagem") return;
+        const endereco = enderecoDaImagem(imagem);
+        imagemDaFolha.hidden = endereco === "";
+        semImagem.hidden = endereco !== "";
+        if (endereco !== "" && imagemDaFolha.getAttribute("src") !== endereco) imagemDaFolha.src = endereco; // (a mesma imagem não é baixada de novo)
+        if (endereco === "") imagemDaFolha.removeAttribute("src");
+        marcarOrientacao();
+        // A JANELA SE AJUSTA À IMAGEM (pedido do dono, 08/12/2026): só na LEITURA (na edição, a barra de baixo ocupa altura e a janela encolheria demais: ela fica
+        // do tamanho que tinha), e só ao ABRIR a nota ou quando a imagem muda (não a cada redesenho: assim, se a pessoa mudar o tamanho na alça, ele fica).
+        // A imagem pode ainda estar baixando: então o ajuste espera o "load".
+        const chave = `${aberta}|${endereco}`;
+        if (!editando && endereco !== "" && chave !== ultimoAjuste) {
+            ultimoAjuste = chave;
+            if (imagemDaFolha.complete && imagemDaFolha.naturalWidth > 0) requestAnimationFrame(ajustarJanelaAImagem); // (depois de o texto ser desenhado: ele entra na conta)
+            else esperandoImagem = true;
+        }
+        imagemDaFolha.alt = titulo || "Imagem da nota";
+        semImagem.textContent = editando && opcoes.quem().mestre ? "Sem imagem. Escolha uma embaixo, em Imagem." : "Sem imagem.";
+    }
+
+    /** Os botões da IMAGEM na edição: "Enviar imagem" (ou "Trocar imagem", se já tem uma) e "Tirar imagem". */
+    function desenharEscolhaDeImagem(): void {
+        botaoEnviarImagem.textContent = imagemEditada === "" ? "Enviar imagem" : "Trocar imagem";
+        botaoEnviarImagem.disabled = enviandoImagem;
+        botaoTirarImagem.hidden = imagemEditada === "";
+    }
+
+    let ultimoAjuste = ""; // a nota, a imagem e o modo do último ajuste da janela
+    let esperandoImagem = false; // o ajuste espera a imagem terminar de baixar
+    let tamanhoAjustado = false; // a janela está no tamanho da imagem (ao abrir uma nota comum, volta ao tamanho de sempre)
+    /**
+     * A imagem EM PÉ (mais alta que larga) fica com o TEXTO AO LADO; deitada ou quadrada, com o texto EMBAIXO (pedido do dono, 08/12/2026). A classe
+     * `nota-imagem-em-pe` da folha (notas.css) só entra depois de a imagem baixar (antes disso, o tamanho dela não é conhecido).
+     */
+    function marcarOrientacao(): void {
+        const pronta = !imagemDaFolha.hidden && imagemDaFolha.complete && imagemDaFolha.naturalWidth > 0;
+        folha.classList.toggle("nota-imagem-em-pe", !quadroImagem.hidden && pronta && imagemDaFolha.naturalHeight > imagemDaFolha.naturalWidth);
+    }
+    imagemDaFolha.addEventListener("load", () => {
+        marcarOrientacao();
+        if (!esperandoImagem) return;
+        esperandoImagem = false;
+        ajustarJanelaAImagem();
+    });
+
+    /**
+     * Dá à JANELA o tamanho da IMAGEM: a imagem na largura toda, sem faixas dos lados, e o texto (se houver) embaixo, tudo à vista. Nunca passa de
+     * FRACAO_TELA_JANELA_IMAGEM_NOTA da tela: se não cabe, a imagem diminui (guardando pelo menos FRACAO_MIN_IMAGEM_NOTA da altura; um texto comprido rola).
+     * O que não é a folha (a barra de cima, as bordas, a barra da edição) é MEDIDO, e não suposto.
+     */
+    function ajustarJanelaAImagem(): void {
+        if (aberta === null || editando || quadroImagem.hidden || imagemDaFolha.hidden || imagemDaFolha.naturalWidth === 0) return; // (só na leitura)
+        const proporcao = imagemDaFolha.naturalHeight / imagemDaFolha.naturalWidth;
+        const sobraLargura = painel.offsetWidth - folha.clientWidth;
+        const sobraAltura = painel.offsetHeight - folha.clientHeight;
+        const maxLargura = window.innerWidth * FRACAO_TELA_JANELA_IMAGEM_NOTA - sobraLargura;
+        const maxAltura = window.innerHeight * FRACAO_TELA_JANELA_IMAGEM_NOTA - sobraAltura;
+        const minLargura = LARGURA_MIN_JANELA_NOTA - sobraLargura;
+        const soImagem = folha.classList.contains("nota-so-imagem");
+        // IMAGEM EM PÉ com texto: a janela fica com a ALTURA da imagem e a LARGURA da imagem + a coluna do texto (um texto comprido rola ao lado).
+        if (folha.classList.contains("nota-imagem-em-pe") && !soImagem) {
+            let alturaImagem = Math.min(imagemDaFolha.naturalHeight, maxAltura);
+            let larguraImagem = alturaImagem / proporcao;
+            if (larguraImagem + LARGURA_TEXTO_AO_LADO_NOTA > maxLargura) {
+                larguraImagem = Math.max(0, maxLargura - LARGURA_TEXTO_AO_LADO_NOTA);
+                alturaImagem = larguraImagem * proporcao;
+            }
+            const larguraFolha = Math.max(minLargura, larguraImagem + LARGURA_TEXTO_AO_LADO_NOTA, larguraImagem / FRACAO_MAX_IMAGEM_AO_LADO_NOTA);
+            painel.style.setProperty("--nota-largura", `${Math.round(Math.min(larguraFolha, maxLargura) + sobraLargura)}px`);
+            painel.style.setProperty("--nota-altura", `${Math.round(Math.max(ALTURA_MIN_JANELA_NOTA, alturaImagem + sobraAltura))}px`);
+            tamanhoAjustado = true;
+            if (painel.style.getPropertyValue("--nota-x") !== "")
+                posicionar(Math.min(painel.offsetLeft, window.innerWidth - painel.offsetWidth - 8), Math.min(painel.offsetTop, window.innerHeight - painel.offsetHeight - 8));
+            return;
+        }
+        const definirLargura = (l: number): void => painel.style.setProperty("--nota-largura", `${Math.round(l + sobraLargura)}px`);
+        const alturaDoTexto = (): number => (soImagem ? 0 : (editando ? campos : leitura).offsetHeight); // (medida DEPOIS de mudar a largura: o texto quebra diferente)
+        // 1) a largura da própria imagem (sem passar da tela); 2) o texto nessa largura; 3) se a soma não cabe na altura, a imagem encolhe (e a janela estreita junto)
+        let largura = Math.max(minLargura, Math.min(imagemDaFolha.naturalWidth, maxLargura));
+        definirLargura(largura);
+        let texto = alturaDoTexto();
+        const espacoDaImagem = Math.max(maxAltura * FRACAO_MIN_IMAGEM_NOTA, maxAltura - texto);
+        if (largura * proporcao > espacoDaImagem) {
+            largura = Math.max(minLargura, espacoDaImagem / proporcao);
+            definirLargura(largura);
+            texto = alturaDoTexto();
+        }
+        const altura = Math.max(ALTURA_MIN_JANELA_NOTA, Math.min(maxAltura, largura * proporcao + texto) + sobraAltura);
+        painel.style.setProperty("--nota-altura", `${Math.round(altura)}px`);
+        tamanhoAjustado = true;
+        // (uma janela que a pessoa arrastou para um lugar fica lá, só voltando para dentro da tela se passou da borda; sem lugar guardado, o CSS a centraliza)
+        if (painel.style.getPropertyValue("--nota-x") !== "")
+            posicionar(Math.min(painel.offsetLeft, window.innerWidth - painel.offsetWidth - 8), Math.min(painel.offsetTop, window.innerHeight - painel.offsetHeight - 8));
+    }
+
+    /** Depois de uma nota de imagem: a janela volta ao tamanho que a pessoa escolheu na alça (ou ao do CSS). */
+    function voltarAoTamanhoGuardado(): void {
+        if (!tamanhoAjustado) return;
+        tamanhoAjustado = false;
+        const partes = (lerPreferencia(CHAVE_TAMANHO_JANELA_NOTA) ?? "").split(",").map(Number);
+        if (partes.length === 2 && partes.every((n) => Number.isFinite(n))) dimensionar(partes[0], partes[1]);
+        else {
+            painel.style.removeProperty("--nota-largura");
+            painel.style.removeProperty("--nota-altura");
+        }
+    }
+
+    /** Na EDIÇÃO: a linha "Imagem" (tipo Imagem + mestre) e o quadro com a imagem escolhida. */
+    function atualizarImagemDaEdicao(): void {
+        const tipo = campoTipo.value as TipoDeNota;
+        linhaImagem.hidden = tipo !== "imagem" || !opcoes.quem().mestre;
+        mostrarImagem(tipo, imagemEditada, campoTitulo.value);
+    }
 
     /**
      * O bloco "QUEM PODE VER ESTA NOTA" da edição (2º ajuste de 06/12/2026, pedido do dono: "a parte de jogadores é confusa"): uma frase explica o acesso escolhido em cima,
@@ -273,7 +455,48 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
         }
     }
 
+    let renomeando: number | null = null; // a nota cujo NOME está sendo mudado na lista (clique direito): a lista não se redesenha por baixo do campo
+
+    /** CLIQUE DIREITO numa nota da lista: o cartão vira um campo com o NOME (Enter ou clicar fora salva; Esc cancela; vazio = volta a valer o título). */
+    function renomearNaLista(nota: Nota, item: HTMLLIElement): void {
+        renomeando = nota.id;
+        const campo = document.createElement("input");
+        campo.type = "text";
+        campo.className = "nota-item-campo";
+        campo.maxLength = MAX_NOME_NOTA;
+        campo.value = nomeDaNota(nota);
+        campo.placeholder = "Nome na lista";
+        campo.setAttribute("aria-label", "Nome da nota");
+        item.replaceChildren(campo);
+        campo.focus();
+        campo.select();
+        let terminou = false;
+        const concluir = (aplicar: boolean): void => {
+            if (terminou) return;
+            terminou = true;
+            renomeando = null;
+            const atual = notas.find((n) => n.id === nota.id);
+            // (o nome igual ao título não é guardado: assim, se o título mudar depois, a lista acompanha)
+            const novo = campo.value.trim() === (atual ? tituloDaNota(atual) : "") ? "" : campo.value.trim();
+            if (aplicar && atual && novo !== atual.nome) opcoes.aoSalvar(atual.id, { nome: novo }); // (online, o nome novo aparece quando o servidor confirmar)
+            desenharLista();
+        };
+        campo.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" && !e.isComposing) {
+                e.preventDefault();
+                concluir(true);
+            } else if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                concluir(false);
+            }
+        });
+        campo.addEventListener("blur", () => concluir(true));
+    }
+
     function desenharLista(): void {
+        if (renomeando !== null && notas.some((n) => n.id === renomeando)) return; // (o campo do nome está aberto: redesenha quando ele fechar)
+        renomeando = null;
         lista.replaceChildren();
         const quem = opcoes.quem();
         for (const nota of notasEmOrdem(notas)) {
@@ -283,16 +506,37 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
             botao.className = `nota-item nota-tipo-${nota.tipo}`;
             const titulo = document.createElement("span");
             titulo.className = "nota-item-titulo";
-            titulo.textContent = tituloDaNota(nota);
+            titulo.textContent = nomeDaNota(nota); // (o NOME, se tiver; senão, o título)
             titulo.hidden = titulo.textContent === ""; // (sem título: o cartão fica só com a linha de informação, que já diz o papel)
             const info = document.createElement("span");
             info.className = "nota-item-info";
             const dono = eDonoDaNota(nota, quem) ? "sua" : nota.dono === null ? "do mestre" : `de ${nota.donoNome || "um jogador"}`;
             const marcados = nota.pessoas.length > 0 ? ` + ${nota.pessoas.length}` : "";
-            info.textContent = `${nomeDoTipo(nota.tipo)} · ${dono} · ${nomeDoAcesso(nota.acesso)}${marcados}`;
+            // QUEM PODE LER, NA MINIATURA (pedido do dono, 08/12/2026): quem pode mudar o acesso (o dono e o mestre) tem um menu no canto do cartão; os outros leem o texto.
+            const mudaAcesso = podeGerenciarNota(nota, quem);
+            info.textContent = mudaAcesso ? `${nomeDoTipo(nota.tipo)} · ${dono}${marcados}` : `${nomeDoTipo(nota.tipo)} · ${dono} · ${nomeDoAcesso(nota.acesso)}${marcados}`;
             botao.append(titulo, info);
             botao.addEventListener("click", () => abrir(nota.id));
+            // CLIQUE DIREITO: o MENU de opções (como nos tokens e fichas)
+            botao.title = "Abrir a nota (clique direito: mais opções)";
+            botao.addEventListener("contextmenu", (e) => {
+                e.preventDefault();
+                abrirMenu(nota, e.clientX, e.clientY);
+            });
+            item.dataset.nota = String(nota.id);
             item.appendChild(botao);
+            if (mudaAcesso) {
+                const acesso = document.createElement("select");
+                acesso.className = "nota-item-acesso";
+                for (const a of ACESSOS_DE_NOTA) acesso.add(new Option(nomeDoAcesso(a.id), a.id));
+                acesso.value = nota.acesso;
+                acesso.title = "Quem pode ler esta nota";
+                acesso.setAttribute("aria-label", `Quem pode ler ${nomeDaNota(nota) || "esta nota"}`);
+                // (online, o cartão mostra o acesso novo quando o servidor confirmar)
+                acesso.addEventListener("change", () => opcoes.aoSalvar(nota.id, { acesso: acesso.value as AcessoDaNota }));
+                item.classList.add("com-acesso");
+                item.appendChild(acesso);
+            }
             lista.appendChild(item);
         }
         vazio.hidden = notas.length > 0;
@@ -303,8 +547,10 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
         if (!nota) {
             aberta = null;
             editando = false;
+            ultimoAjuste = ""; // (fechou: ao abrir de novo, a janela se ajusta outra vez)
         }
         desenharLista(); // (a lista fica sempre à vista na aba: a janela flutua por cima do mapa)
+        ajustarTiposPermitidos(nota); // (o "Imagem" só para o mestre: o papel pode ter mudado)
         janela.hidden = !nota;
         if (!nota) return;
         const quem = opcoes.quem();
@@ -315,11 +561,18 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
         const marcados = nota.pessoas.length > 0 ? ` + ${nota.pessoas.length} ${nota.pessoas.length === 1 ? "jogador" : "jogadores"}` : "";
         rotuloQuem.textContent = `${nomeDoTipo(nota.tipo)} · ${dono} · ${nomeDoAcesso(nota.acesso)}${marcados}`;
         botaoEditar.hidden = editando || !podeEditar;
+        botaoMostrar.hidden = editando || !quem.mestre; // (MOSTRAR AOS JOGADORES: só o mestre)
         leitura.hidden = editando;
         campos.hidden = !editando;
         form.hidden = !editando;
         if (editando) vestirComOsCampos();
         else vestirFolha(nota.tipo, nota.fonte, nota.tamanhoFonte);
+        if ((editando ? campoTipo.value : nota.tipo) !== "imagem") {
+            voltarAoTamanhoGuardado(); // (uma nota comum depois de uma de imagem: o tamanho de sempre)
+            ultimoAjuste = "";
+        }
+        if (editando) atualizarImagemDaEdicao();
+        else mostrarImagem(nota.tipo, nota.imagem, tituloDaNota(nota), tituloDaNota(nota) === "" && nota.texto.trim() === "");
         // O DESENHO: na edição fica sempre à vista (o `preencher` já o carregou, e não é recarregado aqui para não perder o que a pessoa está desenhando);
         // na leitura, só aparece se a nota tem desenho.
         if (editando) canvasDesenho.hidden = false;
@@ -341,14 +594,14 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
             const corpo = document.createElement("div");
             corpo.className = "nota-corpo";
             desenharTexto(corpo, nota.texto);
-            if (nota.texto.trim() === "" && nota.desenho.length === 0) {
+            if (nota.texto.trim() === "" && nota.desenho.length === 0 && nota.tipo !== "imagem") {
                 corpo.replaceChildren();
                 const p = document.createElement("p");
                 p.className = "nota-sem-texto";
                 p.textContent = podeEditar ? "Nota vazia. Clique em Editar para escrever." : "Nota vazia.";
                 corpo.appendChild(p);
             }
-            if (nota.texto.trim() === "" && nota.desenho.length > 0) corpo.replaceChildren(); // (só desenho: nada de "Nota vazia")
+            if (nota.texto.trim() === "" && (nota.desenho.length > 0 || nota.tipo === "imagem")) corpo.replaceChildren(); // (só desenho, ou só a imagem: nada de "Nota vazia")
             leitura.append(h, corpo);
         }
         campoAcesso.disabled = !podeGerenciar;
@@ -358,6 +611,7 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
     /** Preenche o formulário com a nota (ao entrar na edição; não durante, para não apagar o que a pessoa está digitando). */
     function preencher(nota: Nota): void {
         campoTitulo.value = nota.titulo;
+        campoNome.value = nota.nome;
         campoTipo.value = nota.tipo;
         campoFonte.value = nota.fonte;
         campoTamanho.value = String(nota.tamanhoFonte);
@@ -366,6 +620,9 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
         canvasDesenho.hidden = false;
         desenho.mostrar(nota.desenho, true);
         escolherModo(false); // (a edição começa ESCREVENDO)
+        imagemEditada = nota.imagem;
+        estadoImagem.textContent = "";
+        desenharEscolhaDeImagem();
         pessoasEditadas = new Map(nota.pessoas.map((p) => [p.usuario, { nome: p.nome, nivel: p.nivel }]));
     }
 
@@ -374,8 +631,96 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
         opcoes.aoCriar(tipoNovo.value as TipoDeNota);
     });
     botaoFechar.addEventListener("click", () => abrir(null));
+    botaoMostrar.addEventListener("click", () => {
+        if (aberta !== null) opcoes.aoMostrar(aberta);
+    });
+
+    // --- O MENU DO CLIQUE DIREITO (cada item só aparece para quem pode; o servidor confere de novo) ---
+    let notaDoMenu: number | null = null;
+    function abrirMenu(nota: Nota, x: number, y: number): void {
+        const quem = opcoes.quem();
+        notaDoMenu = nota.id;
+        menuEditar.hidden = !podeEditarNota(nota, quem);
+        menuRenomear.hidden = !podeEditarNota(nota, quem);
+        menuMostrar.hidden = !quem.mestre;
+        menuExcluir.hidden = !podeGerenciarNota(nota, quem);
+        menu.hidden = false;
+        // Dentro da janela: se não couber à direita/embaixo, abre para o lado oposto do clique (como o menu da bolsa).
+        const caixa = menu.getBoundingClientRect();
+        menu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - caixa.width - 4))}px`;
+        menu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - caixa.height - 4))}px`;
+        menuAbrir.focus({ preventScroll: true });
+    }
+    function fecharMenu(): void {
+        menu.hidden = true;
+        notaDoMenu = null;
+    }
+    /** O item do menu: fecha o menu e faz a ação com a nota (se ela ainda existe). */
+    function noMenu(botao: HTMLButtonElement, acao: (nota: Nota) => void): void {
+        botao.addEventListener("click", () => {
+            const nota = notas.find((n) => n.id === notaDoMenu);
+            fecharMenu();
+            if (nota) acao(nota);
+        });
+    }
+    noMenu(menuAbrir, (nota) => abrir(nota.id));
+    noMenu(menuEditar, (nota) => {
+        preencher(nota);
+        abrir(nota.id, true);
+    });
+    noMenu(menuRenomear, (nota) => {
+        const item = lista.querySelector<HTMLLIElement>(`li[data-nota="${nota.id}"]`);
+        if (item) renomearNaLista(nota, item);
+    });
+    noMenu(menuMostrar, (nota) => opcoes.aoMostrar(nota.id));
+    noMenu(menuExcluir, (nota) => {
+        if (confirm(`Apagar ${nomeDaNota(nota) ? `a nota "${nomeDaNota(nota)}"` : "esta nota"}? Isso não pode ser desfeito.`)) opcoes.aoExcluir(nota.id);
+    });
+    // O menu fecha com um aperto fora dele (captura: antes de qualquer outro tratamento), com Esc e ao mudar o tamanho da janela.
+    document.addEventListener("pointerdown", (e) => {
+        if (!menu.hidden && !menu.contains(e.target as Node)) fecharMenu();
+    }, true);
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !menu.hidden) {
+            e.stopPropagation();
+            fecharMenu();
+        }
+    }, true);
+    window.addEventListener("resize", fecharMenu);
     // Trocar o tipo ou a letra na edição troca o papel / a letra NA HORA (só vale ao Salvar).
-    campoTipo.addEventListener("change", vestirComOsCampos);
+    campoTipo.addEventListener("change", () => {
+        vestirComOsCampos();
+        atualizarImagemDaEdicao(); // (virou "Imagem": aparece o quadro e a linha da imagem; deixou de ser: somem)
+    });
+    // TIRAR a imagem (vale ao Salvar; Cancelar desfaz).
+    botaoTirarImagem.addEventListener("click", () => {
+        imagemEditada = "";
+        estadoImagem.textContent = "";
+        desenharEscolhaDeImagem();
+        atualizarImagemDaEdicao();
+    });
+    // ENVIAR do computador: online, o arquivo vai ao servidor JÁ (ele confere o tipo pelos bytes e o tamanho); a nota passa a usá-lo ao Salvar.
+    botaoEnviarImagem.addEventListener("click", () => arquivoImagem.click());
+    arquivoImagem.addEventListener("change", async () => {
+        const arquivo = arquivoImagem.files?.[0];
+        arquivoImagem.value = ""; // (escolher o mesmo arquivo de novo também avisa)
+        if (!arquivo || enviandoImagem) return;
+        if (arquivo.size > MAX_BYTES_IMAGEM_NOTA) {
+            estadoImagem.textContent = `Imagem grande demais (${(arquivo.size / 1048576).toFixed(1)} MB): o máximo é ${MAX_BYTES_IMAGEM_NOTA / 1048576} MB.`;
+            return;
+        }
+        enviandoImagem = true;
+        estadoImagem.textContent = "Enviando…";
+        desenharEscolhaDeImagem();
+        const resultado = await opcoes.enviarImagem(arquivo);
+        enviandoImagem = false;
+        if (resultado.ok) {
+            imagemEditada = `enviada:${resultado.id}`;
+            estadoImagem.textContent = "Imagem enviada: clique em Salvar para usá-la.";
+        } else estadoImagem.textContent = resultado.erro;
+        desenharEscolhaDeImagem();
+        if (editando) atualizarImagemDaEdicao();
+    });
     campoFonte.addEventListener("change", () => {
         vestirComOsCampos();
         crescerTexto(); // (outra letra = outra altura do texto)
@@ -497,6 +842,7 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
         if (!nota) return;
         const mudancas: MudancasDaNota = {};
         if (campoTitulo.value !== nota.titulo) mudancas.titulo = campoTitulo.value;
+        if (campoNome.value.trim() !== nota.nome) mudancas.nome = campoNome.value.trim();
         if (campoTipo.value !== nota.tipo) mudancas.tipo = campoTipo.value as TipoDeNota;
         if (campoFonte.value !== nota.fonte) mudancas.fonte = campoFonte.value as FonteDaNota;
         if (Number(campoTamanho.value) !== nota.tamanhoFonte) mudancas.tamanhoFonte = Number(campoTamanho.value);
@@ -505,6 +851,11 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
         const pessoas = pessoasDaEdicao();
         if (podeGerenciarNota(nota, opcoes.quem()) && JSON.stringify(pessoas) !== JSON.stringify(nota.pessoas)) mudancas.pessoas = pessoas;
         if (desenho.mudou()) mudancas.desenho = desenho.tracos();
+        // A IMAGEM (só o mestre muda): a escolhida; se a nota deixou de ser de imagem, ela perde a imagem (e o servidor apaga a enviada que ninguém mais usa).
+        if (opcoes.quem().mestre) {
+            const imagem = campoTipo.value === "imagem" ? imagemEditada : "";
+            if (imagem !== nota.imagem) mudancas.imagem = imagem;
+        }
         if (Object.keys(mudancas).length > 0) opcoes.aoSalvar(nota.id, mudancas);
         editando = false; // (volta à leitura; o texto novo aparece quando o servidor confirmar)
         desenhar();
@@ -539,6 +890,12 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
         remover(id) {
             notas = notas.filter((n) => n.id !== id);
             desenhar();
+        },
+        mostrar(id) {
+            const nota = notas.find((n) => n.id === id);
+            if (!nota) return;
+            if (editando && aberta !== id) return opcoes.avisar(`O mestre mostrou a nota "${nomeDaNota(nota) || nomeDoTipo(nota.tipo)}" a todos: ela está na aba Notas.`);
+            if (!editando) abrir(id);
         },
         atualizar: desenhar,
     };

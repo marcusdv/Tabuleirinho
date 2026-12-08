@@ -2,6 +2,75 @@
 
 Tudo o que foi decidido e feito, **do mais novo para o mais antigo** (o topo VALE MAIS: onde um item diz "VALE MAIS que...", ele corrige os mais velhos). Moveu-se do `CLAUDE.md` em 15/11/2026, sem alterar o texto. Consultar ao mexer na área do item (use `grep -n palavra docs/historico.md`). Os itens A FAZER ficam no `TODO.md`.
 
+- **PACOTE PARA DISTRIBUIR, LEIA-ME, INICIADORES COM O SISTEMA NO NOME E README ENXUTO (08/12/2026, pedidos do dono).** (1) `npm run pacote`
+  (`scripts/empacotar.ts`): build + `pacote-pronto/Tabuleirinho-<versão>.zip` (pasta `Tabuleirinho/` com LEIA-ME, iniciadores, `dist/`, `servidor/`, os arquivos
+  de `src/` que o servidor importa (seguindo os `import`), `node_modules/ws` e um `package.json` enxuto; SEM `dados/`). O zip é escrito por `escreverZip`, separado
+  do backup em `servidor/backup.ts` (com compressão opcional e a marca de executável do Unix, para o `iniciar_linux.sh` não dar "Permission denied"); o backup
+  continua igual. A saída é `pacote-pronto/` (e não `pacote/`), porque o TODO reserva `pacote/dados-iniciais/` para a futura mesa de boas-vindas versionada.
+  A caverna do mapa de teste da visão passou a vir do `dist/` primeiro (o pacote não leva `public/`). Para distribuir: subir o zip numa Release do GitHub.
+  Testado: zip válido, descompactado, `iniciar_linux.sh` executável, servidor ligado de dentro do pacote (porta 3799): site, exemplos e caverna criados.
+  (2) `LEIA-ME.txt` na raiz (e no pacote): o caminho curto para quem só quer jogar (o que baixar, ligar, entrar como mestre, túnel/rede, senha da mesa,
+  jogador, desligar e backup, problemas). (3) Os iniciadores viraram `iniciar_windows.bat` e `iniciar_linux.sh` ("para deixar claro"; o macOS usa o do
+  Linux); na 1ª vez com o CÓDIGO (sem `node_modules/`), eles rodam `npm install`. (4) README reescrito "enxuto, objetivo e bem separado": Jogar, Hospedar,
+  Desenvolver, Problemas e Onde está o resto (os detalhes de contas, permissões e `dados/` ficam nos documentos de `docs/`).
+- **INICIADOR COM DOIS CLIQUES E SITE SEMPRE EM DIA (08/12/2026, pedido do dono: "um arquivo que executa um cmd para ligar o servidor e mostra os comandos").**
+  Os iniciadores já existiam (`iniciar.bat`, `iniciar.sh`); o servidor já imprime os passos (endereço, mestre, jogador, senha da mesa, túnel). Novo: (1) o `iniciar.sh`
+  aberto com DOIS CLIQUES (sem terminal: `[ ! -t 1 ]`) se abre de novo numa janela de terminal (x-terminal-emulator, gnome-terminal, ptyxis, kgx, konsole,
+  xfce4-terminal, xterm; no macOS, o Terminal) com `--janela`, que no fim e nos erros espera um Enter; `trap : INT` deixa o Ctrl+C parar só o servidor e a janela
+  mostrar "O servidor parou". (2) Os dois iniciadores geram o site de novo (`npm run build`) quando o código é mais novo que o `dist/`
+  (`scripts/site-desatualizado.mjs`, código de saída 2; no pacote pronto, sem src/, nada muda). Testado numa cópia: o reabrir no terminal (com um terminal falso),
+  a espera do Enter e as quatro respostas da conferência; o embrulho do gnome-terminal aceita `-e script --janela`. NÃO testados: os dois cliques de verdade no
+  gerenciador de arquivos, o `.bat` no Windows e o macOS.
+- **DESENHO PRESO À IMAGEM NA NOTA DE IMAGEM (08/12/2026, pedido do dono: "antes de salvar ele tem um tamanho e ao salvar ocupa toda a imagem e o desenho é
+  deslocado").** O desenho guardava os pontos em relação à FOLHA inteira (escala pela largura), mas a imagem muda de tamanho e de lugar com a ALTURA da janela (`100cqh`)
+  e a janela se ajusta à imagem ao salvar: o traço escorregava. Agora, na nota de imagem com imagem, `desenhoNota.prenderNaImagem(img)` põe o canvas DENTRO do
+  `#nota-imagem-quadro` (position: relative; na imagem em pé, sticky), exatamente sobre a FIGURA à vista (descontando as faixas do `object-fit: contain`; variáveis
+  `--desenho-x/-y/-largura`), e as unidades passam a ser da largura da IMAGEM. O texto da nota de imagem não recebe mais desenho (o desenho é sobre a imagem). Nas
+  notas comuns nada muda. Desenhos feitos antes em notas de imagem (só de testes de hoje) podem aparecer em outro lugar. Conferido na prévia (Vila Alta e Cartaz de
+  procurado): canvas a 0 px da figura na edição e na leitura, com a janela crescendo 720→943 e 287→458 px, e o traço no mesmo ponto.
+- **NOTAS EM PILHA E EDIÇÃO EM SEÇÕES (08/12/2026, pedido do dono; VALE MAIS que "as mais recentes primeiro").** (1) A lista das notas é uma PILHA: a CRIADA por
+  último fica em cima (`notasEmOrdem` ordena pelo id), e mexer numa nota (texto, acesso, nome) não a tira do lugar; antes a mais recém-mudada subia, e mudar quem vê fazia a
+  nota pular ("ordenada pela visibilidade"). (2) A barra da edição virou QUATRO SEÇÕES com título (`fieldset.notas-secao` em `#notas-secoes`, uma grade que as põe lado a
+  lado numa janela larga): NOTA (nome e papel), TEXTO E DESENHO (escrever/desenhar, letra, tamanho), IMAGEM (só no tipo Imagem e para o mestre; `#notas-secao-imagem`)
+  e QUEM VÊ (acesso e jogadores). Os ids dos campos não mudaram. Teste de unidade da ordem; e2e `notas` 10a ajustado (não rodado).
+  2º ajuste (mesmo dia, "o layout de desenhar está quebrando"): com Desenhar ligado, as ferramentas (desfazer, refazer, Limpar) saíam da caixa. TEXTO E DESENHO
+  passou a ocupar a LARGURA TODA da grade (`grid-column: 1 / -1`, com `grid-auto-flow: row dense` para as caixas menores preencherem os buracos), as ferramentas
+  quebram linha dentro da seção se faltar espaço, e Letra e Tamanho ficam lado a lado embaixo. Conferido em 1400 e 1024 px.
+- **NOTAS: MENU, MOSTRAR AOS JOGADORES, ACESSO NA MINIATURA, IMAGEM SÓ DO COMPUTADOR; CARTÕES DA FICHA: COR, ESPAÇO, QUEBRA E ACESSO RÁPIDO (08/12/2026, pedidos do dono).**
+  NOTAS: (1) o CLIQUE DIREITO na nota da lista abre um MENU (`#menu-nota`, o visual dos menus da bolsa): Abrir, Editar, Renomear, Mostrar aos jogadores, Excluir (cada item só
+  para quem pode). (2) MOSTRAR AOS JOGADORES (só o mestre; botão ao lado de Editar e no menu): pedido `mostrar_nota`; uma nota PRIVADA passa a "Todos leem" (todos precisam
+  poder ler, e receber a imagem) e todos recebem `nota_mostrada`, que ABRE a janela da nota (quem está editando outra nota só recebe um aviso). No site de teste, só um aviso.
+  (3) QUEM PODE LER na MINIATURA: um menu no canto do cartão da lista (só o dono e o mestre). (4) A IMAGEM da nota vem SÓ DO COMPUTADOR (o dono: as de public/images/notas/ são
+  só das notas de EXEMPLO): o menu de exemplos saiu; ficaram "Enviar imagem"/"Trocar imagem" e "Tirar imagem". No MODO LOCAL o envio também funciona: a imagem fica só
+  naquela aba (`blob:`), com um id no formato dos do servidor. CARTÕES `(Nome)"""texto"""` da ficha: (a) o ESPAÇO: as linhas em branco em volta de um cartão não são
+  desenhadas na leitura, e ele tem a margem de UMA linha (antes ficavam "muitas linhas um longe do outro"); (b) a QUEBRA: `hyphens: auto` (pt-BR) no texto do cartão, na
+  ficha e no chat (saiu o `text-wrap: pretty`); (c) a COR: a marca `{cor}` logo depois do nome, `(Bola de Fogo){vermelho}"""..."""` (CORES_CARTAO = as cores da barra
+  rápida, com nome; cor desconhecida = erro do cartão), lida em `formulas.ts` (`cor`, `posCor`), levada ao chat pelo servidor (`CartaoRolado.cor`) e pintada por `--cor-cartao`;
+  o clique direito no cartão tem a linha "Cor do cartão", que escreve a marca e SALVA se a ficha não tinha outras mudanças; (d) os cartões entram na LISTA lateral
+  ("Rolagens e cartões desta página") e no ACESSO RÁPIDO (o item guarda `cartao: true` e é achado pelo NOME; `usarCartaoDeFicha` no main.ts).
+  Conferido na prévia 4188 (menu, aviso, acesso, envio local, cor na ficha e no chat, lista, tecla 1). E2E `notas` atualizado (10a a 10e), não rodado.
+  **Falta (pedido junto): PASTAS e GRUPOS das notas, como os de tokens e fichas.**
+- **NOTA DE IMAGEM (08/12/2026, pedido do dono: "a demonstração de uma imagem com uma área de texto ao lado", para paisagens, personagens, reinos, cidades, itens).**
+  Um 5º tipo de nota, "Imagem" (`TipoDeNota`, src/notas.ts), com o campo novo `imagem` na nota: `""` (sem imagem), `"exemplo:<id>"` (LISTA FECHADA
+  `IMAGENS_DE_EXEMPLO_NOTA`: castelo, feira, procurado, os arquivos que o dono pôs em `public/images/notas/`) ou `"enviada:<16 hex>"` (enviada pelo mestre).
+  Decisões do dono: **só o MESTRE** cria a nota de imagem, passa uma nota para esse tipo e escolhe a imagem (`podeUsarTipoDeNota` e `mudarNota`; o servidor também recusa o
+  `criar_nota`); um jogador com acesso de edição ainda muda o TEXTO. A imagem vem da **galeria de exemplos ou do computador** (o envio só existe ONLINE). O ENVIO é por HTTP,
+  como os mapas (`POST /notas-imagens`, só o mestre, origem conferida, tamanho limitado antes de ler; `servidor/imagensNotas.ts`: tipo pelos BYTES com o leitor dos mapas,
+  `MAX_BYTES_IMAGEM_NOTA` 10 MB, `MAX_LADO_IMAGEM_NOTA` 8192 px, `MAX_IMAGENS_NOTA` 300, `MAX_BYTES_TOTAL_IMAGENS_NOTA` 1 GB; arquivos em `dados/notas-imagens/`, com as
+  2 linhas no `.gitignore` e o `.gitkeep`). O `GET /notas-imagens/<id>?token=` só entrega a quem pode LER uma nota que usa a imagem (ou ao mestre); para os outros, 404 (nem
+  descobrem se existe). A imagem que nenhuma nota usa mais é APAGADA (ao trocar a imagem, ao apagar a nota e, ao ligar, as enviadas e nunca salvas). Na tela: a imagem à
+  ESQUERDA e o texto à DIREITA (numa janela estreita, imagem em cima: `@container` na folha), num papel cinza-escuro; a linha "Imagem" da edição (menu + "Enviar do
+  computador") só aparece para o mestre no tipo Imagem; o "Imagem" some dos menus de tipo de quem não é mestre. O site de teste ganhou a nota de exemplo "A feira de Vila
+  Alta". Teste de unidade novo em `notas.test.ts`; o envio, a permissão do GET e a limpeza foram conferidos num servidor descartável (porta 3798, dados temporários).
+  **2º AJUSTE (mesmo dia, pedidos do dono):** (a) a imagem fica no ALTO, na largura toda do papel, e o texto EMBAIXO; sem título nem texto, a imagem ocupa a
+  nota inteira (`nota-so-imagem`); a imagem EM PÉ (mais alta que larga) fica com o texto AO LADO (`nota-imagem-em-pe`, coluna de `LARGURA_TEXTO_AO_LADO_NOTA`);
+  nunca é cortada (`object-fit: contain`); a folha é contêiner de TAMANHO (`cqh`). (b) A JANELA SE AJUSTA À IMAGEM (`ajustarJanelaAImagem`): só na LEITURA, ao abrir
+  a nota ou quando a imagem muda (a alça continua valendo), no máximo `FRACAO_TELA_JANELA_IMAGEM_NOTA` (85%) da tela; uma nota comum depois volta ao tamanho guardado.
+  Na edição a janela não muda (a barra de baixo a encolheria demais). (c) O site de teste usa as 3 imagens de exemplo (feira e castelo com texto; o cartaz de
+  procurado só com a imagem). (d) O NOME da nota (`nome`, `nomeDaNota`, `MAX_NOME_NOTA`): o que aparece na LISTA, separado do título do papel (vazio = vale o
+  título); muda no campo "Nome" da edição ou pelo CLIQUE DIREITO na nota da lista (Enter/clicar fora salva, Esc cancela; só quem pode editar a nota).
+  **Junto (rodada anterior, 08/12/2026):** a caixa "Modo teste" saiu de cima da barra de ferramentas (agora no alto, encostada no chat, cinza, sem dourado; em telas até
+  1300 px desce para baixo da barra) e, na subaba Notas, o tipo da nota nova fica à ESQUERDA e "+ Nova nota" à DIREITA, na mesma linha.
 - **AVISO DA FICHA VIRA TOAST DENTRO DO TEXTO (08/12/2026, pedido do dono; VALE MAIS que os itens que falam do "aviso do rodapé").** As mensagens da janela
   da ficha (rolagem feita, cartão enviado, "Ficha salva.", pedir para salvar, limite de caracteres, conta inválida, fixar a 6ª, versão carregada etc.) saíram
   do rodapé, ao lado dos botões: o `#editor-ficha-aviso` agora fica DENTRO do `#editor-ficha-area` e é um TOAST no CANTO INFERIOR DIREITO do texto,
@@ -9,6 +78,18 @@ Tudo o que foi decidido e feito, **do mais novo para o mais antigo** (o topo VAL
   `TEMPO_TOAST_FICHA_ERRO_MS` = 6 s); um aviso novo recomeça a contagem. Tudo passa por `mostrarAviso` (editorFicha.ts), que liga o `data-visivel` (o CSS anima);
   o texto continua no elemento depois de sumir (os testes o leem). Ficou de FORA o aviso de "ficha FIXADA não fecha": ele continua no aviso geral da tela,
   porque a ficha fixada MINIMIZA nesse momento e o toast sumiria junto com o texto. Teste novo: `fichas-rolar` 2e2.
+- **NOTAS MAIS ESCURAS; AVISO DO FOG NO SITE DE TESTE; ABA DO PAINEL DA FICHA SÓ AO PASSAR O MOUSE (08/12/2026, pedido do dono).** (1) Os PAPÉIS das notas
+  ficaram mais escuros, sobretudo os brancos (doíam os olhos no fundo escuro): timbrado `#cfccc3` (era `#fbfaf6`), anotação `#d6d0b0`, carta `#d2cdc1`,
+  pergaminho `#d4bf92`; a tinta continua escura. (2) No SITE DE TESTE (modo local, sem servidor), o painel Fog mostra o aviso `#fog-aviso-local`: o fog só
+  funciona de verdade online (o main.ts o mostra se `!modoOnline()`). (3) Com o painel de variáveis e rolagens ESCONDIDO, a aba "◂ Variáveis e rolagens" não
+  ocupa mais lugar nem aparece: é uma faixa invisível de 10 px por cima da folga direita da janela, que APARECE (28 px, com o rótulo) ao passar o mouse; clicar
+  traz o painel. O destaque marrom-dourado do hover dela virou cinza. Teste ajustado: `fichas-fixar` 8a e 8a2.
+
+- **FICHA: ABRE SEMPRE NA LEITURA; RODAPÉ MAIS BAIXO; ATÉ 8 PÁGINAS (08/12/2026, pedido do dono).** (1) Aberta pela BOLSA, a ficha só ia para a leitura se o texto
+  tivesse formatação (`temFormatacao()`): sem formatação abria EDITANDO. Agora toda ficha COM TEXTO abre na leitura (como já era pelo token); a VAZIA (recém-criada)
+  continua abrindo no campo. (2) Os botões do rodapé (Editar/Confirmar, Fechar, Salvar) têm 26 px de altura (eram 32; o celular mantém os de toque). (3)
+  `MAX_ABAS_FICHA` subiu de 6 para 8 (o servidor usa a mesma constante: reiniciar para valer); com 25% por aba, as 8 continuam em no máximo duas linhas de 4.
+
 - **DADOS RÁPIDOS NO PAINEL DE DADOS; ABAS DA FICHA EM DUAS LINHAS; SALVAR VERDE (08/12/2026, pedido do dono).** (1) O painel de Dados ganhou a ROLAGEM
   RÁPIDA ("não só em fórmula"): um botão por dado de `DADOS_DISPONIVEIS` (d4 a d1000, grade de colunas de no mínimo 40 px), QUANTIDADE (1 a `MAX_QUANTIDADE_DADOS`)
   e MODIFICADOR (±`MAX_MODIFICADOR_DADOS`) com − e +. Clicar num dado escreve a conta no campo da fórmula (ex.: "2d6+3") e rola pelo mesmo caminho da fórmula

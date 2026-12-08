@@ -10,7 +10,7 @@
 // A marcação e o CSS ficam no index.html; aqui só ligamos os elementos.
 // =====================================================================
 
-import { DURACAO_ANIMACAO_CHAT, MAX_CARACTERES_MENSAGEM, MAX_DADOS_NO_CARTAO } from "../config";
+import { CORES_CARTAO, DURACAO_ANIMACAO_CHAT, MAX_CARACTERES_MENSAGEM, MAX_DADOS_NO_CARTAO } from "../config";
 import { detalheDaRolagem, formulaDosDados } from "../dados";
 import { buscarToken, estado, type Mensagem } from "../estado";
 import { lerPedacos } from "../formatacao";
@@ -337,6 +337,8 @@ export function criarChat(opcoes: OpcoesChat): Chat {
         if (mensagem.cartaoFicha) {
             cartao.classList.add("chat-rolagem", "chat-cartao-ficha");
             const c = mensagem.cartaoFicha;
+            // A COR do cartão (08/12/2026): só uma das CORES_CARTAO entra no CSS (sem ela, o verde-água de sempre).
+            if (c.cor !== undefined && CORES_CARTAO.some((x) => x.cor === c.cor)) cartao.style.setProperty("--cor-cartao", `#${c.cor.toString(16).padStart(6, "0")}`);
             const titulo = document.createElement("p");
             titulo.className = "chat-formula chat-titulo-ficha";
             const nome = document.createElement("strong");

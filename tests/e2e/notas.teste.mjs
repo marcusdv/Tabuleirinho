@@ -1,6 +1,7 @@
 // Teste e2e: a aba NOTAS e a JANELA DA NOTA (06/12/2026). Rodar: npm run test:e2e -- notas
 // (precisa do servidor: npm run dev). Modo local (sem servidor do jogo): as notas vivem só nesta aba do navegador.
 //
+// (08/12/2026: a NOTA DE IMAGEM, passo 10.)
 // (3º ajuste de 06/12/2026: o desenho POR CIMA do texto com os modos Escrever/Desenhar, o "?" de quem vê e a janela grande, centralizada e redimensionável: passos 4d-4f, 8 e 9.)
 // A subaba "Notas" da BOLSA mostra a lista; "+ Nova nota" cria uma e abre a JANELA já na edição, EM CIMA DO PAPEL do tipo (a folha tem a classe do tipo
 // também na edição). Trocar o tipo na edição troca o papel na hora. Salvar volta à leitura com o texto formatado; Esc fecha a janela.
@@ -137,6 +138,40 @@ await p.locator("#notas-lista .nota-item").first().click();
 await p.waitForSelector("#nota-janela:not([hidden])");
 const j3 = await caixaJanela();
 ok("9c) ao abrir de novo, a janela volta onde foi deixada e com o mesmo tamanho", Math.abs(j3.x - j2.x) <= 1 && Math.abs(j3.y - j2.y) <= 1 && Math.abs(j3.l - j1.l) <= 1, JSON.stringify({ j2, j3 }));
+
+// 10) A NOTA DE IMAGEM (08/12/2026): o mestre cria, escolhe uma imagem de exemplo e a vê ao lado do texto; o jogador nem vê o tipo no menu
+await p.keyboard.press("Escape");
+await p.selectOption("#notas-novo-tipo", "imagem");
+await p.click("#notas-criar");
+await p.waitForSelector("#notas-campo-texto:visible");
+ok("10a) na edição de uma nota de imagem, o mestre vê a seção 'Imagem' com 'Enviar imagem' (sem menu de exemplos)", (await p.locator("#notas-secao-imagem").isVisible()) && (await p.locator("#notas-imagem-enviar").isVisible()) && (await p.locator("#notas-imagem-tirar").isHidden()));
+// (o modo local guarda a imagem só nesta aba: um endereço blob:)
+await p.setInputFiles("#notas-imagem-arquivo", new URL("../../public/images/notas/castelo.png", import.meta.url).pathname);
+await p.waitForFunction(() => document.getElementById("nota-imagem")?.getAttribute("src")?.startsWith("blob:"));
+await p.fill("#notas-campo-texto", "O castelo do barão");
+await p.click("#notas-edicao button[type=submit]");
+await p.waitForFunction(() => document.getElementById("nota-imagem")?.complete && document.getElementById("nota-imagem").naturalWidth > 0);
+const quadro = await p.locator("#nota-imagem-quadro").boundingBox();
+const texto = await p.locator("#notas-leitura").boundingBox();
+ok("10b) na leitura, a imagem ENVIADA aparece EM CIMA do texto (castelo: mais larga que alta)", ((await p.locator("#nota-imagem").getAttribute("src")) ?? "").startsWith("blob:") && quadro.y + quadro.height <= texto.y + 1, JSON.stringify({ quadro, texto }));
+// 10d) o CLIQUE DIREITO abre o MENU (como nos tokens e fichas); "Renomear" muda o NOME na lista (a janela, ajustada à imagem, pode cobrir a lista: fecha antes)
+await p.click("#nota-janela-fechar");
+await p.locator("#notas-lista .nota-item").first().click({ button: "right" });
+ok("10d1) o clique direito numa nota abre o menu, com Abrir, Editar, Renomear, Mostrar aos jogadores e Excluir", (await p.locator("#menu-nota").isVisible()) && (await p.locator("#menu-nota button:visible").count()) === 5);
+await p.click("#menu-nota-renomear");
+await p.fill(".nota-item-campo", "Castelo do barão");
+await p.keyboard.press("Enter");
+ok("10d2) 'Renomear' muda o NOME da nota na lista", (await p.locator("#notas-lista .nota-item-titulo").first().textContent()) === "Castelo do barão");
+// 10e) QUEM PODE LER na miniatura: o menu do cartão muda o acesso
+await p.locator("#notas-lista li").first().locator(".nota-item-acesso").selectOption("privada");
+ok("10e) o menu de acesso da miniatura muda quem pode ler", (await p.locator("#notas-lista li").first().locator(".nota-item-acesso").inputValue()) === "privada");
+const pj = await navegador.newPage({ viewport: { width: 1400, height: 800 } });
+pj.on("pageerror", (e) => erros.push(String(e)));
+await abrirPagina(pj, "?papel=jogador");
+await pj.click("#bolsa-aba-notas");
+const tiposDoJogador = await pj.$$eval("#notas-novo-tipo option", (os) => os.filter((o) => !o.hidden).map((o) => o.value));
+ok("10c) para o jogador, o tipo 'Imagem' não aparece no menu da nota nova", !tiposDoJogador.includes("imagem") && tiposDoJogador.length > 0, tiposDoJogador.join(","));
+await pj.close();
 
 ok("7) nenhum erro de JavaScript durante o teste", erros.length === 0, erros.join(" | "));
 const codigo = terminar(erros);

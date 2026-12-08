@@ -5,10 +5,10 @@
 ## Ligar o servidor (o mestre)
 
 - **Precisa do Node.js, versão 22.18 ou mais nova** (https://nodejs.org). É a única coisa a instalar; o pacote já traz o site pronto.
-- **Windows:** dê dois cliques em **`iniciar.bat`**. A janela que abrir é a sala: **deixe-a aberta** enquanto jogam e feche-a para encerrar.
-- **Linux e macOS:** abra um terminal na pasta e rode **`./iniciar.sh`** (se aparecer "Permission denied", rode antes `chmod +x iniciar.sh`).
+- **Windows:** dê dois cliques em **`iniciar_windows.bat`**. A janela que abrir é a sala: **deixe-a aberta** enquanto jogam e feche-a para encerrar.
+- **Linux e macOS:** abra um terminal na pasta e rode **`./iniciar_linux.sh`** (se aparecer "Permission denied", rode antes `chmod +x iniciar_linux.sh`).
 - Se faltar algo (Node ausente ou antigo, site ou dependência), o inicializador explica o que fazer.
-- Para trocar a porta ou a pasta de dados: Linux e macOS `PORT=3738 ./iniciar.sh`; no Windows, PowerShell `$env:PORT="3738"; .\iniciar.bat`.
+- Para trocar a porta ou a pasta de dados: Linux e macOS `PORT=3738 ./iniciar_linux.sh`; no Windows, PowerShell `$env:PORT="3738"; .\iniciar_windows.bat`.
 - Depois de ligar, siga o console: o mestre abre o endereço **neste computador**, cria a conta e, para amigos fora de casa, abre o túnel (seção "Túnel").
 
 ## Senha da mesa (desde 08/12/2026, pedido do dono)
