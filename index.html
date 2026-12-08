@@ -742,6 +742,22 @@
                                 <button id="bolsa-backup" type="button" class="botao-largo" title="Baixar o backup da campanha (um .zip com fichas, tokens, mapas, grupos, desenhos e permissões)">Baixar backup</button>
                             </div>
                         </div>
+                        <!-- A SENHA DO MESTRE (08/12/2026, pedido do dono: "uma opção de adicionar senha ao login do mestre, e mudar essa senha"): opcional; pôr, trocar ou tirar.
+                             Só aparece para a conta do MESTRE no computador do servidor (ui/senhaMestre.ts; o servidor confere de novo em POST /conta/senha). -->
+                        <div class="contas-cartao" id="bolsa-senha-mestre" hidden>
+                            <h4 class="contas-titulo">Senha do mestre</h4>
+                            <p id="bolsa-senha-estado" class="contas-explica"></p>
+                            <form id="bolsa-senha-form" autocomplete="off">
+                                <label id="bolsa-senha-linha-atual">Senha atual <input type="password" id="bolsa-senha-atual" maxlength="100" autocomplete="current-password" /></label>
+                                <label>Senha nova <input type="password" id="bolsa-senha-nova" maxlength="100" autocomplete="new-password" /></label>
+                                <label>Repita a nova <input type="password" id="bolsa-senha-repetir" maxlength="100" autocomplete="new-password" /></label>
+                                <div class="contas-botoes">
+                                    <button id="bolsa-senha-salvar" type="submit" class="botao-largo">Pôr senha</button>
+                                    <button id="bolsa-senha-tirar" type="button" class="botao-largo" title="Volta a entrar só com o nome (e só por este computador)">Tirar a senha</button>
+                                </div>
+                                <p id="bolsa-senha-msg" class="contas-explica" role="status" aria-live="polite"></p>
+                            </form>
+                        </div>
                         <div class="contas-cartao">
                             <h4 class="contas-titulo">Limites por jogador</h4>
                             <p class="contas-explica">Quantos tokens e fichas cada jogador pode criar (o mestre não tem limite).</p>

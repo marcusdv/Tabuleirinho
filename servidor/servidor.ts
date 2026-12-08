@@ -20,10 +20,12 @@
 
 import type { DadosDaArea } from "../src/areas.ts";
 import { randomInt, timingSafeEqual } from "node:crypto";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { networkInterfaces } from "node:os";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { ARQUIVO_DE_CONFIGURACAO, garantirConfiguracao, senhaDaMesa } from "./configuracao.ts";
-import { anotarAcesso, apagarConta, carregarContas, contaDaSessao, contaDoId, encerrarSessao, encerrarSessoesDe, entrar, mudarSenha, situacaoDoNome, temMestre, type Conta } from "./contas.ts";
+import { anotarAcesso, apagarConta, carregarContas, contaDaSessao, contaDoId, contaDoMestre, encerrarSessao, encerrarSessoesDe, entrar, mudarSenha, situacaoDoNome, temMestre, temSenha, type Conta } from "./contas.ts";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
@@ -656,7 +658,8 @@ async function lerCorpoJson(requisicao: IncomingMessage): Promise<Record<string,
  *   - GET  /conta/situacao?nome=...  {mesaAberta, direto, existe, mestre, senhaDaMesa}: a tela de login mostra o campo certo (a senha do MESTRE, a SENHA DA MESA,
  *     ou nenhum, se a mesa não tem senha) e avisa se falta o mestre abrir a mesa. `senhaDaMesa` só diz SE há senha (nunca qual).
  *   - POST /conta/entrar {nome, senha}  devolve {token, nome, mestre, trocarSenha, criada}.
- *   - POST /conta/senha {atual, nova}  (com o token) o MESTRE troca a senha dele (os jogadores não têm senha própria desde 08/12/2026).
+ *   - POST /conta/senha {atual, nova}  (com o token, SÓ no computador do servidor) o MESTRE põe, troca ou tira (nova vazia) a senha dele; ela é opcional desde
+ *     08/12/2026. `/conta/eu` diz se ele tem senha (`temSenha`), e `/conta/situacao` também (`mestreComSenha`), mas só a quem está no computador do servidor.
  *   - POST /conta/sair (com o token)  encerra esta sessão.
  * Os POSTs só valem se a origem for o mesmo site (como o WebSocket). Devolve true se o pedido era de contas.
  */
@@ -671,14 +674,22 @@ async function tratarContas(requisicao: IncomingMessage, resposta: ServerRespons
     const direto = veioDoProprioComputador(requisicao);
     if (url.pathname === "/conta/situacao" && requisicao.method === "GET") {
         const s = situacaoDoNome(url.searchParams.get("nome") ?? "");
-        responderJson(resposta, 200, { mesaAberta: temMestre(), direto, existe: s.existe, mestre: s.mestre, senhaDaMesa: senhaDaMesa() !== "", ...(s.erro !== undefined && { erro: s.erro }) });
+        responderJson(resposta, 200, {
+            mesaAberta: temMestre(),
+            direto,
+            existe: s.existe,
+            mestre: s.mestre,
+            mestreComSenha: direto && s.mestreComSenha, // (de fora o mestre nem entra: não há por que contar)
+            senhaDaMesa: senhaDaMesa() !== "",
+            ...(s.erro !== undefined && { erro: s.erro }),
+        });
         return true;
     }
     if (url.pathname === "/conta/eu" && requisicao.method === "GET") {
         // A sessão guardada no navegador ainda vale? (A tela de login usa isto ao abrir a página.)
         const eu = contaDaRequisicao(requisicao);
         if (eu === null) return (responderJson(resposta, 401, { erro: "Sessão inválida." }), true);
-        responderJson(resposta, 200, { nome: eu.nome, mestre: eu.mestre, trocarSenha: eu.trocarSenha, direto });
+        responderJson(resposta, 200, { nome: eu.nome, mestre: eu.mestre, temSenha: eu.mestre && temSenha(eu), trocarSenha: eu.trocarSenha, direto });
         return true;
     }
     if (requisicao.method !== "POST") return (responderJson(resposta, 405, { erro: "Método não permitido." }), true);
@@ -710,8 +721,10 @@ async function tratarContas(requisicao: IncomingMessage, resposta: ServerRespons
     }
     if (url.pathname === "/conta/senha") {
         if (conta === null || corpo === null) return (responderJson(resposta, 401, { erro: "Entre de novo." }), true);
+        if (!direto) return (responderJson(resposta, 403, { erro: "A senha do mestre só muda no computador do servidor." }), true);
         const r = await mudarSenha(conta, corpo.atual, corpo.nova);
-        responderJson(resposta, r.ok ? 200 : 400, r.ok ? { ok: true } : { erro: r.erro });
+        if (r.ok) console.log(`  • Senha do mestre ${temSenha(conta) ? "definida" : "tirada"}: ${conta.nome}`);
+        responderJson(resposta, r.ok ? 200 : r.esperaSegundos !== undefined ? 429 : 400, r.ok ? { ok: true, temSenha: temSenha(conta) } : { erro: r.erro });
         return true;
     }
     responderJson(resposta, 404, { erro: "Não encontrado." });
@@ -2928,63 +2941,94 @@ const porta = Number(process.env.PORT) || PORTA_SERVIDOR;
 servidorHttp.on("error", (falha: NodeJS.ErrnoException) => {
     if (falha.code === "EADDRINUSE")
         console.error(
-            `A porta ${porta} já está em uso por outro programa. Use outra: PORT=4000 npm run servidor (e no Vite, a mesma em PORTA_SERVIDOR).`,
+            [
+                "",
+                `A porta ${porta} já está em uso: o Tabuleirinho (ou outro programa) já está ligado.`,
+                "  • Use a janela que já está aberta, ou feche-a e ligue de novo.",
+                "  • Ou ligue em outra porta:",
+                `      Linux e macOS:  PORT=${porta + 1} ./iniciar_linux.sh`,
+                `      Windows:        set "PORT=${porta + 1}" && iniciar_windows.bat`,
+                `      (com o código:  PORT=${porta + 1} npm run servidor; o Vite usa a porta de PORTA_SERVIDOR, em config.ts)`,
+                "",
+            ].join("\n"),
         );
     else console.error("Erro no servidor:", falha.message);
     process.exit(1);
 });
+
+/** Os endereços deste computador na REDE LOCAL (IPv4, sem o 127.0.0.1): só valem quando o servidor escuta a rede (HOST=0.0.0.0). */
+function enderecosNaRede(): string[] {
+    return Object.values(networkInterfaces())
+        .flat()
+        .filter((i) => i !== undefined && i.family === "IPv4" && !i.internal)
+        .map((i) => (i as { address: string }).address);
+}
+
+/**
+ * A MENSAGEM DE ABERTURA no terminal (revisada em 08/12/2026, pedido do dono: "verifique se as mensagens estão corretas e faça com que a ÚLTIMA seja o link
+ * para o mestre e o comando do cloudflared"). As seções explicam; o QUADRO do fim é o que a pessoa precisa para começar, e fica à vista no pé da janela.
+ */
 servidorHttp.listen(porta, host, () => {
     const endereco = `http://127.0.0.1:${porta}`;
+    const comandoDoTunel = `cloudflared tunnel --url ${endereco}`;
+    const escutaARede = host !== "127.0.0.1" && host !== "localhost" && host !== "::1";
+    const naRede = escutaARede ? enderecosNaRede().map((ip) => `http://${ip}:${porta}`) : [];
+    const temCodigo = existsSync(resolve(dirname(fileURLToPath(import.meta.url)), "..", "node_modules", ".bin", "vite")); // (quem baixou o CÓDIGO, e não o pacote)
     const linhas = [
         "",
         "SERVIDOR",
         `  • Ligado em ${endereco}`,
         `  • Dados em ${PASTA_DE_DADOS}`,
+        "  • Para desligar: Ctrl+C nesta janela (ou feche-a).",
         "",
-        "COMO ENTRAR",
-        `  • Mestre: abra ${endereco} NESTE computador (com a senha do mestre).`,
-        "  • Jogador: abra o endereço do túnel (ou o IP deste computador).",
-        "  • O jogador escreve só o NOME (e a senha da mesa, se houver).",
-        "  • Depois, o navegador lembra a sessão.",
+        "MESTRE",
+        "  • Só entra por ESTE computador, no endereço do quadro abaixo.",
+        ...(() => {
+            const mestre = contaDoMestre();
+            if (mestre === null)
+                return [
+                    "  • A mesa ainda NÃO tem mestre: na 1ª vez, escreva um nome (a senha é opcional)",
+                    "    e clique em \"Criar a conta do mestre\".",
+                    "  • Até lá, nenhum jogador entra.",
+                ];
+            return temSenha(mestre)
+                ? [`  • Mestre: ${mestre.nome} (com senha).`, "  • Esqueceu a senha? Desligue o servidor e rode:  npm run mestre -- senha"]
+                : [`  • Mestre: ${mestre.nome} (sem senha: entra só com o nome, e só por aqui).`, "  • Para pôr uma senha: aba Contas da bolsa, no site."];
+        })(),
+        "",
+        "JOGADORES",
+        "  • Fora de casa: pelo endereço do TÚNEL (abaixo).",
+        ...(escutaARede
+            ? naRede.length > 0
+                ? ["  • Na mesma rede (Wi-Fi):", ...naRede.map((e) => `      ${e}`)]
+                : ["  • Na mesma rede: o IP deste computador, na porta " + porta + "."]
+            : ["  • Na mesma rede: desligue e ligue de novo com HOST=0.0.0.0 (veja o LEIA-ME.txt)."]),
+        "  • O jogador escreve só o NOME (e a senha da mesa, se houver). O navegador lembra.",
+        "  • Um nome que já está ONLINE não entra de novo.",
         "",
         "SENHA DA MESA",
         ...(() => {
             const senha = senhaDaMesa();
-            if (senha === null) return ["  • INVÁLIDA no config.txt (longa demais): os jogadores NÃO entram até corrigir."];
+            if (senha === null) return ["  • INVÁLIDA no config.txt (longa demais): os jogadores NÃO entram até corrigir.", `      ${ARQUIVO_DE_CONFIGURACAO()}`];
             return senha === ""
                 ? ["  • Nenhuma: quem tiver o endereço entra só com um nome.", "  • Para pôr uma (a mesma para todos), edite o arquivo:", `      ${ARQUIVO_DE_CONFIGURACAO()}`, "      senha_da_mesa=suasenha", "  • Vale no próximo login (não precisa religar)."]
-                : ["  • Ligada: os jogadores digitam a senha do config.txt.", `      ${ARQUIVO_DE_CONFIGURACAO()}`, "  • Para tirar, deixe vazio: senha_da_mesa=", "  • Vale no próximo login (não precisa religar)."];
+                : ["  • Ligada: os jogadores digitam a senha do arquivo:", `      ${ARQUIVO_DE_CONFIGURACAO()}`, "  • Para tirar, deixe vazio: senha_da_mesa=", "  • Vale no próximo login (não precisa religar)."];
         })(),
         "",
         "TÚNEL (amigos fora de casa)",
-        "  • Instale o cloudflared (passo a passo no LEIA-ME.txt).",
-        "  • Com este servidor ligado, abra OUTRO terminal e rode:",
-        `      cloudflared tunnel --url http://127.0.0.1:${porta}`,
-        "  • É o mesmo comando no Linux, no macOS e no Windows.",
-        "  • Aparece um endereço https://algo.trycloudflare.com",
-        "  • Copie esse endereço e mande aos jogadores.",
+        "  • Precisa do cloudflared instalado (passo a passo no LEIA-ME.txt).",
+        "  • Com este servidor ligado, rode o comando do quadro abaixo em OUTRO terminal",
+        "    (é o mesmo no Linux, no macOS e no Windows).",
+        "  • Aparece um endereço https://algo.trycloudflare.com: mande-o aos jogadores.",
         "  • Ele muda toda vez que o túnel é aberto.",
+        ...(temCodigo ? ["", "DESENVOLVIMENTO", "  • Com o npm run dev ligado: http://localhost:5173/?online"] : []),
         "",
-        "MESTRE",
-        ...(temMestre()
-            ? ["  • A mesa já tem mestre."]
-            : ["  • A mesa ainda NÃO tem mestre.", "  • Quem entrar primeiro NESTE computador será o mestre.", "  • Até lá, nenhum jogador entra."]),
-        "",
-        "SEGURANÇA",
-        "  • Os nomes existem só neste servidor.",
-        "  • Sem senha da mesa, qualquer um com o endereço entra.",
-        "  • Um nome que já está na mesa não entra de novo.",
-        "  • O mestre nunca entra por túnel ou pela rede.",
-        "  • Proxy próprio (nginx)? Ele precisa enviar X-Forwarded-For.",
-        "",
-        "SENHA DO MESTRE",
-        "  • Esqueceu a senha do MESTRE? Desligue o servidor (Ctrl+C) e rode:",
-        "      npm run mestre -- senha",
-        '  • Trocar o nome do mestre: npm run mestre -- nome "Novo nome"',
-        "  • Só ver quem é o mestre: npm run mestre",
-        "",
-        "DESENVOLVIMENTO",
-        "  • Com o Vite: http://127.0.0.1:5173/?online",
+        // O QUADRO FINAL: o link do mestre e o comando do túnel (a última coisa na tela).
+        "=".repeat(78),
+        "  PARA COMEÇAR",
+        `  Mestre, neste computador:   ${endereco}`,
+        `  Túnel, em OUTRO terminal:   ${comandoDoTunel}`,
+        "=".repeat(78),
         "",
     ];
     console.log(linhas.join("\n"));

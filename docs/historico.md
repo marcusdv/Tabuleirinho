@@ -2,6 +2,26 @@
 
 Tudo o que foi decidido e feito, **do mais novo para o mais antigo** (o topo VALE MAIS: onde um item diz "VALE MAIS que...", ele corrige os mais velhos). Moveu-se do `CLAUDE.md` em 15/11/2026, sem alterar o texto. Consultar ao mexer na área do item (use `grep -n palavra docs/historico.md`). Os itens A FAZER ficam no `TODO.md`.
 
+- **SENHA DO MESTRE OPCIONAL E TROCÁVEL PELO SITE; RELEASE AUTOMÁTICA (08/12/2026, pedidos do dono; VALE MAIS que "o MESTRE continua com senha própria",
+  a decisão do Claude que ficou para o dono confirmar).** O dono perguntou se a senha no 1º login do mestre foi combinada e escolheu a opção "senha opcional".
+  (1) `contas.ts`: o mestre pode nascer SEM senha (sal e hash vazios; `temSenha`); sem senha, entra só com o NOME, e continua só pelo computador do servidor;
+  `mudarSenha` põe, troca ou tira (nova vazia), pedindo a atual quando há uma, com trava de tentativas (`senha|<id>`). (2) `servidor.ts`: `POST /conta/senha` só no
+  computador do servidor (403 de fora); `/conta/eu` devolve `temSenha`; `/conta/situacao` devolve `mestreComSenha` só a quem está no computador do servidor; a
+  mensagem do terminal diz se o mestre tem senha. (3) Login (`ui/login.ts`): ao criar, "Senha do mestre (opcional)" e o "Repita" só aparece se algo foi digitado; o
+  mestre sem senha não vê o campo. (4) Aba Contas: o cartão "Senha do mestre" (`ui/senhaMestre.ts`; Pôr senha / Trocar senha / Tirar a senha, este com confirmação),
+  visível só à conta do mestre no computador do servidor. (5) RELEASE AUTOMÁTICA: `.github/workflows/pacote.yml` (GitHub Actions): ao PUBLICAR uma release, roda
+  `npm ci` + `npm run pacote` com `VERSAO=<tag>` (o empacotador tira o "v" e só aceita letras, números, ponto e hífen) e anexa o zip à release (`gh release upload
+  --clobber`). Testes: unidade (166, com um arquivo novo `contas-mestre-sem-senha.test.ts`); de ponta a ponta num servidor descartável (3798) com o site atual:
+  criar o mestre sem senha, pôr a senha pelo cartão, o login de outro navegador passa a pedi-la, tirar a senha, o campo some. O workflow NÃO foi rodado (só
+  roda no GitHub, depois do push).
+- **MENSAGEM DE ABERTURA DO SERVIDOR REVISADA (08/12/2026, pedido do dono: conferir as mensagens e terminar com o link do mestre e o comando do
+  cloudflared).** Corrigido: (1) "Mestre: abra… com a senha do mestre" na 1ª vez, quando ainda não há mestre (agora diz para criar a conta); (2) "Jogador: …ou o
+  IP deste computador", que NÃO funciona no padrão (o servidor só escuta 127.0.0.1): agora manda religar com HOST=0.0.0.0 e, ligado assim, lista os IPs da rede
+  (`enderecosNaRede`); (3) "um nome que já está na mesa" virou "já está ONLINE" (a regra de contas.ts); (4) o endereço do Vite só aparece para quem tem o
+  código, e com `localhost` (o 127.0.0.1:5173 não abre); (5) a porta ocupada explica como mudar a porta pelos iniciadores. Seções: SERVIDOR, MESTRE,
+  JOGADORES, SENHA DA MESA, TÚNEL (e DESENVOLVIMENTO), e por ÚLTIMO o quadro "PARA COMEÇAR" com o link do mestre e o comando do túnel. Saiu a seção
+  SEGURANÇA (o mestre só por este computador foi para MESTRE; o aviso do nginx fica em docs/contas-e-login.md). Conferido num servidor descartável (3798),
+  inclusive a porta ocupada; o caso HOST=0.0.0.0 não foi ligado.
 - **PACOTE PARA DISTRIBUIR, LEIA-ME, INICIADORES COM O SISTEMA NO NOME E README ENXUTO (08/12/2026, pedidos do dono).** (1) `npm run pacote`
   (`scripts/empacotar.ts`): build + `pacote-pronto/Tabuleirinho-<versão>.zip` (pasta `Tabuleirinho/` com LEIA-ME, iniciadores, `dist/`, `servidor/`, os arquivos
   de `src/` que o servidor importa (seguindo os `import`), `node_modules/ws` e um `package.json` enxuto; SEM `dados/`). O zip é escrito por `escreverZip`, separado

@@ -171,6 +171,34 @@
 #bolsa-jogadores #bolsa-limites input {
     height: 32px;
 }
+/* A SENHA DO MESTRE (08/12/2026): um campo por linha (rótulo em cima), no visual dos campos dos limites. */
+#bolsa-senha-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+}
+#bolsa-senha-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+#bolsa-senha-form label[hidden] {
+    display: none;
+}
+#bolsa-senha-form input {
+    height: 32px;
+    box-sizing: border-box;
+    padding: 0 8px;
+    background: #2f2f3a;
+    border: 1px solid #4a4a58;
+    border-radius: 6px;
+    color: inherit;
+    font: inherit;
+}
+#bolsa-senha-msg:empty {
+    display: none;
+}
 /* A LISTA: uma linha por conta, com o ROSTO (a inicial), o nome e "visto em..." embaixo, o papel e o botão Ações; as ações abertas vêm embaixo, na largura toda. */
 #bolsa-jogadores #bolsa-jogadores-lista {
     display: flex;
