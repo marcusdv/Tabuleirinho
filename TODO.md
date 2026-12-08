@@ -39,6 +39,9 @@ Itens A FAZER anotados a pedido do dono (o mais novo primeiro). Quando um item f
     - **A desenhar:** a barra aparecer só enquanto o mouse está sobre o token (`tabuleiro/tokens.ts`, `desenharBarras`; o balão de condições, com 0,4 s de tolerância, pode servir de modelo); o modelo de dados (um campo novo, com migração dos arquivos antigos: o que hoje é visível vira "Sempre"); a prévia das barras e a ajuda ("?") precisam acompanhar. Os testes do editor de status precisarão de ajuste. Ainda NÃO feito.
 
 ## Documentação e dicas
+- **A FAZER (07/12/2026, pedido do dono): REDEFINIR SENHAS na documentação final.** Já está na tela de login ("Esqueci minha senha"), no terminal ao ligar o servidor ("SENHAS") e em
+  `docs/contas-e-login.md`. Falta levar para a janela de Instruções do site e para o pacote que se distribui: lá o usuário roda `iniciar.sh`/`iniciar.bat`, e não `npm`; conferir
+  se o pacote leva o `package.json` (para `npm run mestre` funcionar) ou se a instrução deve ser `node servidor/mestre.ts senha` (e, no Windows, um `mestre.bat`).
 
 - **A FAZER (anotado a pedido do dono, 17/11/2026): PÁGINA DE DOCUMENTAÇÃO E DICAS (inclui o BACKUP).** Uma página (futura) com documentação e dicas de uso do Tabuleiro. **Tópico do backup para constar lá:**
     - **O que é:** o botão "⬇ Baixar backup da campanha" (aba Jogadores, só o mestre, só online) baixa um `.zip` com a pasta `dados/` inteira.
@@ -84,6 +87,7 @@ Itens A FAZER anotados a pedido do dono (o mais novo primeiro). Quando um item f
 
 ## Testes
 
+- **TESTE NOVO A RODAR (07/12/2026): `visao-servidor`** (a visão no escuro no servidor, os filtros do mestre, as PAREDES, as COLUNAS, a ÁREA VISÍVEL, as LUZES (2q a 2v; desde 07/12 os FOCOS DE LUZ: o jogador cria, só arrasta e apaga o próprio, 2r a 2r5), o desfazer/"restaurar" e o "resetar visão"; também rodar o `fog`, que perdeu o triângulo e, em 08/12, o deslizante da altura e o "Proporcional" (casos 4m e 4n reescritos; 4l usa o deslizante); ainda em 08/12, a caixinha "Fog neste mapa" virou os botões Ativar/Resetar/Remover fog (casos 1c2, 1d a 1f e 6a a 6c reescritos); sobe o próprio servidor na porta 3799, sem Vite; ~30 s). Escrito e NÃO rodado.
 - **TESTES A ATUALIZAR E RODAR (07/12/2026, 6ª e 7ª rodadas: sem dourado, notas, Morto ao chegar a 0):** atualizados e NÃO rodados: `area` e `condicoes-ordem` (a ordem nova da pilha:
   Desenho, Iniciativa, Área, Fog). AINDA A ATUALIZAR (esperam o dourado antigo): `area` (o chip ligado "fica dourado"), `bolsona-padrao` 3a e `desenho` (procura pixels amarelos). Sugestão de bateria:
   `npm run test:e2e -- notas area condicoes-ordem pastas-bolsa bolsa-abas` (~3 min). Falta um e2e do "Morto ao chegar a 0" (a regra tem teste de unidade: `mortoAoZerar.test.ts`).
@@ -100,7 +104,15 @@ Itens A FAZER anotados a pedido do dono (o mais novo primeiro). Quando um item f
 - **A conferir com o dono:** formulário ao criar/editar mapa com nome para o mestre e nome para os jogadores; cartão do mapa com menu de 3 pontinhos e botão direito (Editar, Excluir com confirmação); botão "convidar" (aparece no chat para entrar); mapas com grupos e favoritos (como tokens e fichas).
 
 ## Fog (névoa)
-- **A FAZER (fog, 18/11/2026): LUZ/VISÃO POR TOKEN.** O fog já existe (manual, só o mestre edita). Falta a luz/visão: tokens que revelam o fog em volta deles automaticamente.
+- **SISTEMA DE VISÃO (07/12/2026; decisões do dono no `BRAINSTORM.md`, "SISTEMA DE VISÃO"). AS 4 ETAPAS FEITAS** (área visível, paredes, colunas e LUZES DO MAPA no painel Visão, com Desfazer; a LUZ DO TOKEN no "Luz ▾" do botão direito).
+  A decidir/depois: luz forte e penumbra separadas (hoje o alcance é o total); um brilho desenhado em volta do token com luz (hoje só a visão mostra); a luz no MODO LOCAL não dá visão (não há jogadores).
+  Também a conferir: a cópia "Caverna (teste de visão)" ainda não vem com paredes prontas; desfazer a exclusão de um mapa não devolve o explorado nem as paredes; mudar o tamanho
+  do tabuleiro descarta a área visível na próxima pincelada (ela só vale no tamanho em que foi pintada).
+  (Texto antigo:) **ETAPA 1 FEITA** (visão noturna sem paredes + explorado; ver `docs/historico.md`).
+  **Faltam:** ETAPA 2, as LUZES (no token, pelo botão direito, temporária: dá visão ao dono do token e ao mestre; no MAPA, só o mestre põe, dá visão a todos); ETAPA 3, as PAREDES (linhas
+  desenhadas que cortam a linha de visão); ETAPA 4, a ÁREA REVELÁVEL (o pincel: fora da pintura não se vê e a borda bloqueia a linha de visão, como uma parede). Plano técnico: paredes e área
+  viram uma "máscara de bloqueio" e a visão sai em RAIOS a partir do token (src/visao.ts, o mesmo cálculo no servidor e no navegador). Depois: o "Caverna (teste de visão)" ganha paredes.
+  Também: a visão no MODO LOCAL (hoje só online: no local você é o mestre e vê tudo); desfazer a exclusão de um mapa não devolve o explorado dele.
 - **A DECIDIR (18/11/2026): o modo "Puxar"** (arrastar uma caixa) continua LISO; só o modo "Casa" usa casas inteiras. Decidir se o Puxar também deve preencher casas inteiras.
 
 ## Manutenção, segurança e código (18/11/2026)

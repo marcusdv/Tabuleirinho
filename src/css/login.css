@@ -124,3 +124,13 @@
 #login-esqueci summary {
     cursor: pointer;
 }
+#login-esqueci p {
+    margin: 6px 0 0;
+}
+#login-esqueci code {
+    color: #e8e8f0;
+    background: #2f2f3a;
+    border-radius: 4px;
+    padding: 0 4px;
+    white-space: nowrap;
+}

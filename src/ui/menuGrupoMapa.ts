@@ -2,11 +2,12 @@
 // PAINEL DE AÇÕES DOS TOKENS NO TABULEIRO (HTML): abre no clique direito, para UM token ou para VÁRIOS selecionados (pedido do dono, 17/11/2026). Só oferece o que TODOS os tokens
 // podem receber: se todos têm o status de uma ação (Dano, Cura...), a ação aparece. Clicar numa ação abre um CAMPO dentro do próprio painel (sem janela): digite um número ou dados
 // (ex.: 7, 2d6+3), veja a conta logo abaixo e aperte Enter. Com vários tokens os dados são rolados UMA vez (o mesmo total para todos). "Add condição" liga a condição escolhida em todos.
-// Um token só também ganha as "extras" (Adicionar à iniciativa, + Nova ação). O "Remover do tabuleiro" de vários continua no cartão de aviso EMBAIXO, como antes.
+// Um token só também ganha a LUZ ("Luz ▾", etapa 2 da visão, 07/12/2026: tocha, vela, magia Luz; só para quem edita o token) e as "extras" (Adicionar à iniciativa, + Nova ação). O "Remover do tabuleiro" de vários continua no cartão de aviso EMBAIXO, como antes.
 // Fecha com Esc, com um clique fora ou ao aplicar. Os nomes entram por textContent (nunca como HTML).
 // =====================================================================
 
 import { CONDICOES, urlDoIcone } from "../condicoes";
+import { criarListaDeLuz } from "./opcoesDeLuz";
 import { limitar } from "../coordenadas";
 import { formulaDosDados } from "../dados";
 import { acoesEmComum, estado, lerQuantia, rotuloDoStatus, statusDaAcao, type AcaoDaMesa, type Token } from "../estado";
@@ -16,6 +17,12 @@ export interface OpcoesMenuGrupoMapa {
     aoAplicar(acaoId: number, texto: string, tokens: Token[]): void;
     /** Escolheu uma condição: `ligar` = ligar em todos (se todos já a têm, desliga de todos). */
     aoCondicao(condicaoId: string, ligar: boolean, tokens: Token[]): void;
+    /** A LUZ do token (só para um token): quem pode acender, qual está acesa (metros; 0 = nenhuma) e o que fazer ao escolher (0 = apagar). */
+    luz?: {
+        podeUsar(token: Token): boolean;
+        atual(token: Token): number;
+        aoEscolher(token: Token, metros: number): void;
+    };
 }
 
 /** Um item a mais no fim do painel (só para um token: "Adicionar à iniciativa", "+ Nova ação"). */
@@ -145,6 +152,23 @@ export function criarMenuGrupoMapa(opcoes: OpcoesMenuGrupoMapa): MenuGrupoMapa {
      * A ORDEM (pedido do dono, 19/11/2026): o "Morto" SEMPRE em primeiro (acesso rápido), depois as condições LIGADAS (as escolhidas sobem), depois as outras, cada grupo na ordem da lista da mesa.
      * Ao ligar ou desligar uma condição a grade se reordena na hora.
      */
+    /** "Luz ▾": abre a lista de luzes logo abaixo (a acesa fica marcada; botões rápidos e um campo para outro valor); escolher acende e fecha o painel. */
+    function desenharLuzes(token: Token, luz: NonNullable<OpcoesMenuGrupoMapa["luz"]>): void {
+        const existente = menu.querySelector(".grade-luzes-grupo");
+        if (existente) return void existente.remove(); // (clicar de novo em "Luz ▾" fecha a lista)
+        const lista = criarListaDeLuz({
+            atual: luz.atual(token),
+            textoApagar: "Apagar a luz",
+            aoEscolher: (metros) => {
+                fechar();
+                luz.aoEscolher(token, metros);
+            },
+        });
+        menu.querySelector(".grade-condicoes-grupo")?.remove();
+        menu.append(lista);
+        caber();
+    }
+
     function desenharCondicoes(): void {
         const grade = document.createElement("div");
         grade.className = "grade-condicoes-grupo";
@@ -179,6 +203,7 @@ export function criarMenuGrupoMapa(opcoes: OpcoesMenuGrupoMapa): MenuGrupoMapa {
         }
         reordenar();
         menu.querySelector(".grade-condicoes-grupo")?.remove();
+        menu.querySelector(".grade-luzes-grupo")?.remove(); // (abrir as condições FECHA a lista de luzes, como a Luz fecha as condições: só uma aberta; bug apontado pelo dono, 08/12/2026)
         menu.append(grade);
         caber();
     }
@@ -205,6 +230,12 @@ export function criarMenuGrupoMapa(opcoes: OpcoesMenuGrupoMapa): MenuGrupoMapa {
                       ? "Este token não tem status para receber dano ou cura (precisa de uma ficha com a variável do status)."
                       : "Nenhuma ação vale para todos (algum não tem o status ou a ficha).";
                 itens.push(nada);
+            }
+            const luz = opcoes.luz;
+            const sozinho = alvos[0];
+            if (luz && alvos.length === 1 && sozinho && luz.podeUsar(sozinho)) {
+                const acesa = luz.atual(sozinho);
+                itens.push(botao(acesa > 0 ? `Luz: ${String(acesa).replace(".", ",")} m ▾` : "Luz ▾", () => desenharLuzes(sozinho, luz), "Acender ou apagar uma luz no token (tocha, vela, magia Luz): dura enquanto ele estiver no tabuleiro"));
             }
             itens.push(botao("Add condição ▾", () => desenharCondicoes(), alvos.length === 1 ? "Colocar ou tirar uma condição" : "Colocar uma condição em todos os selecionados"));
             for (const extra of extras) {

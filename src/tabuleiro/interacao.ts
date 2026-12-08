@@ -5,6 +5,7 @@
 //   - SETAS: movem a visão uma casa por toque (deslizando). Ao soltar um arrasto em movimento, a câmera ainda desliza um pouco (inércia).
 //   - SHIFT + esquerdo: PING. Um clique faz o ping comum; arrastar abre a RODA DE PINGS (ui/rodaPing.ts) e soltar faz o ping do lado apontado. Vale com qualquer ferramenta e sobre tokens.
 //   - BOTÃO DIREITO no vazio: abre o menu do mapa (Ping, Régua, Borracha e, para o mestre, os pincéis do fog); no meio de uma medida da régua, fixa um ponto.
+//     Com uma ferramenta de DESENHAR/PINTAR ligada (lápis, formas, área, fog, paredes, colunas...), ele LARGA a ferramenta e volta a Mover (pedido do dono, 07/12/2026).
 //   - SELEÇÃO: Ctrl + esquerdo arrastado no vazio desenha o retângulo que seleciona tokens; o esquerdo sozinho no vazio só tira a seleção.
 //   - Repassa o movimento do mouse e o soltar para os tokens (arrasto).
 //   - Com uma FERRAMENTA ligada (calibrar grade, régua, lápis, borracha, formas, áreas): o botão esquerdo é dela.
@@ -16,7 +17,7 @@
 // eventos. No stage, que cobre a tela toda, sempre recebemos.
 // =====================================================================
 
-import { Application, FederatedPointerEvent } from "pixi.js";
+import { Application, FederatedPointerEvent, type PointData } from "pixi.js";
 import type { FerramentaDeArrasto } from "./ferramenta";
 import type { Camera } from "./camera";
 import type { CamadaTokens } from "./tokens";
@@ -25,6 +26,8 @@ import { FATOR_INERCIA_PAN, MS_JANELA_VELOCIDADE_PAN, MS_SEGURAR_TOQUE, PX_TOLER
 export interface OpcoesInteracao {
     /** Clicou (com qualquer botão) num espaço vazio do tabuleiro. */
     aoClicarNoFundo(): void;
+    /** O CURSOR do mouse parado neste ponto da tela, sem ferramenta ligada (null = o normal). Ex.: a mãozinha do mestre sobre uma PORTA (08/12/2026). */
+    cursorNoPonto?(global: PointData): string | null;
     /** Um pan (arrastar a visão) começou. */
     aoIniciarPan(): void;
     /** O pan terminou (soltou o botão). */
@@ -37,6 +40,8 @@ export interface OpcoesInteracao {
     aoTerminarPing(ponto: { x: number; y: number }): void;
     /** Botão DIREITO apertado num espaço vazio do mapa (fora de uma medida da régua em andamento): abre o menu do mapa. `ponto` é em pixels da tela (do canvas). */
     aoClicarDireitoNoVazio(ponto: { x: number; y: number }): void;
+    /** OPCIONAL. Clique DIREITO com uma ferramenta ligada (fora de um arrasto): devolve true se ele foi usado para LARGAR a ferramenta (aí o menu do mapa não abre). */
+    aoClicarDireitoComFerramenta?(): boolean;
 }
 
 export function ativarInteracao(
@@ -188,6 +193,7 @@ export function ativarInteracao(
             if (direitoApertado) return;
             direitoApertado = true;
             if (fixarPonto()) return;
+            if (ferramentaLigada() && opcoes.aoClicarDireitoComFerramenta?.()) return; // (lápis, área, paredes...: o direito larga a ferramenta e o cursor volta ao normal)
             if (evento.target === app.stage) opcoes.aoClicarDireitoNoVazio({ x: evento.global.x, y: evento.global.y });
             return;
         }
@@ -234,6 +240,8 @@ export function ativarInteracao(
             return;
         }
         ferramentaLigada()?.passar?.(evento.global); // (sem botão apertado: a ferramenta de área mostra o "fantasma" junto ao cursor)
+        // Sem ferramenta e sem o espaço: o cursor pode mudar conforme o que está embaixo (a mãozinha do mestre sobre uma porta: tem o que abrir ou fechar).
+        if (!ferramentaLigada() && !espaco && opcoes.cursorNoPonto) app.stage.cursor = opcoes.cursorNoPonto(evento.global) ?? "default";
         tokens.arrastarPara(evento.global);
     });
 

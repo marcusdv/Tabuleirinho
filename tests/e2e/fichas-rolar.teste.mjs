@@ -41,6 +41,8 @@ const dado = Number(/\[(\d+)\]/.exec(c[0].detalhe)[1]);
 ok("2c) o total bate com o dado: dado + 3 + 3", Number(c[0].total) === dado + 6, `${dado} -> ${c[0].total}`);
 ok("2d) o autor do cartão é o jogador local ('Você')", c[0].autor === "Você");
 ok("2e) a janela da ficha continua aberta e avisa que rolou", (await p.locator("#editor-ficha").isVisible()) && /rolada/.test(await p.locator("#editor-ficha-aviso").textContent()));
+// O aviso é um TOAST DENTRO da área de texto (08/12/2026, pedido do dono: antes ficava no rodapé, ao lado dos botões), e está à vista logo depois de rolar.
+ok("2e2) o aviso aparece como toast dentro da área de texto (não no rodapé)", (await p.locator("#editor-ficha-area #editor-ficha-aviso").count()) === 1 && (await p.locator("#editor-ficha-rodape #editor-ficha-aviso").count()) === 0 && (await p.locator("#editor-ficha-aviso").isVisible()));
 ok("2f) o clique no nome NÃO tirou o foco do campo de texto", (await p.evaluate(() => document.activeElement?.id)) === "editor-ficha-texto");
 
 // ----- pelo item da lista

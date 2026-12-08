@@ -15,7 +15,7 @@ const servidor = spawn(process.execPath, ["servidor/servidor.ts"], { cwd: RAIZ, 
 const vite = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--port", "5198", "--strictPort", "--host", "127.0.0.1"], { cwd: RAIZ, env: { ...process.env, PORTA_SERVIDOR: "3798" } });
 let saida = "";
 for (const proc of [servidor, vite]) { proc.stdout.on("data", (x) => (saida += x)); proc.stderr.on("data", (x) => (saida += x)); }
-await new Promise((res, rej) => { const t = setInterval(() => { if (saida.includes("escutando") && /5198/.test(saida)) { clearInterval(t); res(); } }, 50); setTimeout(() => rej(new Error("o servidor ou o Vite não subiu: " + saida.slice(-300))), 25000); });
+await new Promise((res, rej) => { const t = setInterval(() => { if (/escutando|Ligado em/.test(saida) && /5198/.test(saida)) { clearInterval(t); res(); } }, 50); setTimeout(() => rej(new Error("o servidor ou o Vite não subiu: " + saida.slice(-300))), 25000); });
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const nav = await lancar();

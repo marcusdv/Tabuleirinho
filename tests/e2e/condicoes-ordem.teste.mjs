@@ -18,7 +18,9 @@ const clicar = async (nome) => { await p.locator(".grade-condicoes-grupo button"
 
 // ---------------------------------------------------------------- a pilha da esquerda tem ordem fixa
 ok("1) não existe mais o botão 'Reorganizar telas'", (await p.locator("#reorganizar-telas").count()) === 0);
-ok("2) os cabeçalhos das barras não são mais 'alças de arrastar' (só abrem e fecham)", (await p.locator("#pilha .alca-arrastar").count()) === 0 && (await p.getAttribute("#area .cabecalho", "title")) === "Clique para abrir ou fechar");
+ok("2) os cabeçalhos das barras não são mais 'alças de arrastar' (só abrem e fecham)", (await p.locator("#pilha .alca-arrastar").count()) === 0 && (await p.getAttribute("#area .cabecalho", "title")) === "Clique para fechar");
+await p.click(`#barra-paineis [data-painel="area"]`); // (08/12/2026: o painel fechado some da coluna; abre pelo ÍCONE do topo para tentar arrastá-lo)
+await p.waitForTimeout(450);
 const antes = await p.evaluate(() => [...document.querySelectorAll("#pilha > .caixa-pilha")].sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((c) => c.id).join(","));
 const cab = await p.locator("#area .cabecalho").boundingBox();
 await p.mouse.move(cab.x + 40, cab.y + 15);
@@ -27,7 +29,7 @@ await p.mouse.move(cab.x + 40, cab.y + 140, { steps: 6 }); // (tentar arrastar a
 await p.mouse.up();
 await p.waitForTimeout(300);
 const depois = await p.evaluate(() => [...document.querySelectorAll("#pilha > .caixa-pilha")].sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((c) => c.id).join(","));
-ok("3) arrastar uma barra NÃO troca a ordem (desenho, iniciativa, area, fog)", antes === "ferramentas-desenho,iniciativa,area,fog" && depois === antes, depois);
+ok("3) arrastar uma barra NÃO troca a ordem (desenho, iniciativa, area, fog, visao)", antes === "ferramentas-desenho,iniciativa,area,fog,visao" && depois === antes, depois);
 
 // ---------------------------------------------------------------- a grade de condições
 let q = await casa(3, 3);

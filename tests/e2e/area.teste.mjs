@@ -21,7 +21,7 @@ const ferramentaLigada = () => p.evaluate(() => document.querySelector('#area-fo
 
 // ---------------------------------------------------------------- o painel
 const ordem = await p.evaluate(() => [...document.querySelectorAll("#pilha > .caixa-pilha")].sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((c) => c.id));
-ok("1) a pilha da esquerda tem Desenho, Iniciativa, Área e Fog, nessa ordem (a Área é uma barra PRÓPRIA)", ordem.join(",") === "ferramentas-desenho,iniciativa,area,fog" && (await p.locator("#ferramentas-desenho #area-formas").count()) === 0, ordem.join(","));
+ok("1) a pilha da esquerda tem Desenho, Iniciativa, Área e Fog, nessa ordem (a Área é uma barra PRÓPRIA)", ordem.join(",") === "ferramentas-desenho,iniciativa,area,fog,visao" && (await p.locator("#ferramentas-desenho #area-formas").count()) === 0, ordem.join(","));
 ok("2) o painel tem as 5 formas", (await p.locator("#area-formas .botao-largo").count()) === 5);
 ok("3) o tamanho de abertura do cone é 4,5 m, e Limpar áreas começa desabilitado", (await p.inputValue("#area-metros")) === "4.5" && (await p.isDisabled("#area-limpar")));
 ok("3a) não há mais a dica de casas embaixo do alcance", (await p.locator("#area-casas").count()) === 0);

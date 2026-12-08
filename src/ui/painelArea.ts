@@ -68,7 +68,6 @@ export function criarPainelArea(opcoes: OpcoesPainelArea): PainelArea {
     const faixaTransparencia = pegar<HTMLInputElement>("area-transparencia");
     const valorTransparencia = pegar<HTMLOutputElement>("area-transparencia-valor");
     const previa = pegar<HTMLCanvasElement>("area-previa");
-    const dica = pegar("area-dica");
     const limpar = pegar<HTMLButtonElement>("area-limpar");
 
     // O que estava guardado: a forma e o tamanho de cada forma (conferidos: o armazenamento pode estar estragado).
@@ -191,7 +190,7 @@ export function criarPainelArea(opcoes: OpcoesPainelArea): PainelArea {
         desenharPrevia();
     }
 
-    /** Mostra o que depende da forma (título do tamanho, tamanhos prontos, dica e os botões). */
+    /** Mostra o que depende da forma (título do tamanho, tamanhos prontos e os botões). */
     function mostrarForma(): void {
         const dados = DADOS_DAS_FORMAS_DE_AREA[forma];
         titulo.textContent = dados.medida;
@@ -206,12 +205,7 @@ export function criarPainelArea(opcoes: OpcoesPainelArea): PainelArea {
                 return botao;
             }),
         );
-        dica.textContent = precisaDeDirecao(forma)
-            ? "Clique na origem e depois na direção (ou arraste e solte). Botão direito cancela."
-            : forma === "emanacao"
-              ? "Clique na criatura: o corpo do token sob o mouse define de onde ela sai."
-              : "Clique no centro (ou arraste para ajustar e solte). Botão direito cancela.";
-        if (forma === "emanacao") dica.textContent = "Clique num TOKEN: ele passa a emanar e a aura o acompanha. Clique numa casa vazia para uma emanação fixa.";
+        // (a DICA de como usar saiu do painel, pedido do dono, 08/12/2026: a explicação de cada forma fica na dica do mouse do botão dela)
         for (const [f, botao] of botoesDasFormas) {
             const escolhida = f === forma;
             botao.classList.toggle("ativo", escolhida && ligada);

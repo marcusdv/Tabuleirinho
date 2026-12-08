@@ -201,7 +201,7 @@ ok("K3) o botão voltou a ficar desativado", await p.locator("#desenho-apagar-tu
 await p.click("#desenho-alternar");
 await p.waitForTimeout(450); // (a animação de recolher)
 ok("L1) o painel recolhe (some a lista de ferramentas)", !(await p.locator("#lista-ferramentas").isVisible()));
-await p.click("#desenho-alternar");
+await p.click(`#barra-paineis [data-painel="ferramentas-desenho"]`); // (fechado, o painel some da coluna: abre pelo ÍCONE do topo, 08/12/2026)
 ok("L2) ...e expande de novo", await p.locator("#lista-ferramentas").isVisible());
 
 console.log("---");

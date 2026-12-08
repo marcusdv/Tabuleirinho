@@ -125,6 +125,8 @@
 }
 
 /* O LADRILHO de uma pasta: do tamanho de um token na grade, com o ícone grande, o nome e quantos itens tem dentro. */
+/* (08/12/2026, pedido do dono: o ícone ficava em alturas diferentes conforme o texto, porque "Pasta de cima" quebrava em duas linhas. Agora cada texto ocupa UMA
+   linha só, com "…": todos os ladrilhos têm o mesmo conteúdo, e o ícone fica sempre no mesmo lugar.) */
 .bolsa-pasta {
     list-style: none;
     display: flex;
@@ -147,6 +149,7 @@
     border-color: #5a5a68;
 }
 .bolsa-pasta-icone {
+    flex: none;
     font-size: 46px;
     line-height: 1.1;
 }
@@ -160,8 +163,13 @@
     white-space: nowrap;
 }
 .bolsa-pasta small {
+    max-width: 100%;
+    overflow: hidden;
     font-size: 11px;
     color: #8a8a99;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap; /* ("Pasta de cima" quebrava em duas linhas e empurrava o ícone) */
 }
 /* O ladrilho da PASTA DE CIMA (4º ajuste de 06/12/2026): o mesmo ladrilho, com a seta ⬆ do botão Voltar no canto do 📁. */
 .bolsa-pasta-acima .bolsa-pasta-icone {

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?><!-- Tabuleirinho: uma PORTA (o batente, a folha e a maçaneta), desenhada para o "Abrir porta" / "Fechar porta" do menu do mapa (08/12/2026) -->
+<svg width="800px" height="800px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M4 21H20" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+<path d="M6 21V4C6 3.4 6.4 3 7 3H17C17.6 3 18 3.4 18 4V21" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="14.5" cy="12.5" r="1.25" fill="#000000"/>
+</svg>

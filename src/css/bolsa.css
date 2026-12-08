@@ -188,10 +188,6 @@
 }
 
 /* Bolsa EXPANDIDA: cobre quase a tela toda; só uma margem separa dela o fundo do site. */
-/* Com a bolsa em TELA CHEIA, a barra "Dados" (que mora no pé da coluna da direita e sobe para o alto dela quando a bolsa sai da coluna) NÃO pode aparecer por cima da bolsa: era o botão solto no canto. */
-#chat.bolsa-aberta #dados {
-    visibility: hidden;
-}
 #chat.bolsa-aberta::before {
     content: "";
     position: fixed;

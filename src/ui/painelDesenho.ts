@@ -9,11 +9,14 @@ import { CHAVE_ALFA_DESENHO, CHAVE_COR_DESENHO, COR_INICIAL_DESENHO, CORES_FIXAS
 import { guardarPreferencia, lerPreferencia } from "./preferencias";
 import { estado } from "../estado";
 
-export type NomeFerramenta = "mover" | "regua" | "lapis" | "borracha" | "elipse" | "retangulo" | "triangulo" | "area" | "fog-cobrir" | "fog-revelar"; // (os dois "fog-" são os pincéis do painel do Fog)
+import type { ModoDaVisao } from "../tabuleiro/paredes";
+export type NomeFerramenta = "mover" | "regua" | "lapis" | "borracha" | "elipse" | "retangulo" | "triangulo" | "area" | "fog-cobrir" | "fog-revelar" | ModoDaVisao; // (+ as 5 do painel Visão: "area-pintar", "area-apagar", "parede", "coluna", "parede-apagar") // (os dois "fog-" são os pincéis do painel do Fog)
 
 export interface OpcoesPainelDesenho {
     /** O usuário escolheu uma ferramenta. */
     aoEscolher(ferramenta: NomeFerramenta): void;
+    /** OPCIONAL. Antes de o Esc voltar a Mover: devolve true se o Esc já foi USADO (ex.: terminou a linha de paredes em andamento) e a ferramenta deve continuar. */
+    aoEsc?(): boolean;
     /** O usuário escolheu uma cor (0xRRGGBB). */
     aoMudarCor(cor: number): void;
     /** Mudou o nível de transparência: a opacidade (0.1 a 1) das próximas pinturas. */
@@ -48,7 +51,7 @@ export function criarPainelDesenho(opcoes: OpcoesPainelDesenho): PainelDesenho {
 
     let atual: NomeFerramenta = "mover";
 
-    // --- Acesso rápido (abaixo do zoom): régua, lápis e borracha. Clicar na que já está ligada volta para "Mover". ---
+    // --- Acesso rápido (no topo, à direita dos ícones dos painéis; 08/12/2026): régua, lápis e borracha. Clicar na que já está ligada volta para "Mover". ---
     const atalhos = Array.from(document.querySelectorAll<HTMLButtonElement>("#atalhos-rapidos button[data-atalho]"));
     for (const atalho of atalhos) {
         atalho.addEventListener("click", () => {
@@ -63,7 +66,7 @@ export function criarPainelDesenho(opcoes: OpcoesPainelDesenho): PainelDesenho {
     }
     // Esc volta para "Mover" (só se outra ferramenta estiver ligada).
     document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && atual !== "mover") opcoes.aoEscolher("mover");
+        if (e.key === "Escape" && atual !== "mover" && !opcoes.aoEsc?.()) opcoes.aoEscolher("mover");
     });
 
     // --- Cores: pilha das ÚLTIMAS usadas + branco e preto fixos + seletor livre ---

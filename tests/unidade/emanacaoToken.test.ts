@@ -41,20 +41,25 @@ test("editarToken: liga, muda e desliga a emanação; um valor inválido (que pa
     assert.equal(editarToken(60, { emanacao: null })?.emanacao, null);
 });
 
-test("as PEÇAS copiam a emanação do modelo (ao nascer e quando o modelo é editado) e a DUPLICATA também leva", () => {
+test("a emanação é de CADA token (08/12/2026): a peça nasce sem a do modelo, editar o modelo não muda as peças, e pôr numa peça não muda a outra; a DUPLICATA leva", () => {
     estado.tokens.length = 0;
     estado.colunas = 20;
     estado.linhas = 20;
     receberToken(modelo(70, { emanacao: AURA }));
     const peca = montarPeca(70, 3, 3);
     assert.ok(peca);
-    assert.deepEqual(peca.emanacao, AURA);
-    assert.notEqual(peca.emanacao, estado.tokens.find((t) => t.id === 70)?.emanacao, "é uma cópia, não o mesmo objeto");
+    assert.equal(peca.emanacao, null, "a peça nova nasce sem aura");
     receberToken(peca);
-    editarToken(70, { emanacao: { ...AURA, casas: 4 } });
-    assert.equal(estado.tokens.find((t) => t.id === peca.id)?.emanacao?.casas, 4, "editar o modelo atualiza a peça");
-    editarToken(70, { emanacao: null });
-    assert.equal(estado.tokens.find((t) => t.id === peca.id)?.emanacao, null, "desligar no modelo desliga na peça");
+    const outra = montarPeca(70, 6, 6);
+    assert.ok(outra);
+    receberToken(outra);
+    editarToken(peca.id, { emanacao: { ...AURA, casas: 4 } });
+    assert.equal(estado.tokens.find((t) => t.id === peca.id)?.emanacao?.casas, 4, "a peça clicada emana");
+    assert.equal(estado.tokens.find((t) => t.id === outra.id)?.emanacao, null, "a OUTRA peça do mesmo modelo não (o bug dos dois goblins)");
+    assert.deepEqual(estado.tokens.find((t) => t.id === 70)?.emanacao, AURA, "o modelo não muda");
+    editarToken(70, { emanacao: null, nome: "Goblin" });
+    assert.equal(estado.tokens.find((t) => t.id === peca.id)?.emanacao?.casas, 4, "editar o modelo não tira a aura da peça");
+    assert.equal(estado.tokens.find((t) => t.id === peca.id)?.nome, "Goblin", "(o resto do visual continua vindo do modelo)");
     const copia = montarDuplicata(modelo(71, { emanacao: AURA }));
     assert.deepEqual(copia?.emanacao, AURA);
 });

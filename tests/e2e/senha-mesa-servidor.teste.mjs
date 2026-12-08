@@ -16,7 +16,7 @@ const proc = spawn(process.execPath, ["servidor/servidor.ts"], { cwd: RAIZ, env:
 let saida = "";
 proc.stdout.on("data", (d) => (saida += d));
 proc.stderr.on("data", (d) => (saida += d));
-await new Promise((r) => { const t = setInterval(() => { if (saida.includes("escutando")) { clearInterval(t); r(); } }, 30); setTimeout(() => { clearInterval(t); r(); }, 10000); });
+await new Promise((r) => { const t = setInterval(() => { if (/escutando|Ligado em/.test(saida)) { clearInterval(t); r(); } }, 30); setTimeout(() => { clearInterval(t); r(); }, 10000); });
 
 /** Entra e devolve o primeiro evento importante (estado_inicial ou erro). */
 function entrar(consulta, deFora) {

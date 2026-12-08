@@ -1,12 +1,13 @@
 // =====================================================================
 // MENU DO BOTÃO DIREITO no espaço vazio do mapa (HTML em index.html, `#menu-mapa`): Lápis, Borracha, Ping (com um submenu com os outros tipos: Sumiu, Perigo, Avançar, Ajuda, Agrupar, Alvo...),
-// ÁREA (com um submenu: as 5 formas e as áreas rápidas, como Bola de Fogo), Régua (de todos), "Limpar áreas" e, só para o mestre, os pincéis do fog.
+// ÁREA (com um submenu: as 5 formas e as áreas rápidas, como Bola de Fogo), Régua (de todos), FOCO DE LUZ (com um submenu: os alcances prontos e um campo "Outro"),
+// "Limpar áreas" e, só para o mestre, os pincéis do fog.
 // Clicar no item Ping, e não numa das formas do submenu, faz o ping COMUM; clicar no item Área liga a ferramenta com a última forma.
 // Abre junto ao cursor; fecha ao clicar fora, com Esc, ao perder o foco da janela ou ao escolher um item. Quem decide o que cada item faz é o main.ts (callbacks).
 // O servidor é quem decide de verdade (o ping e a régua só chegam a quem pode ver; os pincéis do fog só o mestre usa): os itens do mestre só são escondidos aqui (classe `so-mestre`).
 // =====================================================================
 
-import { AREAS_RAPIDAS, DADOS_DAS_FORMAS_DE_AREA, DADOS_DAS_FORMAS_DE_PING, FORMAS_DE_AREA, FORMAS_ESPECIAIS_DE_PING } from "../config";
+import { AREAS_RAPIDAS, DADOS_DAS_FORMAS_DE_AREA, DADOS_DAS_FORMAS_DE_PING, FORMAS_DE_AREA, FORMAS_ESPECIAIS_DE_PING, LUZES_DO_TOKEN, MAX_METROS_DE_LUZ, METROS_DO_FOCO } from "../config";
 import { metrosParaCasas, type FormaDeArea } from "../areas";
 import type { FormaDePing } from "../protocolo";
 import { criarIconeDePing } from "./iconePing";
@@ -21,6 +22,8 @@ export interface OpcoesMenuMapa {
     aoEscolherArea(forma: FormaDeArea | null, casas: number | null): void;
     /** Escolheu "Limpar áreas". */
     aoLimparAreas(): void;
+    /** Escolheu "Foco de luz": criar um foco no ponto (em casas, com fração) com o alcance em metros (o item: 9 m; o submenu: o escolhido ou o digitado). */
+    aoCriarFoco(col: number, row: number, metros: number): void;
     /** Há áreas no mapa que esta pessoa pode apagar? (sem elas, "Limpar áreas" fica desabilitado) */
     haAreasParaLimpar(): boolean;
     /** O tamanho guardado de uma forma de área, em texto ("4,5 m"): aparece no item do submenu. */
@@ -35,6 +38,8 @@ export interface ItemSobOPonto {
     dica?: string;
     /** A classe do ícone SVG da forma (ex.: "icone-cone"). */
     icone: string;
+    /** Sem o ✕ vermelho no ícone (o item não REMOVE nada: ex.: "Abrir porta"). */
+    semX?: boolean;
     aoClicar(): void;
 }
 
@@ -99,6 +104,42 @@ export function criarMenuMapa(opcoes: OpcoesMenuMapa): MenuMapa {
         );
     }
 
+    // O submenu do FOCO DE LUZ: um item por alcance pronto (como as luzes do token) e, no fim, o campo "Outro" (metros digitados + Ok; Enter também vale).
+    const extrasDoFoco = extrasDe(grupoDo("foco-luz"));
+    for (const luz of LUZES_DO_TOKEN) extrasDoFoco.append(criarItem(`foco-luz:${luz.metros}`, iconeSvg("icone-circulo"), luz.nome, `Foco de luz de ${comVirgula(luz.metros)} m`, `${comVirgula(luz.metros)} m`));
+    const linhaOutro = document.createElement("div");
+    linhaOutro.className = "menu-mapa-luz-outro";
+    const campoOutro = document.createElement("input");
+    campoOutro.type = "number";
+    campoOutro.min = "0.5";
+    campoOutro.max = String(MAX_METROS_DE_LUZ);
+    campoOutro.step = "0.5";
+    campoOutro.placeholder = "Outro";
+    campoOutro.setAttribute("aria-label", "Outro alcance do foco, em metros");
+    const unidade = document.createElement("span");
+    unidade.textContent = "m";
+    const okOutro = document.createElement("button");
+    okOutro.type = "button";
+    okOutro.textContent = "Ok";
+    okOutro.title = `Pôr o foco com este alcance (de 0,5 a ${MAX_METROS_DE_LUZ} m)`;
+    linhaOutro.append(campoOutro, unidade, okOutro);
+    extrasDoFoco.append(linhaOutro);
+    const focoDigitado = (): void => {
+        const metros = Math.round(Number(campoOutro.value.replace(",", ".")) * 2) / 2; // (de meio em meio metro)
+        if (!(metros >= 0.5 && metros <= MAX_METROS_DE_LUZ)) {
+            campoOutro.setCustomValidity(`De 0,5 a ${MAX_METROS_DE_LUZ} m`);
+            campoOutro.reportValidity();
+            return;
+        }
+        fechar();
+        opcoes.aoCriarFoco(ponto.col, ponto.row, metros);
+    };
+    campoOutro.addEventListener("input", () => campoOutro.setCustomValidity(""));
+    campoOutro.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") focoDigitado();
+    });
+    okOutro.addEventListener("click", focoDigitado);
+
     const itens = [...menu.querySelectorAll<HTMLButtonElement>("button[data-acao]")];
     const sobEl = menu.querySelector<HTMLElement>("#menu-mapa-sob") as HTMLElement; // (os itens "Remover área / emanação": refeitos a cada abertura)
     let ponto = { col: 0, row: 0 };
@@ -118,6 +159,8 @@ export function criarMenuMapa(opcoes: OpcoesMenuMapa): MenuMapa {
                 const [, forma, casas] = acao.split(":");
                 opcoes.aoEscolherArea(forma as FormaDeArea, casas === undefined ? null : Number(casas));
             } else if (acao === "area-limpar") opcoes.aoLimparAreas();
+            else if (acao === "foco-luz") opcoes.aoCriarFoco(ponto.col, ponto.row, METROS_DO_FOCO);
+            else if (acao.startsWith("foco-luz:")) opcoes.aoCriarFoco(ponto.col, ponto.row, Number(acao.slice(9)));
             else opcoes.aoEscolher(acao as NomeFerramenta);
         });
     }
@@ -135,6 +178,7 @@ export function criarMenuMapa(opcoes: OpcoesMenuMapa): MenuMapa {
         if (menu.hidden) return;
         if (e.key === "Escape") return fechar();
         if (!menu.contains(document.activeElement)) return;
+        if (document.activeElement === campoOutro) return; // (digitando o alcance: as setas mudam o número, não andam pelo menu)
         const principais = [...itens, ...sobEl.querySelectorAll<HTMLButtonElement>("button")].filter((i) => !i.disabled && i.offsetParent !== null && !i.closest(".menu-mapa-extras"));
         const atual = document.activeElement as HTMLButtonElement;
         const grupoAtual = atual.closest<HTMLElement>(".menu-mapa-grupo");
@@ -176,6 +220,8 @@ export function criarMenuMapa(opcoes: OpcoesMenuMapa): MenuMapa {
         fechar,
         abrir(x, y, col, row, sob = []) {
             ponto = { col, row };
+            campoOutro.value = "";
+            campoOutro.setCustomValidity("");
             // Os itens do PONTO: um traço e um botão por área (ou emanação) embaixo do cursor, com o símbolo da forma e um ✕ vermelho. (O texto entra como TEXTO.)
             sobEl.replaceChildren(
                 ...(sob.length > 0 ? [Object.assign(document.createElement("div"), { className: "menu-mapa-separador" })] : []),
@@ -184,6 +230,7 @@ export function criarMenuMapa(opcoes: OpcoesMenuMapa): MenuMapa {
                         const caixa = document.createElement("span");
                         caixa.className = "extra-icone";
                         caixa.append(iconeSvg(item.icone));
+                        if (item.semX) return caixa;
                         const x = document.createElement("span");
                         x.className = "extra-x";
                         x.textContent = "✕";
@@ -202,7 +249,7 @@ export function criarMenuMapa(opcoes: OpcoesMenuMapa): MenuMapa {
             for (const item of itens) {
                 if (!item.dataset.acao?.startsWith("fog-")) continue;
                 item.disabled = !fogLigado;
-                item.title = fogLigado ? (item.dataset.acao === "fog-revelar" ? "Borracha de fog: pinta para REVELAR o mapa" : "Pincel de fog: pinta para COBRIR o mapa de novo") : "Ligue o fog neste mapa (barra Fog) para usar este pincel";
+                item.title = fogLigado ? (item.dataset.acao === "fog-revelar" ? "Borracha de fog: pinta para REVELAR o mapa" : "Pincel de fog: pinta para COBRIR o mapa de novo") : "Ative o fog deste mapa (painel Fog) para usar este pincel";
             }
             // "Limpar áreas" só vale se há áreas que esta pessoa pode apagar; as 5 formas mostram o tamanho que ficou guardado.
             const limpar = itens.find((i) => i.dataset.acao === "area-limpar") as HTMLButtonElement;

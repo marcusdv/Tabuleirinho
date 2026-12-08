@@ -5,13 +5,16 @@
 // =====================================================================
 
 import { WebSocket } from "ws";
-import { buscarToken, todosOsValoresDasFichas, valoresDaFichaComoObjeto, estado, pastaEAcima, type Desenho, type Ficha, type Mensagem, type Pasta, type Token } from "../src/estado.ts";
+import { buscarToken, todosOsValoresDasFichas, valoresDaFichaComoObjeto, estado, pastaEAcima, visaoNoturnaEmMetros, type Desenho, type Ficha, type Mensagem, type Pasta, type Token } from "../src/estado.ts";
+import { fonteDaLuz, fonteDoToken, mascaraDeVisao, poligonoDeVisao, somarAoExplorado, vistoEm, type FonteDeVisao } from "../src/visao.ts";
+import { exploradoDe, exploradoDosJogadores, somarVisaoAoExplorado } from "./explorado.ts";
+import { bloqueioDoMapa, esquecerLuzesOrfas, luzDoToken, luzesDoMapa, luzesDosTokensPara, paredesParaEnviar, versaoDasParedes } from "./paredes.ts";
 import { MAX_MENSAGENS_CHAT } from "../src/config.ts";
 import type { ValorDeStatus } from "../src/estado.ts";
 import { estaBanido, nivelNaPasta, podeEditar, podeExcluir, podeLer, temPoderDeMestre, type NivelEfetivo } from "../src/permissoes.ts";
 import { desenhosDoMapa } from "./desenhos.ts";
 import { algumFogAtivo, fogDoMapa, sobOFog } from "./fog.ts";
-import { mascaraParaTexto, type TracoDeFog } from "../src/fog.ts";
+import { mascaraParaTexto, novaMascara, type TracoDeFog } from "../src/fog.ts";
 import { nivelDoUsuario, permissoes } from "./acesso.ts";
 import { type RegistroDeMapa, type ResumoDaConta } from "../src/protocolo.ts";
 import { listaDeContas } from "./contas.ts";
@@ -150,13 +153,145 @@ export function avisarMapaDe(c: Conexao, comTamanho = true): void {
 // mestre vê tudo. As peças do próprio jogador e as que o mestre liberou para ele continuam visíveis, e ele sempre vê os desenhos que ele mesmo fez.
 // ---------------------------------------------------------------------
 
-/** A PEÇA está escondida de `c` pelo fog? (o centro dela sob o fog ligado do mapa dela; vale para TODAS as peças, até as do próprio jogador: pedido do dono, 18/11/2026) */
+/**
+ * A PEÇA está escondida de `c` pelo fog? O centro dela está sob o fog ligado do mapa dela E fora da VISÃO NO ESCURO de `c` (vale para TODAS as peças, até as do próprio jogador:
+ * pedido do dono, 18/11/2026; a visão noturna, desde 07/12/2026). Um token do próprio jogador que ENXERGA no escuro sempre se vê (está no centro da própria visão), mesmo que a
+ * visão guardada ainda seja a de antes do movimento (ela é refeita logo depois do pedido, em `reconciliarPecas`).
+ */
 export function pecaOcultaPelaFog(c: Conexao, token: Token): boolean {
     if (c.mestre || token.copiaDe === null || token.guardado || !algumFogAtivo()) return false;
-    return sobOFog(token.mapa, token.col + token.size / 2, token.row + token.size / 2);
+    const x = token.col + token.size / 2;
+    const y = token.row + token.size / 2;
+    if (!sobOFog(token.mapa, x, y)) return false;
+    if (vistoPor(c, token.mapa, x, y)) return false;
+    return !(visaoNoturnaEmMetros(token) > 0 && podeNoToken(c, token, "editar")); // (o próprio token que enxerga no escuro)
 }
-/** Este ponto (em casas) do mapa está escondido de `c` pelo fog? (o mestre vê tudo) Usado pelo ping e pela régua dos outros. */
-export const pontoOcultoPara = (c: Conexao, mapa: string | null, col: number, row: number): boolean => !c.mestre && algumFogAtivo() && sobOFog(mapa, col, row);
+/** Este ponto (em casas) do mapa está escondido de `c` pelo fog? (o mestre vê tudo; a visão no escuro de `c` também revela) Usado pelo ping e pela régua dos outros. */
+export const pontoOcultoPara = (c: Conexao, mapa: string | null, col: number, row: number): boolean => !c.mestre && algumFogAtivo() && sobOFog(mapa, col, row) && !vistoPor(c, mapa, col, row);
+
+// ---------------------------------------------------------------------
+// VISÃO NO ESCURO de cada jogador (sistema de visão, ETAPA 1, 07/12/2026; o cálculo é o de src/visao.ts). Cada jogador vê no escuro só o que os tokens DELE veem: as peças do
+// mapa em que ele está das quais ele é DONO ou EDITOR (quem só LÊ um token não ganha a visão dele) e cuja ficha tem `VISAO_NOTURNA::`. O mestre vê tudo.
+// ---------------------------------------------------------------------
+/** O ponto está dentro da visão de `c`? (a visão guardada; só vale no mapa dela) */
+function vistoPor(c: Conexao, mapa: string | null, col: number, row: number): boolean {
+    return c.visao !== null && c.visao.mapa === mapa && vistoEm(c.visao.mascara, col, row);
+}
+/**
+ * As FONTES DE VISÃO de `c` no mapa: os tokens dele (dono ou editor) que enxergam no escuro OU têm LUZ (a luz do token dá visão ao dono dele: vale o maior dos dois alcances),
+ * e as LUZES DO MAPA (dão visão a todos os jogadores). Paredes, colunas e área cortam todas elas do mesmo jeito.
+ */
+function fontesDe(c: Conexao, mapa: string | null): FonteDeVisao[] {
+    const fontes: FonteDeVisao[] = [];
+    for (const t of estado.tokens) {
+        if (t.copiaDe === null || t.guardado || t.mapa !== mapa) continue;
+        const metros = Math.max(visaoNoturnaEmMetros(t), luzDoToken(t.id));
+        if (metros <= 0 || !podeNoToken(c, t, "editar")) continue;
+        const f = fonteDoToken(t, metros);
+        if (f) fontes.push(f);
+    }
+    for (const luz of luzesDoMapa(mapa)) fontes.push(fonteDaLuz(luz));
+    return fontes;
+}
+/** A peça ainda está no tabuleiro? (as luzes dos tokens só valem enquanto ela estiver) */
+function pecaNoTabuleiro(id: number): boolean {
+    const t = buscarToken(id);
+    return !!t && t.copiaDe !== null && !t.guardado;
+}
+/** Manda a `c` as LUZES DOS TOKENS que ela pode editar (o mestre recebe todas): o menu do token mostra qual está acesa. */
+export function enviarLuzesDosTokensDe(c: Conexao): void {
+    if (!c.jogador || c.ws.readyState !== WebSocket.OPEN) return;
+    enviar(c.ws, {
+        tipo: "luzes_dos_tokens",
+        luzes: luzesDosTokensPara((id) => {
+            const t = buscarToken(id);
+            return !!t && (c.mestre || podeNoToken(c, t, "editar"));
+        }),
+    });
+}
+/** Manda a `c` os FOCOS DE LUZ do mapa em que ela está (todos recebem: a luz se vê; quem o criou o arrasta). */
+export function enviarFocosDe(c: Conexao): void {
+    if (!c.jogador || c.ws.readyState !== WebSocket.OPEN) return;
+    enviar(c.ws, { tipo: "focos_de_luz", focos: [...luzesDoMapa(mapaDaConexao(c))] });
+}
+/** Os focos do mapa `id` mudaram: todos que estão nele recebem a lista nova. */
+export function avisarFocosDoMapa(id: string | null): void {
+    for (const c of conexoes) if (mapaDaConexao(c) === id) enviarFocosDe(c);
+}
+export function avisarLuzesDosTokens(): void {
+    for (const c of conexoes) enviarLuzesDosTokensDe(c);
+}
+/**
+ * Refaz a VISÃO de `c` (chamada antes de decidir o que ele vê: ao entrar, ao trocar de mapa e depois de cada pedido). Devolve true se ela MUDOU (as fontes, o mapa ou o fog):
+ * aí quem chama manda a visão nova ao navegador. Junta o que ele vê agora ao EXPLORADO dele (dados/explorado.json).
+ */
+export function atualizarVisaoDe(c: Conexao): boolean {
+    const mapa = c.mestre || !c.jogador ? null : mapaDaConexao(c);
+    const f = c.mestre || !c.jogador ? undefined : fogDoMapa(mapa);
+    if (!f || !f.ativo) {
+        const mudou = c.visao !== null;
+        c.visao = null;
+        c.exploradoEnviado = null;
+        return mudou;
+    }
+    const fontes = fontesDe(c, mapa);
+    // (a chave junta o mapa, o tamanho, as fontes e a VERSÃO das paredes: mudar uma parede ou a área visível também refaz a visão)
+    const chave = `${mapa ?? "_"}|${f.mascara.colunas}x${f.mascara.linhas}|p${versaoDasParedes()}|${fontes.map((x) => `${x.x},${x.y},${x.raio},${x.lado ?? 0}`).join(";")}`;
+    if (c.visao && c.visao.chave === chave) return false;
+    const bloqueio = bloqueioDoMapa(mapa);
+    const mascara = mascaraDeVisao(f.mascara.colunas, f.mascara.linhas, fontes, bloqueio); // (as paredes e a área visível cortam a linha de visão)
+    // O POLÍGONO de cada fonte (08/12/2026): o navegador desenha com ele a borda da luz RETA; a máscara continua decidindo o que se vê.
+    const poligonos = fontes.map((fonte) => poligonoDeVisao(fonte, f.mascara.colunas, f.mascara.linhas, bloqueio));
+    c.visao = { mapa, chave, fontes, mascara, poligonos };
+    somarVisaoAoExplorado(c.usuario, mapa, mascara);
+    return true;
+}
+/**
+ * Manda a `c` a visão dele: a máscara PRONTA do que ele vê (desde as paredes, 07/12/2026: antes iam as fontes e o navegador refazia a conta, mas aí ele precisaria das
+ * paredes, e elas contariam ao jogador onde há salas escondidas) e, na 1ª vez neste mapa, o EXPLORADO inteiro (depois o navegador soma sozinho).
+ */
+export function enviarVisaoDe(c: Conexao): void {
+    if (!c.visao || c.ws.readyState !== WebSocket.OPEN) return;
+    const { mapa, mascara, poligonos } = c.visao;
+    const marca = `${mapa ?? "_"}|${mascara.colunas}x${mascara.linhas}`;
+    const explorado = c.exploradoEnviado === marca ? undefined : mascaraParaTexto(exploradoDe(c.usuario, mapa, mascara.colunas, mascara.linhas));
+    c.exploradoEnviado = marca;
+    enviar(c.ws, { tipo: "visao_definida", colunas: mascara.colunas, linhas: mascara.linhas, vista: mascaraParaTexto(mascara), poligonos, ...(explorado !== undefined && { explorado }) });
+}
+/**
+ * OS FILTROS DO MESTRE (pedido do dono, 07/12/2026): o mestre vê tudo, mas sob o fog ele enxerga em camadas o que os JOGADORES VEEM AGORA (a soma das visões dos
+ * jogadores conectados no mapa dele) e o que eles JÁ EXPLORARAM (a soma do explorado de todos os jogadores nesse mapa, também de quem saiu). Manda as FONTES (o navegador
+ * refaz a máscara com o mesmo código, como na visão do jogador) e, na 1ª vez em cada mapa, o explorado inteiro; depois o navegador do mestre soma sozinho o que eles veem.
+ * Só reenvia quando muda. Só informa: não muda nada do que cada jogador recebe.
+ */
+export function atualizarVisaoDoMestre(c: Conexao): void {
+    if (!c.mestre || !c.jogador || c.ws.readyState !== WebSocket.OPEN) return;
+    const mapa = mapaDaConexao(c);
+    const f = fogDoMapa(mapa);
+    if (!f || !f.ativo) return; // (sem fog, a camada do fog nem aparece: nada a mandar; ao ligar o fog, a marca abaixo muda e tudo é mandado)
+    const { colunas, linhas } = f.mascara;
+    // A SOMA do que cada jogador conectado neste mapa vê agora (as máscaras já prontas, com as paredes). A assinatura junta as chaves das visões deles: só reenvia se alguma mudou.
+    const vista = novaMascara(colunas, linhas, false);
+    const chaves: string[] = [];
+    const poligonos: number[][] = []; // (os polígonos de visão de todos eles: a borda reta do que eles veem)
+    for (const outro of conexoes) {
+        if (outro.mestre || !outro.visao || outro.visao.mapa !== mapa || outro.visao.mascara.colunas !== colunas || outro.visao.mascara.linhas !== linhas) continue;
+        somarAoExplorado(vista, outro.visao.mascara);
+        poligonos.push(...outro.visao.poligonos);
+        if (outro.visao.fontes.length > 0) chaves.push(outro.visao.chave);
+    }
+    const marca = `${mapa ?? "_"}|${colunas}x${linhas}`;
+    const assinatura = `${marca}|${[...new Set(chaves)].sort().join("#")}`;
+    if (assinatura === c.visaoDosJogadoresEnviada) return;
+    c.visaoDosJogadoresEnviada = assinatura;
+    const explorado = c.exploradoDosJogadoresEnviado === marca ? undefined : mascaraParaTexto(exploradoDosJogadores(mapa, colunas, linhas));
+    c.exploradoDosJogadoresEnviado = marca;
+    enviar(c.ws, { tipo: "visao_dos_jogadores", colunas, linhas, vista: mascaraParaTexto(vista), poligonos, ...(explorado !== undefined && { explorado }) });
+}
+/** Refaz os filtros de TODOS os mestres conectados (depois que a visão de algum jogador pode ter mudado, ou quando alguém sai da mesa). */
+export function atualizarVisaoDosMestres(): void {
+    for (const c of conexoes) atualizarVisaoDoMestre(c);
+}
 /** O ponto "representativo" de um desenho, em casas (as coordenadas dos desenhos já são em casas): o centro da forma, ou o 1º ponto do traço. */
 function pontoDoDesenho(d: Desenho): { col: number; row: number } {
     if (d.tipo === "livre") return { col: d.pontos[0]?.x ?? 0, row: d.pontos[0]?.y ?? 0 };
@@ -167,7 +302,7 @@ function pontoDoDesenho(d: Desenho): { col: number; row: number } {
 export function desenhoOcultoPara(c: Conexao, d: Desenho, mapa: string | null): boolean {
     if (c.mestre || d.autor === c.usuario || !algumFogAtivo()) return false;
     const p = pontoDoDesenho(d);
-    return sobOFog(mapa, p.col, p.row);
+    return sobOFog(mapa, p.col, p.row) && !vistoPor(c, mapa, p.col, p.row);
 }
 export const desenhosVisiveisPara = (c: Conexao, mapa: string | null): Desenho[] => desenhosDoMapa(mapa).filter((d) => !desenhoOcultoPara(c, d, mapa));
 /** Reenvia a lista de desenhos a um jogador SÓ se o que o fog deixa ver mudou desde a última vez (pintar o fog muitas vezes por segundo não pode reenviar tudo a cada pincelada). */
@@ -179,9 +314,21 @@ function atualizarDesenhosDoJogador(c: Conexao, mapa: string | null): void {
     enviar(c.ws, { tipo: "desenhos_definidos", desenhos: visiveis });
 }
 
+/** Só ao MESTRE: as paredes e a área visível do mapa em que ele está (os jogadores nunca as recebem). */
+export function enviarParedesDe(c: Conexao): void {
+    if (!c.mestre || !c.jogador || c.ws.readyState !== WebSocket.OPEN) return;
+    enviar(c.ws, { tipo: "paredes_definidas", ...paredesParaEnviar(mapaDaConexao(c)) });
+}
+/** As paredes ou a área do mapa `id` mudaram: os MESTRES nele recebem a lista nova (a visão dos jogadores é refeita na reconciliação, pela versão das paredes). */
+export function avisarParedesDoMapa(id: string | null, exceto?: Conexao): void {
+    for (const c of conexoes) if (c !== exceto && c.mestre && mapaDaConexao(c) === id) enviarParedesDe(c);
+}
 /** Manda a `c` o fog do mapa em que ele está (a máscara inteira; sem fog, só `ativo: false`). */
 export function enviarFogDe(c: Conexao): void {
     if (!c.jogador || c.ws.readyState !== WebSocket.OPEN) return;
+    if (c.mestre) enviarParedesDe(c); // (o MESTRE também recebe as paredes e a área visível do mapa: só ele as vê e edita)
+    enviarLuzesDosTokensDe(c); // (as luzes dos tokens que ele pode editar: o menu do token mostra a acesa)
+    enviarFocosDe(c); // (os focos de luz do mapa: todos veem)
     const f = fogDoMapa(mapaDaConexao(c));
     enviar(c.ws, f && f.ativo ? { tipo: "fog_definido", ativo: true, colunas: f.mascara.colunas, linhas: f.mascara.linhas, bits: mascaraParaTexto(f.mascara) } : { tipo: "fog_definido", ativo: false });
 }
@@ -191,6 +338,11 @@ export function enviarFogDe(c: Conexao): void {
  */
 export function reconciliarPecas(c: Conexao): void {
     if (c.mestre || !c.jogador || c.ws.readyState !== WebSocket.OPEN) return;
+    if (atualizarVisaoDe(c)) {
+        // (a visão no escuro mudou: o navegador redesenha o escuro, e os desenhos que ela revela ou esconde são reconferidos)
+        enviarVisaoDe(c);
+        atualizarDesenhosDoJogador(c, mapaDaConexao(c));
+    }
     const escondidasAgora = new Set<number>();
     for (const t of estado.tokens) {
         if (t.copiaDe === null || t.guardado) continue;
@@ -205,8 +357,10 @@ export function reconciliarPecas(c: Conexao): void {
     c.pecasEscondidas = escondidasAgora;
 }
 export function reconciliarTodos(): void {
-    if (!algumFogAtivo() && ![...conexoes].some((c) => c.pecasEscondidas.size > 0 && !c.mestre)) return;
+    if (esquecerLuzesOrfas(pecaNoTabuleiro)) avisarLuzesDosTokens(); // (a peça saiu do tabuleiro: a luz dela apaga)
+    if (!algumFogAtivo() && ![...conexoes].some((c) => (c.pecasEscondidas.size > 0 || c.visao !== null) && !c.mestre)) return;
     for (const c of conexoes) reconciliarPecas(c);
+    atualizarVisaoDosMestres(); // (depois dos jogadores: os filtros do mestre usam a visão que acabou de ser refeita)
 }
 /** O fog do mapa `id` mudou de estado (ligou, desligou, foi preenchido): quem está nele recebe a máscara, e os desenhos e as peças são reconferidos. */
 export function avisarFogDoMapa(id: string | null): void {

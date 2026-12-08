@@ -26,7 +26,7 @@ const telaDaCasa = (col, row) => p.evaluate(([c, r]) => { const k = window.__tab
 
 // 1) a bolsa é a aba da coluna da direita
 const caixaBolsa = await p.locator("#bolsa").boundingBox();
-ok("1a) a bolsa está na coluna da direita (x ≥ 1068, até a borda)", caixaBolsa.x >= 1066 && perto(caixaBolsa.x + caixaBolsa.width, 1388), `${caixaBolsa.x.toFixed(0)}..${(caixaBolsa.x + caixaBolsa.width).toFixed(0)}`);
+ok("1a) a bolsa está na coluna da direita (x ≥ 1080, até a borda da tela: o chat é colado na parede desde 08/12/2026)", caixaBolsa.x >= 1078 && perto(caixaBolsa.x + caixaBolsa.width, 1400), `${caixaBolsa.x.toFixed(0)}..${(caixaBolsa.x + caixaBolsa.width).toFixed(0)}`);
 function perto(a, b, t = 3) { return Math.abs(a - b) <= t; }
 ok("1b) o token novo aparece na bolsa (1 fichinha) e ainda não tem peças", (await fichinhas().count()) === 1 && (await pecas()).length === 0);
 

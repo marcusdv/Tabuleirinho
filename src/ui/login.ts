@@ -1,8 +1,10 @@
 // =====================================================================
-// TELA DE LOGIN (HTML criado aqui): nome + senha curta, só no modo online. A conta existe SÓ no servidor do mestre (o aviso fica na tela).
-// Fluxo: o campo "Nome" pergunta ao servidor (`GET /conta/situacao`) se o nome já existe: existe = "Entrar"; não existe = "Criar conta" (com a senha repetida).
-// A 1ª conta de uma mesa nova, criada no computador do servidor, é a do MESTRE; antes disso o servidor não deixa ninguém mais criar conta (a tela avisa).
-// Se o mestre redefiniu a senha, a pessoa entra com a provisória e a tela pede a senha nova. Toda regra de verdade está no servidor (servidor/contas.ts): aqui só se mostra.
+// TELA DE LOGIN (HTML criado aqui), só no modo online. Desde 08/12/2026 (pedido do dono) os JOGADORES não têm senha própria:
+//   - a mesa SEM senha (o padrão): o jogador escreve só o NOME e entra com ele;
+//   - a mesa COM senha (o dono preencheu `senha_da_mesa` no `dados/config.txt` do servidor): nome + a SENHA DA MESA, a mesma para todos;
+//   - o nome é o do MESTRE: a senha DELE (e só no computador do servidor);
+//   - a mesa ainda não tem mestre: no computador do servidor, quem entra CRIA a conta do mestre (com a senha repetida); de fora, a tela avisa que a mesa está fechada.
+// O campo "Nome" pergunta ao servidor (`GET /conta/situacao`) qual desses casos vale. Toda regra de verdade está no servidor (servidor/contas.ts): aqui só se mostra.
 // Todo texto entra por textContent (nunca como HTML).
 // =====================================================================
 
@@ -12,16 +14,20 @@ interface SituacaoDaMesa {
     mesaAberta: boolean;
     direto: boolean;
     existe: boolean;
+    mestre: boolean; // o nome digitado é o do mestre
+    senhaDaMesa: boolean; // o dono configurou uma senha da mesa (o servidor nunca diz QUAL)
     erro?: string;
 }
 interface RespostaDeEntrada {
     token?: string;
     nome?: string;
-    trocarSenha?: boolean;
     erro?: string;
 }
 
-const SENHA_MIN = 4; // (o servidor confere de verdade; aqui só evita um pedido à toa)
+/** O que a tela pede agora (depende do nome digitado e da mesa). */
+type Modo = "jogador" | "jogador-com-senha" | "mestre" | "criar-mestre" | "fechada";
+
+const SENHA_MIN = 4; // (a da conta do MESTRE; o servidor confere de verdade, aqui só evita um pedido à toa)
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...filhos: (Node | string)[]): HTMLElementTagNameMap[K] {
     const e = Object.assign(document.createElement(tag), props);
@@ -74,7 +80,7 @@ export function entrarNaMesa(aviso = ""): Promise<Sessao> {
         tela.setAttribute("aria-labelledby", "login-titulo");
 
         const campoNome = el("input", { id: "login-nome", type: "text", maxLength: 30, autocomplete: "username", spellcheck: false, required: true });
-        const campoSenha = el("input", { id: "login-senha", type: "password", maxLength: 100, autocomplete: "current-password", required: true });
+        const campoSenha = el("input", { id: "login-senha", type: "password", maxLength: 100, autocomplete: "current-password" });
         const campoRepetir = el("input", { id: "login-repetir", type: "password", maxLength: 100, autocomplete: "new-password" });
         const olho = el("button", { type: "button", id: "login-olho", textContent: "Mostrar", title: "Mostrar ou esconder a senha" });
         const lembrar = el("input", { id: "login-lembrar", type: "checkbox", checked: true });
@@ -82,13 +88,28 @@ export function entrarNaMesa(aviso = ""): Promise<Sessao> {
         const mensagemMesa = el("p", { id: "login-mesa" });
         const mensagemErro = el("p", { id: "login-erro" });
         mensagemErro.setAttribute("role", "alert");
+        const rotuloSenha = el("span", { textContent: "Senha da mesa" });
+        const linhaSenha = el("label", { id: "login-linha-senha", hidden: true }, rotuloSenha, el("span", { className: "login-senha" }, campoSenha, olho));
         const linhaRepetir = el("label", { id: "login-linha-repetir", hidden: true }, "Repita a senha", campoRepetir);
+        // A dica do MESTRE (07/12/2026): só aparece no computador do servidor (o único lugar em que o mestre entra e em que o comando funciona). O comando, no terminal,
+        // com o servidor desligado, troca a senha ou o nome do mestre (servidor/mestre.ts).
+        const dicaDoMestre = el(
+            "p",
+            { id: "login-esqueci-mestre", hidden: true },
+            "Mestre: desligue o servidor e, na pasta do jogo, rode ",
+            el("code", { textContent: "npm run mestre -- senha" }),
+            " (pede a senha nova). Para trocar o seu nome: ",
+            el("code", { textContent: 'npm run mestre -- nome "Novo nome"' }),
+            ".",
+        );
+        const dicaDoJogador = el("p", { textContent: "Jogador: a senha da mesa é a mesma para todos. Peça ao mestre (ela fica no arquivo config.txt do servidor)." });
+        const esqueci = el("details", { id: "login-esqueci", hidden: true }, el("summary", { textContent: "Não sei a senha" }), dicaDoJogador, dicaDoMestre);
 
         const formulario = el(
             "form",
             { id: "login-form", noValidate: true },
             el("label", {}, "Seu nome", campoNome),
-            el("label", {}, "Senha", el("span", { className: "login-senha" }, campoSenha, olho)),
+            linhaSenha,
             linhaRepetir,
             el("label", { className: "login-lembrar" }, lembrar, " Lembrar neste dispositivo"),
             mensagemErro,
@@ -98,46 +119,66 @@ export function entrarNaMesa(aviso = ""): Promise<Sessao> {
             "div",
             { id: "login-cartao" },
             el("h1", { id: "login-titulo", textContent: "Tabuleirinho" }),
-            el("p", { id: "login-sub", textContent: aviso !== "" ? aviso : "Entre na mesa com o seu nome e uma senha curta." }),
+            el("p", { id: "login-sub", textContent: aviso !== "" ? aviso : "Entre na mesa com o seu nome." }),
             mensagemMesa,
             formulario,
-            el("p", { id: "login-aviso", textContent: "Esta conta existe só no servidor deste mestre. Ela não vale em outras mesas." }),
-            el("details", { id: "login-esqueci" }, el("summary", { textContent: "Esqueci minha senha" }), "Peça ao mestre para redefinir a sua senha. Ele cria uma provisória, e você escolhe a sua ao entrar."),
+            el("p", { id: "login-aviso", textContent: "O seu nome vale só nesta mesa. Use sempre o mesmo: é ele que guarda as suas fichas e os seus tokens." }),
+            esqueci,
         );
         if (aviso !== "") cartao.querySelector("#login-sub")?.classList.add("com-aviso");
         tela.append(cartao);
         document.body.append(tela);
         campoNome.focus();
 
-        let situacao: SituacaoDaMesa = { mesaAberta: true, direto: false, existe: false };
-        let criar = false;
+        let situacao: SituacaoDaMesa = { mesaAberta: true, direto: false, existe: false, mestre: false, senhaDaMesa: false };
+        let modo: Modo = "jogador";
         let ocupado = false;
         let pergunta = 0;
 
         const dizerErro = (texto: string): void => {
             mensagemErro.textContent = texto;
         };
-        /** Reflete a situação do nome na tela: "Entrar" ou "Criar conta", o campo de repetir a senha e o aviso da mesa. */
+        function modoAtual(): Modo {
+            if (!situacao.mesaAberta) return situacao.direto ? "criar-mestre" : "fechada";
+            if (situacao.mestre) return "mestre";
+            return situacao.senhaDaMesa ? "jogador-com-senha" : "jogador";
+        }
+        /** Reflete a situação na tela: que senha pedir (nenhuma, a da mesa, a do mestre, ou criar a do mestre), o botão e o aviso da mesa. */
         function atualizar(): void {
-            criar = campoNome.value.trim() !== "" && !situacao.existe;
-            linhaRepetir.hidden = !criar;
-            campoSenha.autocomplete = criar ? "new-password" : "current-password";
-            botao.textContent = criar ? "Criar conta" : "Entrar";
-            const semMestre = !situacao.mesaAberta;
-            mensagemMesa.hidden = !semMestre;
-            mensagemMesa.textContent = semMestre
-                ? situacao.direto
-                    ? "Esta mesa ainda não tem mestre. A conta que você criar agora será a do MESTRE."
-                    : "O mestre ainda não abriu a mesa. Tente de novo mais tarde."
-                : "";
-            botao.disabled = ocupado || (semMestre && !situacao.direto);
+            modo = modoAtual();
+            const pedeSenha = modo !== "jogador" && modo !== "fechada";
+            linhaSenha.hidden = !pedeSenha;
+            linhaRepetir.hidden = modo !== "criar-mestre";
+            rotuloSenha.textContent = modo === "jogador-com-senha" ? "Senha da mesa" : "Senha do mestre";
+            campoSenha.autocomplete = modo === "criar-mestre" ? "new-password" : "current-password";
+            botao.textContent = modo === "criar-mestre" ? "Criar a conta do mestre" : "Entrar";
+            const textoDaMesa =
+                modo === "criar-mestre"
+                    ? "Esta mesa ainda não tem mestre. Quem entrar agora será o MESTRE: escolha o seu nome e uma senha."
+                    : modo === "fechada"
+                      ? "O mestre ainda não abriu a mesa. Tente de novo mais tarde."
+                      : modo === "mestre" && !situacao.direto
+                        ? "O mestre só entra pelo computador do servidor."
+                        : "";
+            mensagemMesa.hidden = textoDaMesa === "";
+            mensagemMesa.textContent = textoDaMesa;
+            botao.disabled = ocupado || modo === "fechada" || (modo === "mestre" && !situacao.direto);
+            esqueci.hidden = !pedeSenha;
+            dicaDoJogador.hidden = modo !== "jogador-com-senha";
+            dicaDoMestre.hidden = !situacao.direto || modo === "jogador-com-senha"; // (só no computador do servidor)
         }
         async function perguntarSituacao(): Promise<void> {
             const minha = ++pergunta;
             try {
                 const r = await pedirJson<SituacaoDaMesa>(`/conta/situacao?nome=${encodeURIComponent(campoNome.value)}`);
                 if (minha !== pergunta) return; // (chegou uma resposta mais nova)
-                situacao = { mesaAberta: r.json.mesaAberta !== false, direto: r.json.direto === true, existe: r.json.existe === true };
+                situacao = {
+                    mesaAberta: r.json.mesaAberta !== false,
+                    direto: r.json.direto === true,
+                    existe: r.json.existe === true,
+                    mestre: r.json.mestre === true,
+                    senhaDaMesa: r.json.senhaDaMesa === true,
+                };
                 if (mensagemErro.textContent?.startsWith("Não consegui")) dizerErro("");
             } catch {
                 if (minha === pergunta) dizerErro("Não consegui falar com o servidor.");
@@ -148,8 +189,6 @@ export function entrarNaMesa(aviso = ""): Promise<Sessao> {
         campoNome.addEventListener("input", () => {
             window.clearTimeout(espera);
             espera = window.setTimeout(() => void perguntarSituacao(), 250);
-            situacao.existe = false; // (até a resposta chegar, trata como nome novo só visualmente)
-            atualizar();
         });
         olho.addEventListener("click", () => {
             const mostrar = campoSenha.type === "password";
@@ -157,60 +196,30 @@ export function entrarNaMesa(aviso = ""): Promise<Sessao> {
             olho.textContent = mostrar ? "Esconder" : "Mostrar";
         });
 
-        /** Depois de entrar com uma senha provisória: pede a senha definitiva. */
-        function pedirSenhaNova(sessao: Sessao): void {
-            formulario.replaceChildren();
-            const nova = el("input", { type: "password", maxLength: 100, autocomplete: "new-password", required: true });
-            const repetir = el("input", { type: "password", maxLength: 100, autocomplete: "new-password", required: true });
-            const erro = el("p", { id: "login-erro" });
-            erro.setAttribute("role", "alert");
-            const enviar = el("button", { type: "submit", textContent: "Guardar a nova senha" });
-            formulario.append(el("p", { id: "login-mesa", textContent: "O mestre redefiniu a sua senha. Escolha a sua." }), el("label", {}, "Nova senha", nova), el("label", {}, "Repita a nova senha", repetir), erro, enviar);
-            nova.focus();
-            formulario.onsubmit = async (e) => {
-                e.preventDefault();
-                if (nova.value.length < SENHA_MIN) return void (erro.textContent = `A senha precisa de pelo menos ${SENHA_MIN} caracteres.`);
-                if (nova.value !== repetir.value) return void (erro.textContent = "As duas senhas não são iguais.");
-                enviar.disabled = true;
-                try {
-                    const r = await pedirJson<{ erro?: string }>("/conta/senha", { nova: nova.value });
-                    if (!r.ok) {
-                        erro.textContent = r.json.erro ?? "Não foi possível guardar a senha.";
-                        enviar.disabled = false;
-                        return;
-                    }
-                    terminar(sessao);
-                } catch {
-                    erro.textContent = "Não consegui falar com o servidor.";
-                    enviar.disabled = false;
-                }
-            };
-        }
-        function terminar(sessao: Sessao): void {
-            tela.remove();
-            resolver(sessao);
-        }
-
         formulario.onsubmit = async (e) => {
             e.preventDefault();
             if (ocupado) return;
             dizerErro("");
             if (campoNome.value.trim() === "") return dizerErro("Escreva o seu nome.");
-            if (campoSenha.value.length < SENHA_MIN) return dizerErro(`A senha precisa de pelo menos ${SENHA_MIN} caracteres.`);
-            if (criar && campoSenha.value !== campoRepetir.value) return dizerErro("As duas senhas não são iguais.");
+            if (modo === "criar-mestre" || modo === "mestre") {
+                if (campoSenha.value.length < SENHA_MIN) return dizerErro(`A senha do mestre tem pelo menos ${SENHA_MIN} caracteres.`);
+                if (modo === "criar-mestre" && campoSenha.value !== campoRepetir.value) return dizerErro("As duas senhas não são iguais.");
+            }
+            if (modo === "jogador-com-senha" && campoSenha.value === "") return dizerErro("Escreva a senha da mesa.");
             ocupado = true;
             atualizar();
             try {
-                const r = await pedirJson<RespostaDeEntrada>("/conta/entrar", { nome: campoNome.value, senha: campoSenha.value, criar });
+                const senha = modo === "jogador" ? "" : campoSenha.value;
+                const r = await pedirJson<RespostaDeEntrada>("/conta/entrar", { nome: campoNome.value, senha });
                 if (!r.ok || typeof r.json.token !== "string") {
                     dizerErro(r.json.erro ?? "Não foi possível entrar.");
-                    void perguntarSituacao(); // (talvez o nome tenha sido criado por outra pessoa nesse meio-tempo)
+                    void perguntarSituacao(); // (a mesa pode ter mudado: ganhou mestre, ou o dono pôs ou tirou a senha da mesa)
                     return;
                 }
                 const sessao: Sessao = { token: r.json.token, nome: r.json.nome ?? campoNome.value.trim() };
                 guardarSessao(sessao, lembrar.checked);
-                if (r.json.trocarSenha === true) pedirSenhaNova(sessao);
-                else terminar(sessao);
+                tela.remove();
+                resolver(sessao);
             } catch {
                 dizerErro("Não consegui falar com o servidor.");
             } finally {

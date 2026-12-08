@@ -16,7 +16,8 @@ const ficha = () => p.evaluate(() => { const f = window.__tabuleirinho.estado.fi
 const aberto = () => p.locator("#editor-ficha").isVisible();
 const confirmarAberta = () => p.locator("#confirmar").isVisible();
 const versao = () => versaoDaFicha(p); // (a tela não mostra mais a versão: vem do atributo data-versao)
-const naoSalvo = () => p.locator("#editor-ficha-nao-salvo").textContent();
+// (o texto "alterações não salvas" saiu em 08/12/2026: quem avisa é o botão Salvar, VERDE quando há alterações)
+const salvarVerde = () => p.locator("#editor-ficha-salvar").evaluate((e) => getComputedStyle(e).backgroundColor === "rgb(46, 107, 69)");
 
 await p.click("#bolsa-aba-fichas");
 await criarFichaFechada(p);
@@ -30,7 +31,7 @@ ok("1e) limites do navegador: nome 40 e texto 25000", (await p.getAttribute("#ed
 
 // editar e salvar com Ctrl+S
 await p.fill("#editor-ficha-texto", "FOR:: 16\nDEX:: 14\n\nAtaque (Espada)[1d20 + FOR]");
-ok("2a) ao digitar: Salvar habilita e a versão avisa 'alterações não salvas' (o contador de letras saiu em 06/12/2026)", !(await p.isDisabled("#editor-ficha-salvar")) && /alterações não salvas/.test(await naoSalvo()) && (await p.locator("#editor-ficha-contagem").count()) === 0, `${await versao()}`);
+ok("2a) ao digitar: Salvar habilita e fica VERDE (avisa que falta salvar; o contador de letras saiu em 06/12/2026)", !(await p.isDisabled("#editor-ficha-salvar")) && (await salvarVerde()) && (await p.locator("#editor-ficha-contagem").count()) === 0, `${await versao()}`);
 await p.keyboard.press("Control+s");
 let f = await ficha();
 ok("2b) Ctrl+S salva: versão 2, texto guardado, aviso e Salvar desabilitado de novo", f.versao === 2 && f.texto.startsWith("FOR:: 16") && (await versao()) === "Versão 2" && /Ficha salva/.test(await p.locator("#editor-ficha-aviso").textContent()) && (await p.isDisabled("#editor-ficha-salvar")), JSON.stringify({ f, v: await versao() }));

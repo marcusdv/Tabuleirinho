@@ -28,12 +28,15 @@ ok("1) padrão: coluna da direita na BOLSA (aba Tokens), gavetas e barra de dado
 // 2) muda tudo e recarrega
 await p.click("#bolsa-aba-fichas");
 await abrirGaveta(p, "desenho");
-await abrirDados(p);
 await recarregar();
 const depois1 = await estado();
 ok("2a) a aba da bolsa (Fichas) é lembrada", depois1.bolsa === "fichas", JSON.stringify(depois1));
-ok("2b) a gaveta do Desenho aberta é lembrada (e as outras continuam recolhidas)", depois1.desenho && !depois1.iniciativa, JSON.stringify(depois1));
-ok("2c) a barra de dados aberta é lembrada", depois1.dados);
+ok("2b) a gaveta do Desenho aberta é lembrada (e as outras continuam recolhidas)", depois1.desenho && !depois1.iniciativa && !depois1.dados, JSON.stringify(depois1));
+// (os Dados são um painel da PILHA desde 08/12/2026: abri-los FECHA o Desenho, como qualquer outro painel)
+await abrirDados(p);
+await recarregar();
+const depois1b = await estado();
+ok("2c) o painel de Dados aberto é lembrado (e abri-lo fechou o Desenho)", depois1b.dados && !depois1b.desenho, JSON.stringify(depois1b));
 
 // 3) a aba da coluna da direita (Chat) e a troca de gaveta (só uma aberta por vez)
 await escolherAba(p, "chat");
@@ -47,13 +50,12 @@ ok("3b) abrir a Iniciativa FECHOU o Desenho (só uma aberta por vez), e isso tam
 await escolherAba(p, "bolsa");
 await p.click("#bolsa-aba-tokens");
 await p.click("#iniciativa .cabecalho"); await p.waitForTimeout(450); // fecha a Iniciativa (`abrirGaveta` só abre)
-await p.click("#dados-alternar"); await p.waitForTimeout(450); // fecha os dados
 await recarregar();
 const depois3 = await estado();
 ok("4) mudar de volta (Bolsa, Tokens, gavetas e dados recolhidos) também é lembrado", depois3.lateral === "bolsa" && depois3.bolsa === "tokens" && !depois3.desenho && !depois3.iniciativa && !depois3.dados, JSON.stringify(depois3));
 
 // 5) valores inválidos guardados são ignorados (volta ao padrão, sem erro)
-await p.evaluate(() => { try { localStorage.setItem("tabuleirinho.lateral.aba", "lixo"); localStorage.setItem("tabuleirinho.dados.recolhido", "talvez"); } catch { /* sem armazenamento */ } });
+await p.evaluate(() => { try { localStorage.setItem("tabuleirinho.lateral.aba", "lixo"); localStorage.setItem("tabuleirinho.dadosPainel.recolhido", "talvez"); } catch { /* sem armazenamento */ } });
 await recarregar();
 const depois4 = await estado();
 ok("5) valores inválidos no armazenamento são ignorados (volta ao padrão)", depois4.lateral === "bolsa" && !depois4.dados, JSON.stringify(depois4));

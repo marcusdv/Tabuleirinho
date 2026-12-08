@@ -88,15 +88,15 @@ export async function abrirPagina(p, consulta = "", { ordemPadrao = false, mante
     // O app abre com o mapa AJUSTADO à área livre (entre as barras e a coluna da direita), em zoom < 100%. Os testes calculam as casas supondo zoom 100% com o tabuleiro centralizado na
     // janela, então por padrão voltamos a essa visão; `visaoAjustada: true` deixa a visão de abertura do app (o teste `voltar-ao-padrao` e afins).
     if (!visaoAjustada) await p.evaluate(() => { window.__tabuleirinho.camera.aplicarZoom(1); window.__tabuleirinho.camera.centralizar(); });
-    // Opções para o que o teste precisa à vista (o app abre com tudo recolhido e na aba Bolsa): `gaveta` = "desenho" | "tabuleiro", `aba` = "chat" | "bolsa", `dados` = abrir a barra de Dados.
+    // Opções para o que o teste precisa à vista (o app abre com tudo recolhido e na aba Bolsa): `gaveta` = "desenho" | "tabuleiro", `aba` = "chat" | "bolsa", `dados` = abrir o painel de Dados (pilha da esquerda).
     if (gaveta) await abrirGaveta(p, gaveta);
     if (aba) await escolherAba(p, aba);
     if (dados) await abrirDados(p);
 }
 
 /**
- * Recolhe o painel de Dados (que por padrão fica aberto no alto da tela, em x 176 a 528 e y 12 a 206): testes que arrastam ou clicam no MAPA
- * nessa faixa cairiam em cima dele. Recolhido, sobra só o cabeçalho (y 12 a ~47). Espera a animação de recolher terminar.
+ * Fecha o painel de Dados (desde 08/12/2026 um painel da PILHA da esquerda, que já começa fechado): sobrou para os testes antigos que o chamam. Se estiver aberto, fecha
+ * pelo botão do cabeçalho e espera a animação.
  */
 export async function recolherDados(p) {
     if (await p.evaluate(() => document.getElementById("dados")?.classList.contains("recolhida"))) return;
@@ -121,7 +121,7 @@ export async function abrirGaveta(p, qual) {
     }
     const caixa = qual === "desenho" ? "#ferramentas-desenho" : qual === "area" ? "#area" : "#iniciativa";
     if (await p.evaluate((c) => !document.querySelector(c).classList.contains("recolhida"), caixa)) return;
-    await p.click(caixa + " .cabecalho");
+    await p.click(`#barra-paineis [data-painel="${caixa.slice(1)}"]`); // (os painéis abrem pelos ÍCONES do topo, 08/12/2026)
     await p.waitForTimeout(450);
 }
 
@@ -131,10 +131,10 @@ export async function escolherAba(p, qual) {
     await p.waitForTimeout(150);
 }
 
-/** Abre a barra de DADOS do pé da coluna da direita (por padrão ela começa recolhida). Espera a animação. */
+/** Abre o painel de DADOS (pilha da esquerda, pelo ícone de dado do topo; começa fechado; só um painel da pilha fica aberto por vez). Espera a animação. */
 export async function abrirDados(p) {
     if (await p.evaluate(() => !document.getElementById("dados").classList.contains("recolhida"))) return;
-    await p.click("#dados-alternar");
+    await p.click('#barra-paineis [data-painel="dados"]');
     await p.waitForTimeout(450);
 }
 

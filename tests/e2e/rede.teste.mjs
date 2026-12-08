@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import WebSocket from "ws";
-import { abrirPagina, lancar, ok, TOKENS_DE_TESTE, terminar, exigirPortaLivre } from "./ajuda.mjs";
+import { abrirDados, abrirPagina, lancar, ok, TOKENS_DE_TESTE, terminar, exigirPortaLivre } from "./ajuda.mjs";
 
 const RAIZ = fileURLToPath(new URL("../../", import.meta.url));
 const PORTA = Number(process.env.PORTA_TESTE ?? 3737); // a mesma de PORTA_SERVIDOR em src/config.ts (o Vite repassa /ws para ela). `PORTA_TESTE` troca a porta (com `PORTA_SERVIDOR=<a mesma> npm run dev` e `URL_TESTE`), para não bater no servidor do dono na 3737
@@ -47,7 +47,7 @@ async function abrir(consulta) {
 }
 const aguardarConexao = (p) => p.waitForFunction(() => window.__tabuleirinho.rede?.ativa === true, null, { timeout: 15000 });
 const tokenDe = (p, id) => p.evaluate((id) => { const t = window.__tabuleirinho.estado.tokens.find((t) => t.id === id); return { col: t.col, row: t.row, guardado: t.guardado }; }, id);
-const cartoes = (p) => p.locator(".chat-mensagem").evaluateAll((els) => els.map((e) => ({ autor: e.querySelector("strong")?.textContent, formula: e.querySelector(".chat-formula strong")?.textContent ?? null, total: e.querySelector(".chat-total")?.textContent?.trim() ?? null, texto: e.querySelector(":scope > p")?.textContent ?? null })));
+const cartoes = (p) => p.locator(".chat-mensagem").evaluateAll((els) => els.map((e) => ({ autor: e.querySelector("strong")?.textContent, formula: e.querySelector(".chat-formula strong")?.textContent ?? null, total: e.querySelector(".chat-total")?.textContent?.trim() ?? null, detalhe: e.querySelector(".chat-detalhe")?.textContent ?? null, texto: e.querySelector(":scope > p")?.textContent ?? null })));
 async function arrastar(p, de, para) { await p.mouse.move(de.x, de.y); await p.mouse.down(); await p.mouse.move(para.x, para.y, { steps: 10 }); await p.mouse.up(); await p.waitForTimeout(250); }
 
 try {
@@ -56,7 +56,7 @@ try {
     await aguardarConexao(A); await aguardarConexao(B);
     await A.waitForFunction(() => document.getElementById("rede-status").textContent.includes("Beto"), null, { timeout: 8000 });
     const statusA = await A.locator("#rede-status").textContent();
-    ok("1) as duas páginas conectam e o status mostra os dois na mesa", statusA.includes("Online: Ana") && statusA.includes("Ana, Beto"), statusA);
+    ok("1) as duas páginas conectam e a lista de quem está online (canto inferior esquerdo, 08/12/2026) mostra os dois", statusA.includes("Ana (você)") && statusA.includes("Beto"), statusA);
 
     // ================= 2) token solto no mapa (o token 1 está em col 3, row 3; centro na tela (348,304))
     await arrastar(A, { x: 348, y: 304 }, { x: 124 + 5.5 * 64, y: 80 + 2.5 * 64 });
@@ -85,17 +85,16 @@ try {
 
     // ================= 5) dados: o SERVIDOR sorteia
     await B.evaluate(() => { Math.random = () => 0; }); // se o navegador sorteasse, todo d20 sairia 1
-    await B.locator(".dado", { hasText: /^d20$/ }).click();
-    await B.fill("#dados-qtd", "1"); await B.press("#dados-qtd", "Enter");
+    await abrirDados(B); await B.fill("#dados-formula", "1d20"); // (o painel de Dados da pilha, 08/12/2026: a fórmula escrita, como o "/r")
     for (let i = 0; i < 25; i++) { await B.click("#dados-rolar"); await B.waitForTimeout(40); }
     await A.waitForTimeout(600);
-    const totais = new Set((await cartoes(A)).filter((c) => c.formula === "1d20").map((c) => c.total));
+    const totais = new Set((await cartoes(A)).filter((c) => /^1d20 \[/.test(c.detalhe ?? "")).map((c) => c.total));
     ok("5a) 25 rolagens de d20 com o Math.random do navegador travado em 0: valores variados (o servidor sorteou)", totais.size >= 5, "valores distintos: " + totais.size);
     ok("5b) o cartão de rolagem é igual nas duas páginas", JSON.stringify((await cartoes(A))[0]) === JSON.stringify((await cartoes(B))[0]) && (await cartoes(A))[0].autor === "Beto");
-    await B.locator(".dado", { hasText: /^d6$/ }).click(); await B.fill("#dados-qtd", "2"); await B.press("#dados-qtd", "Enter"); await B.fill("#dados-mod", "1"); await B.press("#dados-mod", "Enter");
+    await B.fill("#dados-formula", "2d6+1");
     await B.click("#dados-rolar"); await A.waitForTimeout(500);
     const r2 = (await cartoes(A))[0];
-    ok("5c) 2d6+1 chega a Ana com a fórmula certa e um total de 3 a 13", r2.formula === "2d6+1" && Number(r2.total) >= 3 && Number(r2.total) <= 13, JSON.stringify(r2));
+    ok("5c) 2d6+1 chega a Ana com a fórmula certa e um total de 3 a 13", /^2d6 \[\d+, \d+\] \+ 1$/.test(r2.detalhe ?? "") && Number(r2.total) >= 3 && Number(r2.total) <= 13, JSON.stringify(r2));
 
     // ================= 6) quem entra depois recebe o estado e o histórico
     const C = await abrir("?online&nome=Caio&papel=mestre");

@@ -16,7 +16,7 @@ const proc = spawn(process.execPath, ["servidor/servidor.ts"], { cwd: RAIZ, env:
 let saida = "";
 proc.stdout.on("data", (d) => (saida += d));
 proc.stderr.on("data", (d) => (saida += d));
-await new Promise((r) => { const t = setInterval(() => { if (saida.includes("escutando")) { clearInterval(t); r(); } }, 30); setTimeout(() => { clearInterval(t); r(); }, 10000); });
+await new Promise((r) => { const t = setInterval(() => { if (/escutando|Ligado em/.test(saida)) { clearInterval(t); r(); } }, 30); setTimeout(() => { clearInterval(t); r(); }, 10000); });
 
 async function conectar(apelido, papel) {
     const ws = new WebSocket(`ws://127.0.0.1:${PORTA}/ws?papel=${papel}`);

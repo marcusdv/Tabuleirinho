@@ -7,7 +7,7 @@
     --pe-da-barra-oculta: 0px; /* e OCULTA (só a aba, colada no rodapé). Variáveis porque o celular as troca (src/css/celular.css). */
     position: fixed;
     bottom: var(--pe-da-barra);
-    left: calc((12px + var(--largura-barra) + 12px + 100vw - var(--recuo-chat)) / 2);
+    left: calc(((12px + var(--largura-barra) + 12px) * var(--escala-pilha) + 100vw - var(--recuo-chat)) / 2); /* (a pilha é desenhada em escala: ver --escala-pilha) */
     transform: translateX(-50%);
     z-index: 9; /* (abaixo da pilha, das janelas e do aviso; acima do mapa) */
     display: flex;

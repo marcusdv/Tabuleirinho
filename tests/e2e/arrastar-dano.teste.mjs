@@ -4,7 +4,7 @@
 // O total do cartão de rolagem tem o cursor de "agarrar"; arrastá-lo mostra uma SOMBRA do número que segue o mouse; soltar em cima de um token do tabuleiro tira esse valor do status marcado com
 // "Subtraído por números arrastados" (o HP de fábrica já vem marcado) e põe a frase no chat. Soltar no vazio, no chat ou nos painéis não faz nada; um clique simples não faz nada; o Esc cancela.
 import { chromium } from "playwright-core";
-import { URL_SITE, ok, terminar } from "./ajuda.mjs";
+import { URL_SITE, abrirDados, ok, terminar } from "./ajuda.mjs";
 
 const nav = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome", headless: true, args: ["--no-sandbox", "--enable-unsafe-swiftshader", "--disable-gpu", "--disable-blink-features=AutomationControlled"] });
 const p = await nav.newPage({ viewport: { width: 1500, height: 900 } });
@@ -40,8 +40,8 @@ const pos = await p.evaluate((pc) => { const k = window.__tabuleirinho.camera.mu
 // 2) rola 2d6 pelo painel de Dados
 await p.click("#lateral-aba-chat");
 await p.waitForTimeout(250);
-await p.locator("#dados-lados button", { hasText: /^d6$/ }).click();
-await p.locator("#dados-qtd-mais").click();
+await abrirDados(p); // (o painel de Dados da pilha, 08/12/2026: escreve-se a fórmula)
+await p.fill("#dados-formula", "2d6");
 await p.locator("#dados-rolar").click();
 await p.waitForTimeout(500);
 const total = Number(await p.locator(".chat-total").last().innerText());

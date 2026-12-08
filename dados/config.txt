@@ -1,0 +1,11 @@
+# =====================================================================
+# CONFIGURAÇÃO DO TABULEIRINHO
+# Este arquivo é do dono do servidor. Linhas que começam com # são comentários.
+# Depois de mudar, salve: vale no próximo login (não precisa religar o servidor).
+# =====================================================================
+
+# SENHA DA MESA: a senha que TODOS os jogadores digitam para entrar (a mesma para todos).
+# Vazia = mesa SEM senha: quem tiver o endereço entra só com um nome.
+# Exemplo: senha_da_mesa=abacaxi
+# (O mestre continua entrando com a senha dele, só neste computador.)
+senha_da_mesa=

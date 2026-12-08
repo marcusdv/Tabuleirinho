@@ -8,6 +8,7 @@
 import { limparDadosDaArea, limparEmanacao, type DadosDaArea, type EmanacaoDoToken } from "./areas.ts";
 import type { RegistroDeMapa } from "./protocolo.ts";
 import type { MascaraDeFog } from "./fog.ts";
+import type { Coluna, LuzDoMapa, Parede } from "./visao.ts";
 import {
     COLUNAS_INICIAIS,
     COR_BORDA_INICIAL_TOKEN,
@@ -38,7 +39,7 @@ import {
     TAMANHO_MAX_TOKEN,
     TAMANHO_MIN_TOKEN,
 } from "./config.ts";
-import { COR_STATUS_HP, COR_STATUS_JOGADOR, COR_STATUS_MONSTRO, DADOS_DISPONIVEIS, LIMITE_COORDENADA_DESENHO, MAX_ACOES_MESA, MAX_PONTOS_DO_TRACO, MAX_CARACTERES_NOME_ACAO, MAX_QUANTIA_ACAO, MAX_CARACTERES_NOME_STATUS, MAX_CARACTERES_NOME_VARIAVEL, MAX_MODIFICADOR_DADOS, MAX_QUANTIDADE_DADOS, MAX_STATUS_TOKEN, MAX_VALOR_VARIAVEL_QUE_MUDA, STATUS_PADRAO_NOME, STATUS_PADRAO_VARIAVEL } from "./config.ts";
+import { COR_STATUS_HP, COR_STATUS_JOGADOR, COR_STATUS_MONSTRO, DADOS_DISPONIVEIS, LIMITE_COORDENADA_DESENHO, MAX_ACOES_MESA, MAX_PONTOS_DO_TRACO, MAX_CARACTERES_NOME_ACAO, MAX_QUANTIA_ACAO, MAX_CARACTERES_NOME_STATUS, MAX_CARACTERES_NOME_VARIAVEL, MAX_MODIFICADOR_DADOS, MAX_QUANTIDADE_DADOS, MAX_STATUS_TOKEN, MAX_VALOR_VARIAVEL_QUE_MUDA, MAX_VISAO_NOTURNA_METROS, STATUS_PADRAO_NOME, STATUS_PADRAO_VARIAVEL, VARIAVEL_VISAO_NOTURNA } from "./config.ts";
 import { buscarCondicao, CONDICAO_MORTO } from "./condicoes.ts";
 import { limitar } from "./coordenadas.ts";
 import { formulaDosDados, rolarDados, type Rolagem } from "./dados.ts";
@@ -144,7 +145,7 @@ export interface Token {
     guardado: boolean; // true = está na BOLSA (fora do tabuleiro); col/row só valem quando false
     favorito: boolean; // marcado com a estrela na bolsa (vale para a mesa toda, por enquanto: ainda não há contas)
     grupos: number[]; // ids dos GRUPOS (ver `Grupo`) a que o token pertence; sem repetir
-    emanacao?: EmanacaoDoToken | null; // a AURA que o token emana (alcance, cor e transparência), desenhada em volta do corpo dele e acompanhando-o; sem o campo ou null = não emana. É visual: o modelo da bolsa manda e as peças copiam
+    emanacao?: EmanacaoDoToken | null; // a AURA que o token emana (alcance, cor e transparência), desenhada em volta do corpo dele e acompanhando-o; sem o campo ou null = não emana. É de CADA TOKEN DO MAPA (08/12/2026: antes o modelo mandava e as peças copiavam)
     pasta?: number | null; // a PASTA da bolsa onde o token está (ver `Pasta`); sem o campo ou null = na raiz
     nivel?: "dono" | "editor" | "leitor"; // SÓ do servidor, para um JOGADOR: o que ELE pode fazer com este token (o mestre não recebe: pode tudo). A interface esconde o que não pode; o servidor confere de novo
     somenteMapa?: boolean; // SÓ do servidor, para um JOGADOR sem permissão: este modelo existe apenas porque uma peça dele está no tabuleiro; NÃO aparece na bolsa e vai sem ficha nem grupos
@@ -204,6 +205,18 @@ export const estado = {
     desenhos: [] as Desenho[],
     /** O FOG do mapa em que esta pessoa está (ver `fog.ts`): `ativo` = ligado; `mascara` = o que está coberto (1) e revelado (0). Só o mestre o edita. */
     fog: { ativo: false, mascara: null as MascaraDeFog | null },
+    // A VISÃO NO ESCURO deste JOGADOR no mapa em que ele está (o servidor manda: src/visao.ts): o que ele vê agora (`mascara`, 1 = vê) e o que já viu (`explorado`). null = mestre,
+    // modo local ou sem fog. A camada do fog (tabuleiro/fog.ts) usa as duas: limpo onde vê, véu transparente onde já viu, preto no resto.
+    visaoNoEscuro: null as { colunas: number; linhas: number; mascara: MascaraDeFog; explorado: MascaraDeFog; poligonos: number[][] } | null, // (`poligonos`, 08/12/2026: a borda RETA da luz, ver tabuleiro/fog.ts)
+    // Só do MESTRE (painel Visão, 07/12/2026): as PAREDES e a ÁREA VISÍVEL do mapa em que ele está (o servidor manda; o painel Visão desenha e edita). Os jogadores nunca as recebem.
+    paredesDoMapa: { paredes: [] as Parede[], colunas: [] as Coluna[], area: null as MascaraDeFog | null },
+    // Os FOCOS DE LUZ do mapa em que a pessoa está (07/12/2026): TODOS recebem (a luz se vê); quem criou um foco (ou o mestre) o arrasta e muda.
+    focosDeLuz: [] as LuzDoMapa[],
+    // As LUZES DOS TOKENS (etapa 2 da visão, 07/12/2026): id da peça → alcance em metros. Online vêm do servidor (só as das peças que esta pessoa edita; o mestre, todas).
+    luzesDosTokens: new Map<number, number>(),
+    // Só do MESTRE (filtros do mestre, 07/12/2026): o que os JOGADORES veem agora (a soma das visões deles) e o que já exploraram, no mapa do mestre. A camada do fog
+    // do mestre fica em camadas com isso (ALFA_FOG_MESTRE...). null = jogador, modo local ou sem fog.
+    visaoDosJogadores: null as { colunas: number; linhas: number; mascara: MascaraDeFog; explorado: MascaraDeFog; poligonos: number[][] } | null,
     // Mensagens do chat, da mais antiga para a mais nova.
     mensagens: [] as Mensagem[],
     // Fichas de personagem (documentos), da mais antiga para a mais nova. No multiplayer o SERVIDOR as guarda em arquivos.
@@ -594,6 +607,26 @@ export function ajustarValorDaFicha(idFicha: number, nome: string, delta: number
     definirValorAtualDaFicha(idFicha, variavel.nome, depois);
     return { ok: true, nome: variavel.nome, antes: variavel.valor, depois };
 }
+
+/**
+ * VISÃO NO ESCURO de um token, em METROS (etapa 1 do sistema de visão, 07/12/2026): a variável `VISAO_NOTURNA::` da ficha ligada a ele (0 = não enxerga no escuro: sem ficha,
+ * sem a linha, com erro ou com valor 0 ou negativo). Limitada a MAX_VISAO_NOTURNA_METROS. O servidor pergunta isto a cada pedido, para cada token dos jogadores: por isso a
+ * resposta fica GUARDADA por ficha e só é refeita quando o texto da ficha muda.
+ */
+export function visaoNoturnaEmMetros(token: Pick<Token, "ficha">): number {
+    if (token.ficha === null) return 0;
+    const ficha = estado.fichas.find((f) => f.id === token.ficha);
+    if (!ficha) return 0;
+    const textos = ficha.abas.map((a) => a.texto);
+    const chave = textos.join("\u0000");
+    const guardada = visaoGuardada.get(ficha.id);
+    if (guardada && guardada.chave === chave) return guardada.metros;
+    const v = analisarAbas(textos, valoresAtuaisDaFicha(ficha.id))[0].variaveis.find((x) => x.erro === null && x.valor !== null && x.nome.toUpperCase() === VARIAVEL_VISAO_NOTURNA);
+    const metros = v && v.valor !== null && v.valor > 0 ? Math.min(v.valor, MAX_VISAO_NOTURNA_METROS) : 0;
+    visaoGuardada.set(ficha.id, { chave, metros });
+    return metros;
+}
+const visaoGuardada = new Map<number, { chave: string; metros: number }>();
 
 /** A ficha tem alguma variável que MUDA? Então é uma ficha de JOGADOR (uma ficha, um token por cena); as fichas básicas (monstros) não têm. */
 export function fichaDeJogador(idFicha: number | null): boolean {
@@ -1188,7 +1221,7 @@ export function montarPeca(idDoModelo: number, col: number, row: number): Token 
         guardado: false,
         favorito: false,
         grupos: [],
-        emanacao: modelo.emanacao ? { ...modelo.emanacao } : null,
+        emanacao: null, // (a EMANAÇÃO é de cada token do mapa, não do modelo: a peça nova nasce sem aura; pedido do dono, 08/12/2026)
         ficha: modelo.ficha,
         status: modelo.status.map((s) => ({ ...s })),
         valores: [],
@@ -1237,7 +1270,7 @@ function sincronizarPecas(modelo: Token, refazerValores: boolean): void {
         peca.cor = modelo.cor;
         peca.corBorda = modelo.corBorda;
         peca.size = modelo.size;
-        peca.emanacao = modelo.emanacao ? { ...modelo.emanacao } : null;
+        // (a EMANAÇÃO não é copiada: cada token do mapa tem a sua; pedido do dono, 08/12/2026: pôr a aura num goblin dava a aura a TODOS os goblins)
         peca.ficha = modelo.ficha;
         peca.status = modelo.status.map((s) => ({ ...s }));
         peca.col = limitar(peca.col, 0, estado.colunas - peca.size);

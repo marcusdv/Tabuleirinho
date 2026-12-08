@@ -2,6 +2,252 @@
 
 Tudo o que foi decidido e feito, **do mais novo para o mais antigo** (o topo VALE MAIS: onde um item diz "VALE MAIS que...", ele corrige os mais velhos). Moveu-se do `CLAUDE.md` em 15/11/2026, sem alterar o texto. Consultar ao mexer na área do item (use `grep -n palavra docs/historico.md`). Os itens A FAZER ficam no `TODO.md`.
 
+- **AVISO DA FICHA VIRA TOAST DENTRO DO TEXTO (08/12/2026, pedido do dono; VALE MAIS que os itens que falam do "aviso do rodapé").** As mensagens da janela
+  da ficha (rolagem feita, cartão enviado, "Ficha salva.", pedir para salvar, limite de caracteres, conta inválida, fixar a 6ª, versão carregada etc.) saíram
+  do rodapé, ao lado dos botões: o `#editor-ficha-aviso` agora fica DENTRO do `#editor-ficha-area` e é um TOAST no CANTO INFERIOR DIREITO do texto,
+  SÓ AS LETRAS (sem fundo, borda nem sombra; verde comum, vermelho erro), por cima do texto e da leitura, sem pegar cliques. Ele aparece e some sozinho (`TEMPO_TOAST_FICHA_MS` = 3,5 s; erros, em vermelho,
+  `TEMPO_TOAST_FICHA_ERRO_MS` = 6 s); um aviso novo recomeça a contagem. Tudo passa por `mostrarAviso` (editorFicha.ts), que liga o `data-visivel` (o CSS anima);
+  o texto continua no elemento depois de sumir (os testes o leem). Ficou de FORA o aviso de "ficha FIXADA não fecha": ele continua no aviso geral da tela,
+  porque a ficha fixada MINIMIZA nesse momento e o toast sumiria junto com o texto. Teste novo: `fichas-rolar` 2e2.
+- **DADOS RÁPIDOS NO PAINEL DE DADOS; ABAS DA FICHA EM DUAS LINHAS; SALVAR VERDE (08/12/2026, pedido do dono).** (1) O painel de Dados ganhou a ROLAGEM
+  RÁPIDA ("não só em fórmula"): um botão por dado de `DADOS_DISPONIVEIS` (d4 a d1000, grade de colunas de no mínimo 40 px), QUANTIDADE (1 a `MAX_QUANTIDADE_DADOS`)
+  e MODIFICADOR (±`MAX_MODIFICADOR_DADOS`) com − e +. Clicar num dado escreve a conta no campo da fórmula (ex.: "2d6+3") e rola pelo mesmo caminho da fórmula
+  (mesma validação, Livre/Secreta, recentes). Livre/Secreta subiu para o alto do painel (vale para tudo). (2) As ABAS (páginas) da ficha, no rodapé, QUEBRAM EM
+  DUAS LINHAS quando falta lugar (na linha única, da 5ª página em diante elas sumiam): cada aba tem no máximo 25% da área das abas (`25cqi`, com
+  `container-type` no `#editor-ficha-abas`), então as 6 páginas nunca passam de duas linhas. (3) Saiu o texto "alterações não salvas" do alto da ficha
+  (`#editor-ficha-nao-salvo`): o botão SALVAR fica VERDE quando há alterações (ele só habilita nesse caso) e a dica diz "Há alterações não salvas: salvar a
+  ficha (Ctrl+S)". Testes ajustados: `dados` (5c a 5g, novos), `fichas-editor` 2a, `fichas-abas` B9 e B11, e `fichas-janela`, `fichas-fixar` e
+  `fichas-janela-neutra`, que agarravam a janela pelo texto que saiu (agora pelo vão entre o nome e os botões).
+
+- **MAIS ESPAÇO NA TELA: CHAT COLADO NA DIREITA E FICHA COM MENOS ESPAÇO MORTO (08/12/2026, pedido do dono).** (1) A coluna do chat/bolsa encosta na
+  parede DIREITA (`right: 0`, sem a borda da direita; era 12 px): o `--recuo-chat` perdeu os 12 px e a janela do tabuleiro (`#mapas-tabuleiro`) usa `largura + 16px`.
+  (2) A janela da FICHA: laterais de 20 para 10 px e o pé de 14 para 8 px (o topo ficou, por causa dos discos dos tokens; `--ficha-tokens-esquerda` acompanha);
+  a fonte do texto de 15 para 14 px (`--fonte-ficha`, campo, camada de cores e leitura); o recuo interno do texto de 10 px para 8 × 6 px; o painel da direita de
+  10 × 12 para 8 × 10 px; a divisória de 10 para 8 px e a faixa da barra de rolagem própria de 12 para 10 px. Testes ajustados: `bolsa` 1a e `calibragem-grade-escondida` 2.
+  (3) No mesmo dia, as BARRAS de cima e de baixo da ficha: o CAMPO DO NOME foi para a barra de cima, ao lado de "alterações não salvas" e dos botões fixar, minimizar
+  e fechar (a linha própria do nome saiu); as ABAS (páginas) e o "+" foram para o RODAPÉ, à esquerda de Editar/Confirmar, Fechar e Salvar (a linha própria das abas saiu;
+  as abas viraram botões arredondados com um traço claro embaixo na ativa). O padding de cima caiu de 16 para 10 px. Os ÍCONES DOS TOKENS ficam da altura da barra
+  (32 px; eram 64 px, a altura das duas linhas antigas). Minimizada, o campo do nome some (quem mostra o nome é o `#editor-ficha-mini-nome`, estados.css).
+  Teste ajustado: `fichas-janela-neutra` 1a e 1e (os pontos de agarrar viraram a folga de cima e o vão depois do "+").
+
+- **FOG: BOTÕES "ATIVAR / RESETAR / REMOVER" NO LUGAR DA CAIXINHA "FOG NESTE MAPA" (08/12/2026, pedido do dono).** No painel Fog, desligado aparece só
+  "Ativar fog"; ligado, "Resetar fog" (cobre o mapa INTEIRO de novo, sem desligar) e "Remover fog". Os três pedem confirmação. O Resetar NÃO mudou o protocolo: é o mesmo
+  `fog_ativar` (com `cobrirTudo`) mandado com o fog já ligado, que o servidor (`ativarFog` em `servidor/fog.ts`) já tratava cobrindo a máscara toda; no modo local,
+  `aplicarLigarFog(true)` cria uma máscara nova coberta. Ids: `#fog-ativar`, `#fog-resetar`, `#fog-remover` (a caixinha `#fog-ativo` saiu).
+
+- **SENHA DA MESA NO `dados/config.txt`; JOGADORES SEM SENHA PRÓPRIA (08/12/2026, pedido do dono: "um arquivo de texto igual ao do Minecraft"; VALE MAIS que as
+  entradas de contas abaixo).** O jogador entra com o NOME; se o dono preencheu `senha_da_mesa` no `dados/config.txt`, também com essa senha (a mesma para todos). A mesa
+  começa SEM senha e o console avisa onde pôr uma. `servidor/configuracao.ts` cria o arquivo explicado na primeira vez e o RELÊ a cada login (mudar não exige religar; quem
+  já entrou continua dentro). `entrarOuCriar` virou `entrar` (contas.ts), com três caminhos: a conta do MESTRE (senha própria, só no computador do servidor), a mesa sem
+  mestre (a 1ª entrada no computador do servidor cria o mestre, como antes) e o JOGADOR (senha da mesa, se houver; conta nova sem sal nem hash). **Proteção que ficou:** um
+  nome que já está ONLINE é recusado (sem senha própria, quem souber o endereço poderia escolher o nome de outro jogador). As senhas antigas de jogador são ESQUECIDAS ao
+  carregar o `contas.json`. Saíram: o "Redefinir senha" da aba Contas (o pedido `conta_senha`), a troca de senha provisória na tela de login e o "Senha provisória" da
+  lista. **Decisão do Claude, para o dono confirmar:** o MESTRE continua com senha própria (só entra pelo computador do servidor; sem ela, um proxy mal configurado
+  que esconde o IP de quem vem de fora bastaria um nome para virar mestre). Comparação da senha da mesa em tempo constante; 5 erros travam aquela pessoa por 5 minutos.
+- **DADOS VIRAM UM PAINEL DA PILHA; FERRAMENTAS RÁPIDAS NO TOPO (08/12/2026, pedidos do dono).**
+  (1) A barra "Dados" saiu de cima do campo de mensagem do chat e virou um painel da pilha da esquerda, aberto por um ÍCONE DE DADO na barra do topo
+  (`public/images/svgs/ferramentas/dados.svg`, um d20 desenhado pelo Claude: o dono pode trocá-lo). No lugar dos botões d4..d1000, quantidade e modificador: um CAMPO DE
+  FÓRMULA (a mesma conta do "/r" do chat, `analisarConta` em formulas.ts; o erro aparece embaixo do campo), LIVRE ou SECRETA (a secreta é o modo mestre de sempre) e Rolar
+  (ou Enter). Online, manda `rolar_conta` (o servidor já aceitava `secreta` nele): NADA mudou no servidor nem no protocolo. Embaixo, as 5 RECENTES de quem está usando,
+  lidas das mensagens do chat (o painel e o "/r" entram; as de ficha não); clicar numa põe a fórmula de volta no campo. Preferência com chave NOVA
+  (`tabuleirinho.dadosPainel.recolhido`): a antiga guardava "0" (aberta) e abriria o painel sozinho. O clique direito nos dados (menu de rolar em modo mestre) saiu com eles.
+  (2) O ACESSO RÁPIDO às ferramentas (ponteiro, régua, lápis, borracha) saiu de baixo do zoom: agora é uma segunda mini-barra no TOPO, à direita dos ícones dos painéis
+  (`#barra-topo` envolve as duas), com os mesmos botões (34 × 30, ícone de 24 px). No celular as duas ficam uma embaixo da outra, dentro da coluna.
+- **LISTA DE ONLINE QUASE INVISÍVEL E SEM "SAIR"; COLUNA DA ESQUERDA 10% MAIS LARGA (08/12/2026, pedidos do dono; VALE MAIS que o item logo abaixo).**
+  A lista de quem está online não tem mais fundo nem borda; os nomes ficam com 30% de opacidade (85% com o mouse em cima). Ganhou a ABA de esconder do acesso
+  rápido (`#rede-status-alternar`; a escolha fica em `CHAVE_ONLINE_OCULTO`; oculta, só a aba fica no pé da tela). O botão SAIR saiu: hoje NÃO há outro lugar na
+  interface para sair da conta (`sairDaMesa` em `ui/login.ts` continua existindo, sem botão); perguntar ao dono onde pôr. `--largura-barra` de 156 para 172 px.
+- **QUEM ESTÁ ONLINE NO CANTO INFERIOR ESQUERDO (08/12/2026, pedido do dono; VALE MAIS que a pílula "Online / Na mesa / Na cena" do topo, 17/11/2026).**
+  `ui/statusRede.ts` mostra só os NOMES, cada um com um círculo verde (você primeiro, com "(você)"; os outros em ordem alfabética). Ficaram, discretos, o
+  "Conectando…" (círculo cinza), o erro do servidor por uns instantes e o botão Sair (sem ele não haveria como sair da conta). Saiu a linha "Na cena".
+  O painel aberto da pilha para ACIMA da lista (`ui/pilha.ts` mede a altura dela). No celular, a lista vai para o canto de cima, à esquerda (o pé da tela é da
+  barra de navegação). O e2e `rede` foi ajustado ao texto novo.
+- **ÍCONES DE PAREDE, PORTA, JANELA E COLUNA (08/12/2026, SVGs do dono em `public/images/svgs/ferramentas/`).** No grupo "Paredes e colunas" do painel Visão, os
+  4 botões perderam o texto e viraram ÍCONES lado a lado (`.visao-4`, classes `icone-visao-*`); o nome fica no `aria-label` e a explicação no `title`. A
+  borracha continua na linha de baixo.
+  Depois, a pedido do dono, o DESENHO dos ícones maior dentro de BOTÕES MENORES ("diminua o quadrado e aumente o ícone dentro dele"): barra de painéis do topo
+  com botões 34 × 30 e ícone de 24 px; acesso rápido (ponteiro, régua, lápis, borracha) com botões de 30 px e ícone de 22 px; Paredes e colunas com botões de
+  32 px (o ícone já ocupa a largura toda); borracha, desfazer e refazer do painel com 19 px. ARMADILHA: a regra `.controle span` (fonte de 14 px) valia
+  também para o <span> do ícone, que mede 1,15 × a fonte; por isso o tamanho vai DIRETO no ícone (`#barra-paineis .icone-svg`, `#atalhos-rapidos .icone-svg`). O painel ganhou RESPIRO ("estava tudo colado": 8 px entre as linhas dos
+  grupos, 6 px dentro das linhas, os "Limpar" afastados das ferramentas) e os 3 grupos viraram uma SANFONA: abrir um fecha os outros (`name` igual nos
+  `<details>` e um ouvinte de "toggle" em `ui/painelVisao.ts` para navegadores antigos).
+- **PORTAS E JANELAS, 2ª RODADA, E PASTAS DA BOLSINHA (08/12/2026, pedidos do dono; VALE MAIS que a regra da janela "em cima ou numa casa vizinha").**
+  - **A visão vazava na JUNÇÃO de uma porta com uma janela** (desenhadas em separado, as pontas ficavam a uns centésimos de casa uma da outra). Agora:
+    (1) clicar a menos de `GRUDE_NA_PONTA` (0,3 casa) da ponta de uma parede, porta ou janela que já existe usa EXATAMENTE aquela ponta (Livre e Grade);
+    (2) na conta da visão, tudo o que bloqueia fica `PONTA_QUE_BLOQUEIA` (0,12 casa) mais comprido nas duas pontas (`paredesQueBloqueiam` devolve as paredes
+    ALONGADAS): a bolinha da ponta também tapa e frestas pequenas ficam fechadas. Vale para a máscara (servidor) e para o polígono.
+  - **Janela:** só dá visão a quem está NO MESMO TILE (`noMesmoTile`: o bloco do token e a janela dividem um trecho; a janela na linha entre duas casas é das duas;
+    só a quina não vale; um foco de luz não está em janela nenhuma). Antes valia também a casa vizinha.
+  - **Cores:** paredes e colunas de CIMENTO (`COR_PAREDE` 0xa8a49b), porta MARROM (0x8b5a2b), janela de VIDRO (0xc4ecf7, miolo com `ALFA_JANELA` 0,7).
+  - **Porta para o mestre:** um CADEADO no meio (fechado ou aberto, conforme a porta; `desenharCadeado`) e a MÃOZINHA do mouse ao passar perto
+    (`cursorNoPonto` em `interacao.ts`, só sem ferramenta ligada).
+  - **Pastas da bolsinha:** "Pasta de cima" quebrava em duas linhas e empurrava o ícone; agora o nome e a linha de baixo têm UMA linha só (com "…"), e o ícone
+    fica sempre no mesmo lugar.
+- **AJUSTES (08/12/2026, pedidos do dono):**
+  - **Ficha FIXADA não fecha:** o ✕ e o "Fechar" de uma ficha fixada não a minimizam mais em silêncio: mostram o aviso "A ficha ... está FIXADA e não pode ser
+    fechada. Para fechar, solte-a no alfinete." (aviso geral da tela, `OpcoesEditorFicha.avisar`). Minimizar é pelo botão –; o Esc continua minimizando. O aviso
+    geral (`#aviso`) subiu de z-index 40 para 58, para aparecer POR CIMA das janelas de ficha (50 a 55).
+  - **Ferramentas 10% maiores:** `--escala-pilha` de 0,86 para 0,95 (o zoom, os ícones dos painéis, o acesso rápido e o painel aberto).
+  - **Coluna sempre REDONDA:** saiu a escolha círculo/quadrado do grupo "Paredes e colunas" (as colunas quadradas que já existem continuam valendo).
+  - **Luz e Condições do painel de ações do token:** abrir "Add condição" agora fecha a lista da Luz (a Luz já fechava as condições): só uma aberta.
+- **EMANAÇÃO É DE CADA TOKEN DO MAPA (08/12/2026, bug apontado pelo dono; VALE MAIS que "o MODELO da bolsa manda e as peças copiam" da emanação, 19/11/2026).**
+  Pôr a aura num goblin dava a aura a TODOS os goblins (ela ia para o modelo e `sincronizarPecas` a copiava). Agora: a aura fica só no token clicado (`aoEmanarToken`
+  e "Remover emanação" em `main.ts` usam o próprio token; o servidor grava no id pedido, e o caminho "sem autoridade" vale para qualquer token que esteja no
+  tabuleiro, `!guardado`); a peça nova nasce sem aura; editar o modelo não mexe na aura das peças. A DUPLICATA continua levando (é cópia de propósito).
+  Peças antigas que já tinham copiado a aura continuam com ela (tire pelo botão direito, "Remover emanação").
+- **ÍCONES DOS PAINÉIS NO TOPO (08/12/2026, pedido do dono).** Os painéis Desenho, Iniciativa, Área, Fog e Visão abrem por ÍCONES (SVGs do dono em
+  `public/images/svgs/ferramentas/`, como máscara `icone-painel-*`) numa mini-barra no topo, à direita do zoom (`#barra-paineis`, posição absoluta em relação
+  à pilha; no celular fica dentro da gaveta, abaixo do zoom). Clicar abre o painel na coluna, embaixo do acesso rápido (só um aberto; o ícone dele fica
+  destacado); clicar de novo, ou no cabeçalho do painel, fecha. Os painéis FECHADOS não aparecem mais na coluna (`.caixa-pilha.recolhida { display: none }`).
+  Testes e2e que abriam pelo cabeçalho passaram a clicar no ícone (`abrirGaveta` do `ajuda.mjs`, `desenho`, `fichas-cartoes`, `iniciativa`, `fog`,
+  `pilha-selecao-r`, `condicoes-ordem`); de quebra, as contagens antigas de 4 barras viraram 5 (com a Visão).
+- **PORTAS, JANELAS, GRUPOS DO PAINEL VISÃO E A BORDA RETA DA ÁREA VISÍVEL (08/12/2026, pedido do dono).**
+  - **Portas e janelas** são paredes com `tipo` ("porta" com `aberta`, ou "janela"; `Parede` em `visao.ts`). Quem decide o que bloqueia é `paredesQueBloqueiam(paredes, fonte)`
+    (compartilhado: o servidor e a máscara usam a mesma regra): a porta ABERTA não bloqueia; a JANELA não bloqueia a fonte cuja caixa (o token, `FonteDeVisao.lado`,
+    aumentada 1 casa para cada lado) toca a janela, ou seja, o token em cima dela ou numa casa vizinha; para os outros, tapa como parede.
+  - **Abrir e fechar:** só o MESTRE, pelo botão direito perto da porta (item "Abrir porta"/"Fechar porta" no menu do mapa, ícone `porta.svg`). Online vai o pedido
+    `porta_alternar` (x, y) e o servidor acha a porta mais perto (`portaPerto`) e avisa as paredes; o desenho só muda com o aviso. Fechada, a porta aparece para o
+    mestre por cima do mapa mesmo com o painel fechado (clara); aberta, fica apagadinha. A janela é azul-clara e só aparece com o painel aberto, como as paredes.
+  - **Painel Visão:** Área visível, Paredes e colunas e Luzes viraram GRUPOS que abrem e fecham (`<details class="visao-grupo">`); ligar uma ferramenta abre o grupo dela e
+    o destaca. Botões Porta e Janela no grupo das paredes. Tirada a margem negativa das seções, que fazia a ROLAGEM LATERAL (e `overflow-x: hidden` no conteúdo).
+  - **Borda da área visível RETA e LISA:** `tabuleiro/contornos.ts` transforma a máscara (8 pontinhos por casa) em laços de linhas: os degraus viram chanfros (o laço passa
+    pelo meio deles), os cantos de verdade (lados de 3 pontinhos ou mais) ficam onde estão (senão a sala sai torta), e a simplificação (Douglas-Peucker,
+    `TOLERANCIA_DO_CONTORNO` = 0,5 pontinho) junta tudo em retas. O preenchimento é pintado com esses laços num canvas (`evenodd` para os buracos) e a borda é uma
+    linha do PixiJS (nítida em qualquer zoom; refeita no zoom por `paredes.redesenharLinhas()`). Os lados que correm pela beira do mapa não ganham borda.
+    Saiu o `encolher` do `suavizarFog.ts`, que fazia a borda antiga em faixa.
+- **SOMBRA COMPLETAMENTE RETA: o POLÍGONO DE VISÃO (08/12/2026, pedido do dono; 3ª rodada das sombras).** Alisar a grade de pontinhos (1/8 de casa) deixava a borda
+  quase reta, mas ondulada. Agora a borda da LUZ é geometria:
+  - `poligonoDeVisao(fonte, colunas, linhas, bloqueio)` (`visao.ts`, compartilhado): RAIOS a partir do centro da fonte (um a cada ~0,08 casa na beira do alcance,
+    entre 96 e 720), cada um parando na 1ª parede, coluna (quadrada = 4 paredes; redonda/elipse = conta exata) ou saída da área visível (andando a cada meio pontinho
+    e refinando a beira 6 vezes pela metade), ou no alcance. Raios extras logo antes e depois de cada PONTA de parede e de cada TANGENTE de coluna redonda: a borda da
+    sombra sai exatamente na reta certa. Pontos na mesma reta saem (mensagem menor: ~6 KB por fonte; ~5 ms por fonte com 30 paredes e área).
+  - O SERVIDOR calcula os polígonos junto da máscara (`c.visao.poligonos`) e manda em `visao_definida` (`poligonos`) e, somados, ao mestre em `visao_dos_jogadores`.
+    A MÁSCARA continua decidindo o que se vê (peças, desenhos, explorado); o polígono só desenha. Ele não revela nada além do que a máscara já revela.
+  - O NAVEGADOR (`tabuleiro/fog.ts` `luzDosPoligonos`): com polígonos, a grade conta o que se vê agora como "já explorado", e no fim os polígonos (pintados num canvas
+    à parte, alargados `MARGEM_DA_BORDA_DA_LUZ` = 0,1 casa para cobrir a ondulação do explorado na beira) abrem a luz: some o escuro (jogador) ou fica o tom "os
+    jogadores veem aqui" (mestre). Sem polígonos (servidor antigo), a grade decide como antes. `limparPoligonos` confere o que vem da rede.
+  - REINICIAR o servidor para valer.
+- **Escuro do explorado, contorno da área visível e luz amarela (08/12/2026, pedido do dono; 2ª rodada das sombras).**
+  - **Transição preto → explorado:** a suavização (`tabuleiro/suavizarFog.ts`) alisava os tons todos juntos e errava onde TRÊS se encontram (preto, cinza do explorado
+    e claro: dentes e borrões quadrados). Agora é EM CAMADAS: cada degrau entre um tom e o seguinte é borrado e recortado sozinho, e os degraus são somados. Também
+    ficou mais rápida (o trabalho fino só nos trechos com borda): ~9 ms num mapa de 25 × 25, ~25 ms num de 50 × 50. `MAX_PIXELS_SOMBRA_LISA` caiu de 6 para 3 milhões
+    (um mapa de 100 × 100 é ampliado 2 vezes, não 3).
+  - **Explorado mais escuro:** `ALFA_ESCURO_EXPLORADO` 0,6 → 0,72 (só a tela do jogador; os filtros do mestre não mudaram).
+  - **Contorno forte da ÁREA VISÍVEL do mestre:** a área é alisada como as sombras, e o contorno é a área alisada menos a área ENCOLHIDA 1 pontinho (`encolher`)
+    alisada: uma faixa de 1/8 de casa por dentro da beira, lisa dos dois lados, com `ALFA_BORDA_AREA_VISIVEL` (0,9); o miolo continua com `ALFA_AREA_VISIVEL` (0,2).
+  - **Focos de luz AMARELOS:** `COR_LUZ` cinza claro → amarelo claro de lâmpada 0xffe066 (o círculo, o alcance e a prévia). Pedido explícito do dono; escolhido um
+    amarelo vivo e claro para não parecer dourado.
+- **Sombras lisas, paredes de pedra e destaque da seção em uso no painel Visão (08/12/2026, pedido do dono).**
+  - **Sombras da visão LISAS** ("as sombras são quadradas"). Duas partes: (1) `mascaraDeVisao` (`visao.ts`, compartilhado: REINICIAR o servidor) continua traçando uma
+    linha por bloco de 2 × 2 pontinhos, mas, na BORDA da sombra (um bloco vizinho deu o contrário), traça até cada pontinho: o degrau cai de 1/4 para 1/8 de casa
+    (~8,5 ms numa bolha de 18 m com 30 paredes e área, quase o mesmo de antes). (2) Só desenho: `tabuleiro/suavizarFog.ts` amplia a transparência do fog até
+    `ESCALA_SOMBRA_LISA` (4) vezes, borra de leve (duas caixas de 3) e RECORTA no meio entre o claro e o escuro de cada trecho (rampa curta): a escadinha vira linha
+    reta e nítida. Vale também para a borda do pincel de fog. Mapa cuja imagem ampliada passaria de `MAX_PIXELS_SOMBRA_LISA` (6 milhões) fica com o desenho antigo.
+    Efeito colateral aceito: um canto da sombra fica levemente arredondado (raio ~1/4 de casa).
+  - **Paredes e colunas parecem PEDRA** (antes ciano, a mesma cor da área visível): miolo cinza `COR_PAREDE` (0x8e8e98) com contorno escuro `COR_CONTORNO_PAREDE`; traço mais
+    grosso; nós como um botãozinho de pedra; coluna quase opaca (`ALFA_COLUNA` 0,9). As prévias seguem o mesmo estilo, mais fracas.
+  - **Destaque da seção em uso no painel Visão:** com uma ferramenta ligada, a seção dela (Área visível, Paredes e colunas ou Luzes) ganha fundo e borda cinza claros
+    (`section.em-uso`, em `painelVisao.ts` `marcar`). Interpretação de "deixar todo esse campo interno em highlight".
+- **Ajustes de painéis e do foco de luz (08/12/2026, pedido do dono).**
+  - **Área:** saiu a dica de como usar ("Clique na ponta..."); a explicação de cada forma continua na dica do mouse do botão dela.
+  - **Iniciativa:** saiu o título "Ordenar por" (o nome ficou no `title` e no `aria-label` da lista).
+  - **Fog:** o pincel é sempre PROPORCIONAL: saíram o deslizante vertical da altura e o botão "Proporcional" (o pincel elíptico, largura ≠ altura, deixou de existir no
+    painel). Livre, Casa e Puxar, um por linha. Só 4 tamanhos prontos: 0,5, 2, 5 e 12 (a metade do lado, em casas: 1, 4, 10 e 24 casas).
+  - **Paredes, botão direito:** com uma linha em andamento, o 1º direito só SOLTA a linha (o próximo clique começa uma parede nova, com a ferramenta ainda ligada);
+    o 2º volta a Mover.
+  - **"Foco de luz" no menu do mapa virou um GRUPO, como Ping e Área:** o item põe 9 m; o submenu tem os alcances prontos (`LUZES_DO_TOKEN`) e o campo "Outro"
+    (metros digitados, Enter ou Ok). O foco nasce com o alcance escolhido.
+  - **Correção nos focos:** `tabuleiro/focosDeLuz.ts` destruía e refazia os desenhos ao passar o mouse; o PixiJS só calcula a posição de um desenho novo no quadro
+    seguinte, então um clique direito logo ao chegar no foco caía no MAPA. Agora cada foco tem desenhos permanentes e o mouse só liga a visibilidade do alcance.
+  - **O círculo do foco ficou menor, mais transparente e PROPORCIONAL ao alcance:** `raioDoPontoDeLuz(metros)` (`visao.ts`) cresce em linha reta de
+    `RAIO_MINIMO_DO_PONTO_DE_LUZ` (0,15 casa) até o antigo tamanho, `RAIO_DO_PONTO_DE_LUZ` (0,4 casa), que virou o MÁXIMO, alcançado em `METROS_DO_PONTO_MAXIMO` (24 m) ou
+    mais (9 m ≈ 0,24 casa). Preenchimento 0,35 → 0,2 e borda 0,85 → 0,5. A prévia da ferramenta Luz e a BORRACHA (área de clique) seguem o mesmo tamanho.
+- **FOCOS DE LUZ + 7 ajustes da visão e da pilha (07/12/2026, pedido do dono).** VALE MAIS que a "Luz do MAPA" do item de baixo.
+  - **Focos de luz:** a luz do mapa virou um FOCO com número e DONO (`LuzDoMapa {id, dono, x, y, metros}`). O mestre E os jogadores criam (botão direito no mapa, "Foco de luz",
+    9 m, `METROS_DO_FOCO`; o mestre também pela ferramenta Luz do painel Visão). Desenhado em `tabuleiro/focosDeLuz.ts`: um círculo semitransparente (`RAIO_DO_PONTO_DE_LUZ`
+    0,4 casa) entre o fog e os tokens; quem o criou (ou o mestre) o ARRASTA (otimista, como os tokens) e no botão direito abre `ui/menuFoco.ts` (alcance e "Apagar o foco").
+    O foco de outra pessoa não pega o mouse. Pedidos `foco_criar`, `foco_mudar`, `foco_apagar` (o servidor confere o dono; usa o mapa DE QUEM PEDIU, não o do mestre) e o
+    evento `focos_de_luz` para todos do mapa. Limite de 5 por jogador (`MAX_FOCOS_POR_JOGADOR`). Os focos SAÍRAM do desfazer do painel Visão e do `paredes_definidas`
+    (cada jogador mexe nos seus; desfazer do mestre não pode apagar foco alheio). Decisão: o foco de um jogador dá visão a TODOS os jogadores (risco de "espiar" aceito).
+  - **Alcance digitado:** `ui/opcoesDeLuz.ts` (lista dividida pelo "Luz ▾" do token e pelo menu do foco) ganhou o campo "Outro" (0,5 a 60 m, de meio em meio metro; Enter ou
+    Ok) e o botão rápido "Média · 9 m" (`LUZES_DO_TOKEN`).
+  - **Nós das paredes:** a visão vazava pela PONTA onde duas paredes se encontram (o teste de corte era estrito e nenhuma das duas contava a ponta). Agora a linha que passa
+    exatamente pela ponta é cortada (`cruza` em `visao.ts`); teste de unidade novo (falha com a regra antiga).
+  - **Tecla B** liga/desliga a borracha dos desenhos (`ui/atalhos.ts`; títulos com "(B)").
+  - **Gaveta da pilha dentro da tela:** `ui/pilha.ts` mede o espaço do topo da gaveta aberta até o pé da tela (`--altura-gaveta`, margem `MARGEM_GAVETA_PILHA`) e o resto
+    ROLA, com a barra fina (a barra escondida da Visão saiu: escondia o fim do painel sem aviso). Pilha em 86% (`--escala-pilha`, era 80%).
+  - **Coluna** põe o encaixe em Livre; escolher **Livre/Casa/Puxar** liga o Pintar da área se nenhuma ferramenta da área estava ligada.
+- **SISTEMA DE VISÃO, ETAPA 2: AS LUZES (07/12/2026, pedido do dono) + régua no botão direito + pilha 20% menor.**
+  - **Luz do TOKEN:** no painel do botão direito, "Luz ▾" (só para quem edita a peça: o mestre, o dono, o editor) lista Vela 3 m, Pequena 6 m, Tocha / magia Luz 12 m,
+    Lanterna 18 m, Forte 24 m e "Apagar a luz" (`LUZES_DO_TOKEN` no config). Pedido `luz_token`; o servidor guarda em `servidor/paredes.ts` (`luzesDosTokens`, gravado no
+    paredes.json) e apaga sozinho quando a peça sai do tabuleiro (`esquecerLuzesOrfas` na reconciliação). Dá visão a quem EDITA a peça: na conta da visão, o alcance do token é
+    o maior entre a visão no escuro e a luz. Cada pessoa recebe `luzes_dos_tokens` só das peças que edita (o mestre, todas).
+  - **Luzes do MAPA:** ferramenta "Luz" no painel Visão (alcance com − e +, em metros; "Limpar luzes"): só o mestre põe; dão visão a TODOS os jogadores do mapa (cortadas por
+    paredes, colunas e área). Guardadas com as paredes; entram no desfazer. A borracha do painel agora manda um pedido só, `visao_apagar` (paredes, colunas e luzes).
+  - Simplificação: o alcance é o TOTAL (luz forte + penumbra; tocha 6 m + 6 m = 12 m); não há brilho desenhado no token (a visão mostra a área iluminada).
+  - **Régua:** o botão direito também larga a régua (no meio de uma medida, ainda fixa um ponto).
+  - **Pilha da esquerda 20% menor:** `zoom: var(--escala-pilha)` (0,8) no #pilha; no celular continua 1. A barra de acesso rápido usa a escala para se centralizar.
+  - Testes: unidade 145 (luzes); e2e `visao-servidor` ganhou 2q a 2v; NÃO rodados. Os e2e que sobem servidor esperavam a palavra "escutando" (o servidor diz "Ligado em" desde a
+    mudança do console): esperavam 10 s à toa; corrigido nos 17 arquivos.
+- **O BOTÃO DIREITO LARGA A FERRAMENTA (07/12/2026, pedido do dono):** com o lápis, a borracha, as formas, a Área, os pincéis do Fog ou as ferramentas da Visão, o clique
+  direito no mapa termina o que estava em andamento (a linha de paredes) e volta a Mover, com o cursor normal, em vez de abrir o menu do mapa. A régua continua igual (o direito
+  fixa um ponto), e no meio de um arrasto o direito continua indo para a ferramenta (a Área sendo posicionada é cancelada; o 2º direito larga a ferramenta).
+- **MAIS AJUSTES NO PAINEL VISÃO (07/12/2026, pedido do dono):** fechar a barra Visão (ou abrir outra barra, que a fecha) volta a Mover NA HORA, com o cursor normal (o
+  main.ts observa o BOTÃO de recolher, que muda no clique, e não a caixa, que só mudava no fim da animação; o cursor do canvas é trocado na hora); a grade das paredes ficou a
+  cada 1/4 de casa (`GRUDE_DA_PAREDE` = 0,25: pontas, meio e entre os dois); paredes e colunas começam no encaixe LIVRE (Grade é a opção); Desfazer e Refazer viraram setas
+  (SVGs novos `desfazer.svg` e `refazer.svg`), os "Apagar" do painel usam o ícone da borracha, e os dois pincéis do FOG mostram as palavras "Revelar" e "Pintar" no lugar dos ícones;
+  "Puxar" da área escolhe o QUADRADO sozinho; Livre/Casa/Puxar e Parede/Coluna/Apagar ficaram um por linha.
+- **AJUSTES NO SISTEMA DE VISÃO (07/12/2026, pedido do dono, 9 itens):**
+  - **Fog do mestre mais claro de novo:** `ALFA_FOG_MESTRE` voltou a 0,55 (o de antes); explorado 0,27 e visto agora 0,04, para os três tons continuarem bem separados.
+  - **DESFAZER no painel Visão** (botões Desfazer/Refazer e Ctrl+Z/Ctrl+Y com o painel aberto): antes de cada mudança o navegador guarda uma CÓPIA (paredes, colunas e a área
+    em texto; até `PASSOS_DESFAZER_VISAO`); desfazer manda a cópia num pedido novo, `visao_restaurar`, e o servidor põe tudo de volta de uma vez. Vale só para o mapa em
+    que foi feito; uma área maior que `MAX_BYTES_DESFAZER_AREA` avisa em vez de mandar. "Resetar visão dos jogadores" não se desfaz.
+  - **Encaixe das paredes e colunas:** o "Grudar na grade" virou dois botões, **Grade** e **Livre**.
+  - **Pincel da área como o do fog:** Livre, Casa (casas inteiras) e Puxar (arrastar uma caixa ou elipse), em círculo ou quadrado; o tamanho com − e + (a mesma escala do fog).
+  - **Painel reorganizado:** a Área visível vem antes das Paredes; o deslizante e a barra de rolagem do lado saíram (interpretação de "slide lateral": as duas; o painel foi
+    feito compacto, e numa tela baixa ainda rola com a roda do mouse); o botão de recolher ganhou o estilo das outras caixas; a dica fixa virou um "?" que mostra as dicas.
+  - **Fog sem o triângulo:** o pincel do fog ficou só com círculo e quadrado (o triângulo continua no Desenho; pinceladas antigas com triângulo continuam valendo).
+  - **COLUNAS:** a ferramenta "Coluna" põe a cada clique um pilar redondo ou quadrado, do tamanho escolhido, que bloqueia a visão como uma parede (`Coluna` em `src/visao.ts`;
+    uma coluna em cima do próprio token não o cega). Pedidos `colunas_criar`, `colunas_apagar`, `colunas_limpar`; guardadas com as paredes em `dados/paredes.json`. A borracha
+    ("Apagar") apaga paredes e colunas. Testes: unidade 144; e2e `visao-servidor` ganhou 2m a 2p (colunas e restaurar) e `fog` trocou o 4q4 (triângulo); NÃO rodados.
+- **SISTEMA DE VISÃO, ETAPAS 3 E 4: PAREDES E ÁREA VISÍVEL + "RESETAR VISÃO DOS JOGADORES" (07/12/2026, pedido do dono).** Um painel novo, **Visão** (5ª barra da pilha, só
+  do mestre; `ui/painelVisao.ts`, `tabuleiro/paredes.ts`, `css/painelVisao.css`): ferramentas **Parede** (cliques ligam pontos numa linha; clicar de novo no último ponto ou Esc termina;
+  arrastar faz uma parede só; "Grudar na grade" põe as pontas a cada meia casa), **Apagar parede**, **Pintar/Apagar área visível** (pincel redondo), "Limpar paredes", "Limpar área" e
+  "Resetar visão dos jogadores" (esquece o explorado do mapa; todos recebem a visão de novo). Com a barra aberta, o mestre vê as paredes e a área sobre o mapa (ciano).
+  **Regra (src/visao.ts):** a visão sai do centro do token em LINHAS (uma por bloco de 2 × 2 pontinhos, a cada 1/4 de casa): uma parede no caminho corta; com área visível
+  (se algo foi pintado), fora dela nada se vê e sair dela no caminho também corta (a borda funciona como parede; perto do token, 0,35 casa de folga). Medido: ~1,4 ms sem
+  paredes, ~8 ms com 100 paredes e área, numa bolha de 18 m.
+  **Servidor:** `servidor/paredes.ts` guarda paredes e área por mapa em `dados/paredes.json` (no `.gitignore`; a "versão" sobe a cada mudança e entra na chave da visão de cada jogador).
+  Pedidos novos, só do mestre: `paredes_criar`, `paredes_apagar`, `paredes_limpar`, `area_pintar`, `area_limpar`, `visao_resetar`. Só o mestre recebe `paredes_definidas`.
+  **Mudança no protocolo:** `visao_definida` e `visao_dos_jogadores` passaram a levar a máscara PRONTA (`vista`), no lugar das fontes: o navegador do jogador não recebe as paredes
+  (elas contariam onde há salas escondidas). Testes: unidade 143 (paredes, área em L, limpeza); e2e `visao-servidor` atualizado, NÃO rodado.
+- **AJUSTES DO DONO (07/12/2026, depois da visão):** (1) AVISO antes de mudar o tamanho do tabuleiro com fog ligado e algo revelado (`confirmarTamanhoComFog` no main.ts, a caixa de confirmar do
+  jogo; uma vez por mapa): o fog é guardado por casas e se desalinha do desenho, e o explorado dos jogadores no mapa é apagado. Vale para +/-, o número digitado, "Alinhar mapa" e "Voltar ao padrão"
+  (trocar de mapa não pergunta). `temAreaRevelada` em src/fog.ts. (2) TOKEN DO JOGADOR EMBAIXO DE UM QUE ELE NÃO CONTROLA: o PixiJS entrega o clique ao token de cima, e o clique parava ali;
+  agora passa para o token DELE que estiver por baixo no mesmo ponto (`tokenUsavelEm` + `apertarToken` em tabuleiro/tokens.ts; o botão direito continua indo ao de cima). (3) DICAS DE SENHA:
+  na tela de login ("Esqueci minha senha": a do jogador sempre; a do mestre, com o comando, só no computador do servidor), no terminal ao ligar (seção "SENHAS", no lugar do passo a passo de
+  apagar a conta à mão) e no TODO (levar à documentação final). (4) TONS DO MESTRE mais afastados: 0,78 / 0,42 / 0,08 (config.ts).
+- **FILTROS DO MESTRE, COMANDO DO MESTRE E CONSERTO DAS MARCAS DA MESA (07/12/2026, pedido do dono).**
+  **Filtros do mestre:** sob o fog, o mestre vê em camadas: o fog de sempre (`ALFA_FOG_MESTRE`, era a constante `ALPHA_PARA_O_MESTRE` do fog.ts), mais claro onde algum jogador
+  JÁ ESTEVE (`ALFA_FOG_MESTRE_EXPLORADO`) e mais claro ainda onde algum jogador VÊ AGORA (`ALFA_FOG_MESTRE_VISTO`), todos em config.ts. "Os jogadores" = a SOMA: o que é visto agora vem dos
+  jogadores CONECTADOS no mapa do mestre; o explorado, de todos os jogadores (também de quem saiu). O servidor manda só ao mestre o evento `visao_dos_jogadores` (as fontes e, na 1ª vez no
+  mapa, o explorado somado), em `atualizarVisaoDoMestre` (servidor/visao.ts), depois de cada reconciliação, ao entrar e quando um jogador sai. (Interpretação: a soma de todos, sem escolher
+  um jogador; se o dono quiser ver um jogador por vez ou ligar e desligar os filtros, falta um botão.)
+  **Comando do mestre:** `npm run mestre -- senha` (pede a senha nova, escondida, e encerra as sessões do mestre) e `npm run mestre -- nome "Novo nome"` (o id da conta vem do nome:
+  se ele muda, o id é trocado em TODOS os .json da pasta de dados, valores e chaves). Recusa-se a rodar com o servidor ligado (testa a porta). `servidor/mestre.ts`.
+  **Conserto (defeito da etapa 1 da visão):** a criação da "Caverna (teste de visão)" gravava o mesa.json antes de o servidor ler as marcas de "já criado"; a marca `exemplos` foi gravada
+  `false` e, ao religar, a mesa do dono foi tratada como NOVA (recriou as fichas de exemplo e trocou o status da mesa pelo de fábrica). Agora as marcas são lidas logo depois de carregar o mesa.json.
+- **SISTEMA DE VISÃO, ETAPA 1: VISÃO NO ESCURO (07/12/2026, pedido do dono; decisões no `BRAINSTORM.md`, "SISTEMA DE VISÃO").** O ESCURO é o FOG do mapa. Um token cuja ficha tem
+  `VISAO_NOTURNA:: 9` (em METROS; 9 m = 6 casas, contadas da BORDA do token) enxerga isso dentro do escuro. Cada JOGADOR vê só o que os tokens DELE veem (os que ele é DONO ou EDITOR: quem só
+  lê um token não ganha a visão dele); o mestre vê tudo, e o que o mestre revela com o pincel vale para todos. O que o jogador JÁ VIU fica EXPLORADO: o escuro ali vira um véu transparente
+  (`ALFA_ESCURO_EXPLORADO`), mas ele não vê quem está lá (o servidor não manda essas peças). Tokens sem a variável não enxergam no escuro.
+  **Como:** `src/visao.ts` (compartilhado: a fonte do token, a máscara de visão no formato da do fog, o explorado); `visaoNoturnaEmMetros` em `estado.ts` (guardada por ficha, refeita quando o
+  texto muda); no servidor, `servidor/visao.ts` refaz a visão de cada jogador antes de cada reconciliação (`atualizarVisaoDe`), `pecaOcultaPelaFog`, os desenhos e os pings passam a considerar
+  a visão, e o evento novo `visao_definida` manda as FONTES (o navegador refaz a máscara com o mesmo código) e, na 1ª vez no mapa, o EXPLORADO; `servidor/explorado.ts` guarda o explorado por
+  usuário e mapa em `dados/explorado.json` (no `.gitignore`). No navegador, `tabuleiro/fog.ts` pinta: limpo onde vê, véu onde já viu, preto no resto.
+  **Para testar:** uma mesa (nova ou a do dono) ganha UMA vez o mapa "Caverna (teste de visão)" (o tamanho e a grade da caverna, fog ligado e todo coberto; marca `mapaDeVisao` no mesa.json);
+  os personagens de exemplo (de teste e os do servidor: Thorin, Clériga) têm `VISAO_NOTURNA:: 9`. As Instruções explicam a variável (junto do PV e da Iniciativa) e a mecânica.
+  **Testes:** unidade 140 passando (novo `tests/unidade/visao.test.ts`); e2e novo `visao-servidor` escrito e NÃO rodado.
 - **AJUSTES DO DONO (07/12/2026, 7ª rodada; 7 pedidos).** VALE MAIS que a 6ª nos pontos (4) e (7).
   (1) **Lápis da nota até 40** (`ESPESSURA_MAX_LAPIS_NOTA`; era 24) e **letra até 60 px** (`TAMANHOS_FONTE_NOTA` ganhou 48 e 60).
   (2) **NOTA SEM TÍTULO: o título simplesmente some** (na leitura e no cartão da lista; o cartão fica só com "Pergaminho · sua · Privada"). Nada de "Pergaminho sem título": `tituloDaNota` devolve vazio.

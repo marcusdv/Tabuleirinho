@@ -41,10 +41,10 @@ No **mesmo computador do servidor**, abra no navegador:
 http://127.0.0.1:3737/
 ```
 
-- Aparece a **tela de login**. Na primeira vez, escreva um **nome** e uma **senha curta** (mínimo de 4 caracteres) e clique em **Criar conta**. **A primeira conta criada neste computador é a do mestre.** Antes disso, ninguém mais consegue criar conta.
+- Aparece a **tela de login**. Na primeira vez, escreva o seu **nome** e uma **senha** (mínimo de 4 caracteres) e clique em **Criar a conta do mestre**. **Quem entra primeiro neste computador é o mestre.** Antes disso, nenhum jogador entra.
 - O mestre só entra **do próprio computador do servidor**: quem vem de fora, por rede ou túnel, entra sempre como jogador. Depois do primeiro login a sessão fica guardada e você não precisa entrar de novo.
-- Deu certo quando aparece no alto da tela **"● Online: SeuNome · Na mesa: …"**, com um botão **Sair**. Só o mestre tem, na bolsa em tela cheia (tecla **Q**), as abas **Mapas**, **Contas** e **Condições**.
-- **Esqueceu a senha do mestre?** Desligue o servidor, apague em `dados/contas.json` a conta com `"mestre": true` e ligue de novo; crie a conta outra vez. As fichas, os tokens e os mapas não são tocados.
+- Deu certo quando aparece, no canto inferior esquerdo, a lista de **quem está online** (o seu nome com um círculo verde). Só o mestre tem, na bolsa em tela cheia (tecla **Q**), as abas **Mapas**, **Contas** e **Condições**.
+- **Esqueceu a senha do mestre?** Desligue o servidor e, na pasta do jogo, rode `npm run mestre -- senha` (pede a senha nova). As fichas, os tokens e os mapas não são tocados.
 
 ### Passo 3: deixar os amigos entrarem
 
@@ -87,23 +87,23 @@ Cada amigo abre no navegador o endereço do servidor (sem mais nada depois):
 | **Fora de casa** (pelo túnel) | `https://algo.trycloudflare.com/` |
 | **Mesma rede** | `http://IP-DO-PC:3737/` |
 
-- Cada pessoa cria a **sua conta** (nome e senha curta) na primeira vez e depois só entra. **A conta existe só neste servidor**; o aviso aparece na tela de login. O nome é único (não diferencia maiúsculas nem acentos).
-- A sessão **não expira**: só termina se a pessoa clicar em **Sair** ou se o mestre a encerrar. Apagou o histórico do navegador? É só entrar de novo com o mesmo nome e a mesma senha.
-- Esqueceu a senha? O mestre redefine a conta. Depois de 5 senhas erradas seguidas, a tentativa trava por 5 minutos.
+- O jogador **não tem senha própria**: escreve só o seu **nome** e entra. O nome existe só neste servidor, é único (não diferencia maiúsculas nem acentos) e é ele que guarda as fichas e os tokens da pessoa: use sempre o mesmo. Um nome que já está na mesa não entra de novo.
+- **SENHA DA MESA (opcional).** A mesa começa **sem senha**: quem tiver o endereço entra. Para fechar a mesa, abra o arquivo **`dados/config.txt`** (criado sozinho na primeira vez que o servidor liga) e preencha `senha_da_mesa=suasenha`. Todos os jogadores passam a digitar essa senha (a mesma para todos). Vale no próximo login, sem religar; quem já entrou continua dentro (para tirar alguém, use a aba **Contas**). Depois de 5 senhas erradas seguidas, a tentativa trava por 5 minutos.
+- A sessão **não expira**: o navegador lembra a pessoa. Só termina se o mestre a encerrar ou a conta for apagada. Apagou o histórico do navegador? É só entrar de novo com o mesmo nome.
 - O `IP-DO-PC` é o endereço do computador do mestre na rede: `hostname -I` no Linux, `ipconfig` no Windows, `ipconfig getifaddr en0` no macOS.
 - O jogador só vê e usa o que é dele ou o que o mestre liberou. O mestre libera tokens, fichas e grupos pelo menu **Compartilhar…** (clique direito numa ficha de token da bolsa) e define os limites por jogador na aba **Contas**.
 
 ### Mestre × jogador
 
-- **Mestre** é a conta criada primeiro, no computador do servidor, e só entra **de lá**: o servidor reconhece o túnel e ninguém de fora se promove a mestre.
-- **Jogador** é qualquer outra conta, de qualquer lugar. Para testar o outro lado, use uma segunda janela anônima.
+- **Mestre** é a conta criada primeiro, no computador do servidor, e só entra **de lá**, com a **senha dele** (a única senha própria da mesa): o servidor reconhece o túnel e ninguém de fora se promove a mestre.
+- **Jogador** é qualquer outro nome, de qualquer lugar. Para testar o outro lado, use uma segunda janela anônima.
 - O mestre controla tudo. O **jogador só vê e usa o que é dele ou o que o mestre liberou**, mas todos veem as peças no tabuleiro. Quem cria um token ou uma ficha é o **dono** (limite padrão de 5 de cada por jogador; o mestre muda isso na aba **Contas** da bolsa em tela cheia). As liberações (leitor e editor) ficam em `dados/permissoes.json`.
-- **Aba Contas** (bolsa em tela cheia, só o mestre, **só no computador do servidor**): lista as contas (online ou não, último acesso) e, por conta, **Redefinir senha**, **Encerrar sessões**, **Tirar acessos**, **Tornar/Tirar mestre**, **Banir** e **Apagar conta**. Também tem **Limpar todos os acessos**, a lista de **Banidos**, o backup e os limites por jogador. Um mestre que veio de fora (por ter recebido o poder) vê o aviso *"A configuração do mestre só abre no computador do servidor, pelo endereço direto"*. Quem recebe o poder de mestre o mantém entre as sessões (guardado em `dados/permissoes.json`).
-- **A pessoa é a sua conta** (`dados/contas.json`: senha só como hash). As permissões e os favoritos seguem o id da conta (`u_ana`).
+- **Aba Contas** (bolsa em tela cheia, só o mestre, **só no computador do servidor**): lista as contas (online ou não, último acesso) e, por conta, **Encerrar sessões**, **Tirar acessos**, **Tornar/Tirar mestre**, **Banir** e **Apagar conta**. Também tem **Limpar todos os acessos**, a lista de **Banidos**, o backup e os limites por jogador. Um mestre que veio de fora (por ter recebido o poder) vê o aviso *"A configuração do mestre só abre no computador do servidor, pelo endereço direto"*. Quem recebe o poder de mestre o mantém entre as sessões (guardado em `dados/permissoes.json`).
+- **A pessoa é o seu nome** (`dados/contas.json`; a senha do mestre fica só como hash). As permissões e os favoritos seguem o id da conta (`u_ana`).
 
 ### Cuidados
 
-- O login é **nome + senha curta, só neste servidor** (sem Google nem e-mail). Um proxy reverso seu (nginx, por exemplo) precisa mandar `X-Forwarded-For`; o `cloudflared` já manda. Guarde o `dados/contas.json` junto do backup.
+- O login é **só o nome** (mais a senha da mesa, se você pôs uma no `dados/config.txt`), e só neste servidor (sem Google nem e-mail). **Sem senha da mesa, qualquer um com o endereço entra e pode escolher o nome de outro jogador que não esteja online:** para jogar com o túnel aberto, ponha uma senha. Um proxy reverso seu (nginx, por exemplo) precisa mandar `X-Forwarded-For`; o `cloudflared` já manda. Guarde o `dados/contas.json` junto do backup.
 - Os dois terminais ficam abertos e o computador ligado e sem suspender.
 - O que a mesa guarda é **gravado em `dados/`**, que é **sua**: faça backup e não a envie ao git (`DADOS=/outra/pasta npm run servidor` troca o lugar). Ali ficam: `fichas/`, `tokens/`, `pecas/`, `grupos/`, `pastas/` e `mapas/` (com as imagens); e os arquivos `mesa.json` (tamanho do tabuleiro, status, ações, valores e a **iniciativa**), `permissoes.json`, `desenhos.json`, `cenas.json` (tamanho e grade de cada mapa), `fog.json` (a névoa), `condicoes.json` (as condições da mesa) e `usuarios.json` (favoritos de cada pessoa) e `contas.json` (contas e sessões). **Só o chat** segue a vida do servidor (some ao reiniciar).
 - **Backup da campanha:** na aba **Contas** (só o mestre, só online) o botão **"Baixar backup da campanha"** baixa um `.zip` com a pasta `dados/` inteira.

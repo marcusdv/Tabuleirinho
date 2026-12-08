@@ -49,7 +49,7 @@ const PORTA = 3795;
 const dados = mkdtempSync(join(tmpdir(), "tabuleirinho-dados-"));
 const proc = spawn(process.execPath, ["servidor/servidor.ts"], { cwd: RAIZ, env: { ...process.env, PORT: String(PORTA), DADOS: dados } });
 let saida = ""; proc.stdout.on("data", (d) => (saida += d)); proc.stderr.on("data", (d) => (saida += d));
-await new Promise((res) => { const t = setInterval(() => { if (saida.includes("escutando")) { clearInterval(t); res(); } }, 30); });
+await new Promise((res) => { const t = setInterval(() => { if (/escutando|Ligado em/.test(saida)) { clearInterval(t); res(); } }, 30); });
 function cliente(apelido) {
     return new Promise((resolver) => {
         const ws = new WebSocket(`ws://127.0.0.1:${PORTA}/ws?papel=mestre`);

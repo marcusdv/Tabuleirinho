@@ -385,6 +385,22 @@ Coisas que o site deve oferecer ou dizer para facilitar a vida de quem monta a m
     - (9) **TOKENS ÚNICOS E MÚLTIPLOS — DECIDIDO pelo dono (16/11/2026; isto SUBSTITUI a sugestão anterior do Claude de "mover a mesma peça"):** **os tokens NÃO viajam entre cenas: cada cena posiciona os seus próprios tokens.** **Token MÚLTIPLO** (monstros, como os goblins): só existe NA CENA em que foi colocado; para usá-lo em outra cena, é preciso COLOCÁ-LO DE NOVO lá e REAJUSTÁ-LO (posição, vida etc.) se for o caso.
     - **Token ÚNICO** (personagens de jogador e NPCs importantes): **no máximo UM por cena**, e os de todas as cenas **COMPARTILHAM a mesma ficha** (como os status do jogador moram NA ficha, a vida não "renasce" ao trocar de cena). Ainda a desenhar quando chegarmos às cenas: como o app distingue um token único de um múltiplo na bolsa, e o que acontece ao tentar colocar um segundo único na mesma cena.
 
+### SISTEMA DE VISÃO: visão no escuro, luzes, paredes e área revelável (decidido com o dono em 07/12/2026; AS 4 ETAPAS FEITAS)
+- **O escuro é o FOG.** O que o mestre revela com o pincel do fog fica visível para TODOS. O mestre vê tudo.
+- **Visão no escuro:** a variável da ficha `VISAO_NOTURNA:: 9`, em METROS (contada da borda do token). Cada jogador vê no escuro SÓ o que os tokens DELE veem (isolado dos outros jogadores):
+  com dois tokens com visão, vê a área dos dois. Tokens SEM a variável não enxergam nada no escuro (só com luz, etapa 2).
+- **Memória (explorado):** ao sair, a área volta a escurecer, mas NÃO vira o fog preto: fica um escuro TRANSPARENTE, mostrando o mapa (ele já passou ali e conhece o terreno), sem mostrar
+  o que está lá agora.
+- **Luzes (etapa 2):** (a) no TOKEN, pelo botão direito, uma luz TEMPORÁRIA (como uma emanação, mas de visão: tochas, magia Luz...), que dura enquanto o token estiver no tabuleiro ou até
+  ser cancelada; o mestre põe em qualquer token, o jogador no próprio; dá visão ao DONO do token e ao mestre. (b) No MAPA (fogueiras, tochas na parede): os FOCOS DE LUZ.
+  **Mudou (07/12/2026, pedido do dono):** o MESTRE e os JOGADORES criam focos (botão direito no mapa, "Foco de luz"; o mestre também pela ferramenta Luz do painel Visão);
+  o foco é um círculo semitransparente que QUEM O CRIOU (ou o mestre) arrasta pelo mapa e, no botão direito, muda o alcance ou apaga. Dá visão a TODOS os jogadores do mapa
+  (inclusive o foco de um jogador: risco aceito de um jogador "espiar" com um foco longe do token; limite de 5 focos por jogador por mapa, `MAX_FOCOS_POR_JOGADOR`).
+- **Paredes (etapa 3):** o mestre desenha as paredes (linhas): elas marcam os limites da visão (não se vê através delas).
+- **Área revelável (etapa 4):** o mestre pinta onde se pode andar e ver (a sala, não as paredes). Um token dentro da área pintada só vê dentro dela, e a BORDA da pintura bloqueia a linha de
+  visão como uma parede (numa sala em L, quem está na ponta horizontal não vê o topo do braço vertical).
+- **Para testar:** um mapa "Caverna (teste de visão)" e os personagens de exemplo com `VISAO_NOTURNA`; a mecânica e a variável nas Instruções (junto do PV e da Iniciativa).
+
 ### Ideias malucas
 
 -

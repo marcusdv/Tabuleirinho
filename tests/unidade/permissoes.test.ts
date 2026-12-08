@@ -62,9 +62,8 @@ test("limpar acessos de TODOS (null) zera as liberações mas não a posse", () 
 });
 
 test("os pedidos da tela Contas só passam bem formados", () => {
-    assert.deepEqual(lerPedido({ tipo: "conta_senha", usuario: "u_ana", senha: "abcd" }), { tipo: "conta_senha", usuario: "u_ana", senha: "abcd" });
-    assert.equal(lerPedido({ tipo: "conta_senha", usuario: "u_ana", senha: "abc" }), null); // (curta demais)
-    assert.equal(lerPedido({ tipo: "conta_senha", usuario: "../x", senha: "abcd" }), null); // (id inválido)
+    assert.equal(lerPedido({ tipo: "conta_senha", usuario: "u_ana", senha: "abcd" }), null); // (o "redefinir senha" saiu em 08/12/2026: os jogadores não têm senha própria)
+    assert.equal(lerPedido({ tipo: "conta_sessoes", usuario: "../x" }), null); // (id inválido)
     assert.deepEqual(lerPedido({ tipo: "conta_sessoes", usuario: "u_ana" }), { tipo: "conta_sessoes", usuario: "u_ana" });
     assert.deepEqual(lerPedido({ tipo: "conta_apagar", usuario: "u_ana" }), { tipo: "conta_apagar", usuario: "u_ana" });
     assert.deepEqual(lerPedido({ tipo: "limpar_acessos", usuario: null }), { tipo: "limpar_acessos", usuario: null });

@@ -40,14 +40,16 @@ await p.fill("#editor-ficha-texto", "FOR:: 16\n(Ataque)[1d20 + FOR]\num texto qu
 await p.waitForTimeout(150);
 
 // ================= 1) arrastar por cada parte NEUTRA
+// O vão de 8 px entre o campo do nome e os botões (fixar, minimizar, fechar) da barra de cima.
+const vaoDoTopo = async () => { const f = await caixa("#editor-ficha-ferramentas"); return { x: f.x - 8, y: f.y, width: 8, height: f.height }; };
 const painel = await caixa("#editor-ficha-painel");
-ok("1a) pela barra do alto (o espaço do meio, entre o tipo da ficha e os botões)", await moveu(meio(await caixa("#editor-ficha-topo"))));
-ok("1b) pelo rótulo 'alterações não salvas' (que ocupa o espaço livre do alto)", await moveu(meio(await caixa("#editor-ficha-nao-salvo"))));
+{ const t = await caixa("#editor-ficha-topo"); ok("1a) pela folga de CIMA da janela (acima do nome e dos botões: desde 08/12/2026 o nome ocupa o meio da barra)", await moveu({ x: t.x + t.width / 2, y: t.y - 4 })); }
+ok("1b) pelo vão entre o campo do nome e os botões da barra de cima (o rótulo 'alterações não salvas' saiu em 08/12/2026)", await moveu(meio(await vaoDoTopo())));
 let pn = await caixa("#editor-ficha-painel");
 ok("1c) pela BORDA/folga esquerda da janela (o espaço entre a margem e o campo do nome)", await moveu({ x: pn.x + 8, y: pn.y + pn.height / 2 }));
 pn = await caixa("#editor-ficha-painel");
 ok("1d) pela folga de BAIXO da janela (embaixo do rodapé)", await moveu({ x: pn.x + pn.width / 2 - 100, y: pn.y + pn.height - 5 }));
-{ const r = await caixa("#editor-ficha-rodape"); ok("1e) pelo espaço vazio do rodapé (à esquerda; o contador de caracteres que ficava ali saiu em 06/12/2026)", await moveu({ x: r.x + 6, y: r.y + r.height / 2 })); }
+{ const r = await caixa("#editor-ficha-rodape"), mais = await caixa("#editor-ficha-aba-nova"); ok("1e) pelo espaço vazio do rodapé (logo depois do '+' das páginas, que foram para o rodapé em 08/12/2026)", await moveu({ x: mais.x + mais.width + 5, y: r.y + r.height / 2 })); }
 ok("1f) o título de uma caixa do painel lateral é um BOTÃO (recolhe a caixa) e NÃO arrasta", await moveu(meio(await caixa("#editor-ficha-assistente h4")), false));
 ok("1g) pelo item de uma variável da lista", await moveu(meio(await caixa("#editor-ficha-variaveis li"))));
 ok("1h) o item de uma ROLAGEM da lista NÃO arrasta (ele é clicável: rola)", await moveu(meio(await caixa("#editor-ficha-rolagens li")), false));
@@ -69,11 +71,11 @@ ok("2f) nem por um botão (Salvar)", await moveu(meio(await caixa("#editor-ficha
 
 // ================= 3) o foco continua no campo de texto depois de arrastar por uma parte neutra
 await p.click("#editor-ficha-texto");
-await moveu(meio(await caixa("#editor-ficha-nao-salvo")));
+await moveu(meio(await vaoDoTopo()));
 ok("3a) depois de arrastar por uma parte neutra o FOCO continua no campo de texto", (await p.evaluate(() => document.activeElement?.id)) === "editor-ficha-texto");
-const ponto = meio(await caixa("#editor-ficha-nao-salvo"));
+const ponto = meio(await vaoDoTopo());
 await p.mouse.move(ponto.x, ponto.y); await p.mouse.down(); await p.mouse.move(ponto.x + 20, ponto.y + 10, { steps: 2 });
-ok("3c) durante o arrasto a janela mostra a mãozinha fechada ('grabbing')", /arrastando/.test((await p.locator("#editor-ficha-painel").getAttribute("class")) ?? "") && (await p.locator("#editor-ficha-nao-salvo").evaluate((e) => getComputedStyle(e).cursor)) === "grabbing");
+ok("3c) durante o arrasto a janela mostra a mãozinha fechada ('grabbing')", /arrastando/.test((await p.locator("#editor-ficha-painel").getAttribute("class")) ?? "") && (await p.locator("#editor-ficha-painel").evaluate((e) => getComputedStyle(e).cursor)) === "grabbing");
 await p.mouse.up();
 
 // ================= 4) recolher cada CAIXA do painel lateral (variáveis da ficha, de recursos e rolagens): vale para TODAS as fichas

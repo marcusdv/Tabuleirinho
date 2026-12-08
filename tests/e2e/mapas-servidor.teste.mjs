@@ -27,7 +27,7 @@ function subir() {
     proc.stdout.on("data", (d) => (saida += d));
     proc.stderr.on("data", (d) => (saida += d));
     return new Promise((resolver) => {
-        const t = setInterval(() => { if (saida.includes("escutando")) { clearInterval(t); resolver({ proc, saida: () => saida }); } }, 30);
+        const t = setInterval(() => { if (/escutando|Ligado em/.test(saida)) { clearInterval(t); resolver({ proc, saida: () => saida }); } }, 30);
         setTimeout(() => { clearInterval(t); resolver({ proc, saida: () => saida }); }, 10000);
     });
 }

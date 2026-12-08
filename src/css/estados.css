@@ -113,8 +113,8 @@
 }
 
 /* (editorFicha.css) */
-#editor-ficha-painel.minimizada #editor-ficha-nao-salvo {
-    display: none;
+#editor-ficha-painel.minimizada #editor-ficha-linha-nome {
+    display: none; /* (o campo do nome mora na barra de cima desde 08/12/2026: minimizada, quem mostra o nome é o #editor-ficha-mini-nome) */
 }
 /* (minimizada, os ícones dos tokens somem junto com o resto: o topo volta para a esquerda) */
 #editor-ficha-painel.minimizada > #editor-ficha-topo {
@@ -156,6 +156,18 @@ body:not(.mesa-pronta) > :not(#app):not(#login):not(script):not(style) {
 
 /* A barra de ACESSO RÁPIDO OCULTA (a aba da seta; ui/acessoRapido.ts): os espaços e a moldura somem, a caixa desce até o rodapé (fica sem tamanho) e sobra só a
    ABA, sempre à vista, fixa no pé da tela. */
+/* A lista de QUEM ESTÁ ONLINE oculta (08/12/2026): só a aba da seta, colada no pé da tela, sempre à vista. */
+#rede-status.recolhida {
+    bottom: 0;
+    padding: 0;
+}
+#rede-status.recolhida #rede-status-lista {
+    display: none;
+}
+#rede-status.recolhida #rede-status-alternar {
+    opacity: 1;
+    pointer-events: auto;
+}
 #acesso-rapido.recolhida {
     bottom: var(--pe-da-barra-oculta);
     padding: 0;

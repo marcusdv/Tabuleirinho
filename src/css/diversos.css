@@ -1,59 +1,107 @@
-/* Status do modo online: uma pílula no topo, no meio. */
+/* QUEM ESTÁ ONLINE (ui/statusRede.ts; pedido do dono, 08/12/2026): no CANTO INFERIOR ESQUERDO, só os nomes, cada um com um círculo verde. QUASE INVISÍVEL:
+   sem fundo nem borda, os nomes bem transparentes (legíveis ao passar o mouse). Tem a ABA de esconder, como o acesso rápido (o estado escondido fica em
+   css/estados.css). O painel aberto da pilha para ACIMA dela (ui/pilha.ts mede a altura desta caixa). */
 #rede-status {
     position: fixed;
-    top: 12px;
-    left: 50%;
-    transform: translateX(-50%);
+    left: 12px;
+    bottom: 12px;
     z-index: 12;
-    max-width: min(560px, calc(100vw - 420px));
-    padding: 5px 14px;
-    background: rgba(34, 34, 42, 0.94);
-    border: 1px solid #3a6b45;
-    border-radius: 16px;
-    color: #9ad59a;
+    max-width: 200px;
+    padding: 4px 6px;
+    color: #d8d8e2;
     font-size: 12px;
+}
+#rede-status-lista {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    opacity: 0.3; /* (quase invisível) */
+    transition: opacity 150ms ease;
+}
+#rede-status:hover #rede-status-lista {
+    opacity: 0.85;
+}
+#rede-status .rede-online {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-width: 100%;
+}
+#rede-status .rede-online li {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+#rede-status .rede-nome {
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    pointer-events: none;
+    text-shadow: 0 0 3px #000; /* (dá para ler sobre um mapa claro) */
 }
-#rede-status > span {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
+/* O CÍRCULO VERDE de quem está online (cinza: ainda conectando). */
+#rede-status .rede-ponto {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #3fc35a;
 }
-#rede-status .rede-status-cena {
-    margin-top: 1px;
-    font-size: 11px;
-    color: #8fb98f;
+#rede-status .rede-ponto.apagado {
+    background: #6a6a78;
 }
-#rede-status:has(.rede-sair) {
-    padding-right: 52px;
-}
-#rede-status .rede-sair {
-    position: absolute;
-    top: 50%;
-    right: 8px;
-    transform: translateY(-50%);
-    padding: 2px 7px;
-    background: transparent;
-    border: 1px solid #3a6b45;
-    border-radius: 8px;
-    color: inherit;
-    font-size: 11px;
-    cursor: pointer;
-    pointer-events: auto; /* (a pílula não pega o mouse, mas o botão Sair precisa) */
-}
-#rede-status .rede-sair:hover {
-    background: rgba(154, 213, 154, 0.15);
+#rede-status .rede-erro {
+    margin: 0;
+    color: #ff9a9a;
 }
 #rede-status.offline {
-    border-color: #5a5a68;
-    color: #ffb74d;
+    color: #9a9aab;
 }
-#rede-status.com-aviso {
-    border-color: #7a3a3a;
-    color: #ff9a9a;
+/* A ABA de esconder (a mesma do acesso rápido, css/acessoRapido.css): encosta no topo da lista, aparece ao passar o mouse. */
+#rede-status-alternar {
+    position: absolute;
+    bottom: 100%;
+    left: 6px;
+    width: 44px;
+    height: 18px;
+    padding: 0;
+    border: 1px solid #3a3a45;
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    background: rgba(24, 24, 30, 0.92);
+    color: #c9c9d4;
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none; /* (invisível, não pode roubar o clique do mapa) */
+    transition: opacity 150ms ease;
+}
+#rede-status:hover > #rede-status-alternar,
+#rede-status-alternar:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+@media (hover: none) {
+    #rede-status-alternar {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+#rede-status-alternar:hover,
+#rede-status-alternar:focus-visible {
+    background: #2f2f3a;
+    color: #ffffff;
+}
+#rede-status-alternar .seta {
+    --giro: 45deg; /* à vista: ▾ */
+}
+#rede-status-alternar.recolhido .seta {
+    --giro: -135deg; /* oculta: ▴ */
 }
 
 /* Cópia do token arrastado sobre a bolsa: por cima de tudo (menos das dicas), sem pegar o mouse. */
