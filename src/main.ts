@@ -64,6 +64,7 @@ import {
     pecasDoModelo,
     motivoFichaOcupada,
     podeUsarToken,
+    podeConfigurarToken,
     posicaoValida,
     moverToken,
     restaurarEstadoDaPeca,
@@ -138,6 +139,11 @@ import {
     COR_GRUPO_JOGADOR,
     MAPA_INICIAL,
     NOME_GRUPO_JOGADOR,
+    MAX_PONTOS_DA_LINHA_DE_PAREDE,
+    TOLERANCIA_APAGAR_PAREDE,
+    TOLERANCIA_PORTA,
+    PASSOS_DESFAZER_VISAO,
+    MAX_BYTES_DESFAZER_AREA,
 } from "./config";
 import { distanciaEmCasas } from "./desenhos";
 import { preverGrade } from "./coordenadas";
@@ -214,7 +220,7 @@ import { rolarDados } from "./dados";
 import type { EventoDoServidor, FormaDePing, Jogador, RegistroDeMapa } from "./protocolo";
 import { criarRede, type Rede } from "./rede";
 import { cabecalhoDaSessao, lerSessao, modoOnline, type Sessao } from "./sessao";
-import { entrarNaMesa, sairDaMesa, validarSessao } from "./ui/login";
+import { entrarNaMesa, validarSessao } from "./ui/login";
 import { criarChat } from "./ui/chat";
 import { criarLateral } from "./ui/lateral";
 import { criarNotas } from "./ui/notas";
@@ -238,8 +244,13 @@ import { criarPainelDados } from "./ui/painelDados";
 import { criarPainelDesenho, type NomeFerramenta } from "./ui/painelDesenho";
 import { criarFog } from "./tabuleiro/fog";
 import { criarPainelFog } from "./ui/painelFog";
+import { criarParedes as criarParedesDoTabuleiro, type ModoDaVisao } from "./tabuleiro/paredes";
+import { criarPainelVisao } from "./ui/painelVisao";
 import { aplicarSeletoresDeCor } from "./ui/seletorDeCor";
-import { mascaraDoTexto, novaMascara } from "./fog";
+import { mascaraDoTexto, mascaraParaTexto, novaMascara, temAreaRevelada } from "./fog";
+import { colunasSemAsDoPonto, limparColuna, limparLuz, limparParede, limparPoligonos, luzesSemAsDoPonto, paredesDaLinha, paredesSemAsDePerto, portaPerto, somarAoExplorado, temAlgoPintado, type Coluna, type LuzDoMapa, type Parede, type PontoDeLuz } from "./visao";
+import { criarFocosDeLuz } from "./tabuleiro/focosDeLuz";
+import { criarMenuFoco } from "./ui/menuFoco";
 import { criarStatusRede } from "./ui/statusRede";
 
 async function iniciar(): Promise<void> {
@@ -629,28 +640,33 @@ async function iniciar(): Promise<void> {
         }, 900);
     }
 
-    criarPainelDados({
-        aoRolar: (lados, quantidade, modificador, secreta = false) => {
+    // O PAINEL DE DADOS (pilha da esquerda, 08/12/2026): a fórmula escrita é a MESMA conta do "/r" do chat; Livre ou Secreta. Online, o SERVIDOR confere e sorteia.
+    let meuApelido = AUTOR_PROVISORIO; // (online, o apelido da conta: é o nome que o servidor põe nas minhas mensagens; o histórico do painel acha as minhas rolagens por ele)
+    const painelDados = criarPainelDados({
+        meuNome: () => meuApelido,
+        aoRolar: (formula, secreta) => {
             if (!podeRolarAgora()) return avisarLimiteNoBotao();
             comAtrasoDeRolagem(() => {
                 if (rede?.ativa) {
-                    rede.enviar({
-                        tipo: "rolar_dados",
-                        lados,
-                        quantidade,
-                        modificador,
-                        ...(secreta && { secreta: true }),
-                    }); // (modo mestre: o SERVIDOR só mostra a mestres e a quem rolou)
+                    rede.enviar({ tipo: "rolar_conta", texto: formula, ...(secreta && { secreta: true }) }); // (secreta: o SERVIDOR só mostra a mestres e a quem rolou)
                     return;
                 }
-                adicionarRolagem(AUTOR_PROVISORIO, rolarDados(lados, quantidade, modificador), secreta); // 1) estado (modo local: só uma pessoa, então o modo mestre só põe o cadeado)
+                const feito = rolarConta(formula, Math.random);
+                if (!feito.ok) return void aviso.mostrar(feito.erro, { duracaoMs: TEMPO_AVISO_MAPA_MS });
+                adicionarRolagemDeFicha(AUTOR_PROVISORIO, feito.valor, undefined, secreta); // 1) estado (modo local: só uma pessoa, então a secreta só põe o cadeado)
                 chat.atualizar(); // 2) interface
             });
         },
     });
+    // Toda vez que o chat se atualiza, o histórico do painel de dados também (as rolagens recentes vêm das mensagens do chat).
+    const atualizarSoOChat = chat.atualizar;
+    chat.atualizar = () => {
+        atualizarSoOChat();
+        painelDados.atualizarHistorico();
+    };
 
     // A PILHA de barras da esquerda ("Desenho" e "Ferramentas"): clicar abre a gaveta ao lado; arrastar troca a ordem (ver ui/pilha.ts). As caixas do chat,
-    // da bolsa e dos dados moram na coluna da direita e não se mexem.
+    // e da bolsa moram na coluna da direita e não se mexem (os Dados viraram um painel da pilha em 08/12/2026).
     criarPilha();
     // As abas da coluna da direita e da bolsa: se não cabem numa linha, passam para a de baixo em linhas IGUAIS (4 abas viram 2 + 2).
     organizarAbasEmLinhas(document.getElementById("lateral-abas") as HTMLElement, ".lateral-aba", 34, 4);
@@ -679,6 +695,7 @@ async function iniciar(): Promise<void> {
     let aplicarCorNaRegua: ((cor: number) => void) | null = null; // (a régua é criada mais abaixo)
     const painelDesenho = criarPainelDesenho({
         aoEscolher: escolherFerramenta,
+        aoEsc: () => paredes.terminarLinha(), // (Esc com uma linha de paredes em andamento: termina a linha e a ferramenta Parede continua ligada)
         aoMudarCor: (cor) => {
             corDoDesenho = cor;
             aplicarCorNaRegua?.(cor);
@@ -759,6 +776,7 @@ async function iniciar(): Promise<void> {
 
     const editorFicha = criarEditorFicha({
         aoMudarAbertas: (ids) => bolsa.marcarFichaAberta(ids), // (a bolsa é criada logo abaixo; isto só roda quando uma janela abre, troca de ficha ou fecha)
+        avisar: (texto) => aviso.mostrar(texto, { duracaoMs: TEMPO_AVISO_MAPA_MS }), // (ex.: tentou fechar uma ficha FIXADA)
         aoSalvar: (id, versao, mudancas) => {
             if (rede?.ativa) {
                 rede.enviar({ tipo: "editar_ficha", id, versao, nome: mudancas.nome, abas: mudancas.abas }); // o servidor confere a VERSÃO e grava o arquivo
@@ -1444,22 +1462,31 @@ async function iniciar(): Promise<void> {
                 condicaoId,
                 ligar,
             ),
+        // A LUZ DO TOKEN (etapa 2 da visão, 07/12/2026): numa PEÇA do tabuleiro, para quem a edita (o mestre, o dono, o editor). Online quem guarda é o servidor (ela dá
+        // visão ao dono do token); no modo local fica só aqui (sem jogadores, não há visão a dar).
+        luz: {
+            podeUsar: (t) => t.copiaDe !== null && podeConfigurarToken(t),
+            atual: (t) => estado.luzesDosTokens.get(t.id) ?? 0,
+            aoEscolher: (t, metros) => {
+                if (rede?.ativa) return void rede.enviar({ tipo: "luz_token", id: t.id, metros });
+                if (metros > 0) estado.luzesDosTokens.set(t.id, metros);
+                else estado.luzesDosTokens.delete(t.id);
+                aviso.mostrar(metros > 0 ? `"${t.nome}" acendeu uma luz de ${String(metros).replace(".", ",")} m.` : `A luz de "${t.nome}" apagou.`, { duracaoMs: TEMPO_AVISO_MAPA_MS });
+            },
+        },
     });
     fecharPainelDeAcoes = () => menuGrupo.fechar();
 
-    /** Liga (ou, com `null`, desliga) a emanação do MODELO de um token: online o servidor confere, grava e avisa todos; no modo local, aqui. */
-    function definirEmanacaoDoModelo(modelo: Token, emanacao: EmanacaoDoToken | null): void {
-        if (rede?.ativa) return void rede.enviar({ tipo: "editar_token", id: modelo.id, mudancas: { emanacao } });
-        const token = editarToken(modelo.id, { emanacao });
-        if (!token) return;
-        tokens.redesenhar(token);
-        for (const peca of pecasDoModelo(token.id)) tokens.redesenhar(peca);
+    /** Liga (ou, com `null`, desliga) a emanação de UM token do mapa (só dele: as outras peças do mesmo modelo não mudam; 08/12/2026): online o servidor confere, grava e avisa todos; no modo local, aqui. */
+    function definirEmanacao(alvo: Token, emanacao: EmanacaoDoToken | null): void {
+        if (rede?.ativa) return void rede.enviar({ tipo: "editar_token", id: alvo.id, mudancas: { emanacao } });
+        const token = editarToken(alvo.id, { emanacao });
+        if (token) tokens.redesenhar(token);
     }
     /** O que um token só ganha no fim do painel de ações: "Remover emanação" (quem pode configurar o token) e, só para o mestre, a iniciativa e a criação de ações. */
     function extrasDoPainel(token: Token): ExtraDoPainel[] {
         const extras: ExtraDoPainel[] = [];
-        const modelo = token.copiaDe !== null ? buscarToken(token.copiaDe) : token;
-        if (token.emanacao && modelo) {
+        if (token.emanacao) {
             // (qualquer pessoa pode tirar a emanação de qualquer token: pedido do dono, 19/11/2026)
             extras.push({
                 texto: "Remover emanação",
@@ -1467,8 +1494,8 @@ async function iniciar(): Promise<void> {
                 icone: "icone-emanacao", // (o símbolo da emanação, com um ✕ no canto)
                 comX: true,
                 aoClicar: () => {
-                    definirEmanacaoDoModelo(modelo, null);
-                    aviso.mostrar(`"${modelo.nome}" parou de emanar.`, { duracaoMs: TEMPO_AVISO_MAPA_MS });
+                    definirEmanacao(token, null);
+                    aviso.mostrar(`"${token.nome}" parou de emanar.`, { duracaoMs: TEMPO_AVISO_MAPA_MS });
                 },
             });
         }
@@ -1742,7 +1769,6 @@ async function iniciar(): Promise<void> {
         aoDefinirMestre: (usuario, mestre) => rede?.enviar({ tipo: "definir_mestre", usuario, mestre }),
         aoDefinirLimites: (tokens, fichas) => rede?.enviar({ tipo: "definir_limites", tokens, fichas }),
         aoBanir: (usuario, nome, banir) => rede?.enviar({ tipo: "banir", usuario, banir, nome }),
-        aoRedefinirSenha: (usuario, senha) => rede?.enviar({ tipo: "conta_senha", usuario, senha }),
         aoEncerrarSessoes: (usuario) => rede?.enviar({ tipo: "conta_sessoes", usuario }),
         aoApagarConta: (usuario) => rede?.enviar({ tipo: "conta_apagar", usuario }),
         aoLimparAcessos: (usuario) => rede?.enviar({ tipo: "limpar_acessos", usuario }),
@@ -1995,23 +2021,32 @@ async function iniciar(): Promise<void> {
         sincronizarPincelComABarra();
     }
     const painelFog = criarPainelFog({
-        aoAlternar: (ativo) => {
-            // Ligar ou desligar o fog muda o que TODOS veem: pede confirmação (pedido do dono, 18/11/2026). Cancelando, a caixinha volta ao que era.
-            const pergunta = ativo
-                ? {
-                      titulo: "Ligar o fog neste mapa?",
-                      mensagem:
-                          "O mapa começa todo coberto: os jogadores só veem o que você revelar (e nem recebem as peças e os desenhos sob a névoa).",
-                      confirmar: "Ligar o fog",
-                  }
-                : {
-                      titulo: "Desligar o fog neste mapa?",
-                      mensagem:
-                          "Os jogadores passam a ver o mapa, as peças e os desenhos todos.\nAo ligar de novo, o mapa volta todo coberto.",
-                      confirmar: "Desligar o fog",
-                  };
-            void confirmacao.perguntar(pergunta).then((sim) => (sim ? aplicarLigarFog(ativo) : painelFog.atualizar()));
-        },
+        // Ativar, resetar e remover o fog mudam o que TODOS veem: cada um pede confirmação (pedido do dono, 18/11/2026; botões no lugar da caixinha em 08/12/2026).
+        aoAtivar: () =>
+            void confirmacao
+                .perguntar({
+                    titulo: "Ativar o fog neste mapa?",
+                    mensagem: "O mapa começa todo coberto: os jogadores só veem o que você revelar (e nem recebem as peças e os desenhos sob a névoa).",
+                    confirmar: "Ativar fog",
+                })
+                .then((sim) => sim && aplicarLigarFog(true)),
+        // RESETAR = pedir para ligar com o fog JÁ ligado: o servidor (servidor/fog.ts, ativarFog) cobre a máscara inteira; no modo local, aplicarLigarFog cria uma máscara toda coberta.
+        aoResetar: () =>
+            void confirmacao
+                .perguntar({
+                    titulo: "Resetar o fog deste mapa?",
+                    mensagem: "O mapa inteiro volta a ficar coberto: tudo o que você já revelou some debaixo da névoa. (Isto não se desfaz.)",
+                    confirmar: "Resetar fog",
+                })
+                .then((sim) => sim && aplicarLigarFog(true)),
+        aoRemover: () =>
+            void confirmacao
+                .perguntar({
+                    titulo: "Remover o fog deste mapa?",
+                    mensagem: "Os jogadores passam a ver o mapa, as peças e os desenhos todos.\nAo ativar de novo, o mapa volta todo coberto.",
+                    confirmar: "Remover fog",
+                })
+                .then((sim) => sim && aplicarLigarFog(false)),
         aoEscolher: (modo) =>
             escolherFerramenta(modo === null ? "mover" : modo === "cobrir" ? "fog-cobrir" : "fog-revelar"),
         aoEscolherForma: (forma) => fog.definirForma(forma),
@@ -2039,6 +2074,191 @@ async function iniciar(): Promise<void> {
     };
     app.canvas.addEventListener("pointermove", (e) => fog.pairar(pontoNoCanvas(e)));
     app.canvas.addEventListener("pointerleave", () => fog.pairar(null));
+
+    // ---- O PAINEL VISÃO (só do mestre; sistema de visão, etapas 3 e 4, 07/12/2026): as PAREDES e a ÁREA VISÍVEL que cortam a visão no escuro dos jogadores. ----
+    // Online, as paredes só mudam quando o servidor avisa ("paredes_definidas"); a área, como o fog, é pintada aqui na hora. No modo LOCAL tudo fica só nesta página
+    // (dá para desenhar e ver, mas não há jogadores para a visão valer).
+    const MODOS_DA_VISAO: readonly NomeFerramenta[] = ["area-pintar", "area-apagar", "parede", "porta", "janela", "coluna", "luz", "parede-apagar"];
+
+    // O DESFAZER DO PAINEL VISÃO (pedido do dono, 07/12/2026): antes de cada mudança (uma linha de parede, uma coluna, uma pincelada, um "limpar"...) guarda-se uma
+    // CÓPIA de como estava (paredes, colunas e a área em texto). Desfazer manda a cópia ao servidor ("visao_restaurar"), que põe tudo de volta de uma vez; a cópia de
+    // antes de desfazer vai para o Refazer. As cópias valem só para o mapa em que foram feitas (trocar de mapa as esquece). "Resetar visão dos jogadores" não se desfaz.
+    interface CopiaDaVisao {
+        mapa: string;
+        paredes: Parede[];
+        colunas: Coluna[];
+        area: string | null;
+    }
+    const passosDesfazer: CopiaDaVisao[] = [];
+    const passosRefazer: CopiaDaVisao[] = [];
+    const mapaDaVisao = (): string => estado.mapa?.url ?? "(sem mapa)";
+    const copiaDaVisao = (): CopiaDaVisao => {
+        const { paredes: p, colunas: c, area } = estado.paredesDoMapa;
+        return { mapa: mapaDaVisao(), paredes: p.map((x) => ({ ...x })), colunas: c.map((x) => ({ ...x })), area: area && temAlgoPintado(area) ? mascaraParaTexto(area) : null };
+    };
+    const atualizarBotoesDesfazer = (): void => painelVisao.marcarDesfazer(passosDesfazer.length > 0, passosRefazer.length > 0);
+    /** Guarda como está agora (chamado ANTES de cada mudança). */
+    function guardarPassoDaVisao(): void {
+        if (passosDesfazer.length > 0 && passosDesfazer[passosDesfazer.length - 1].mapa !== mapaDaVisao()) passosDesfazer.length = 0; // (trocou de mapa: as cópias do outro não valem)
+        passosDesfazer.push(copiaDaVisao());
+        if (passosDesfazer.length > PASSOS_DESFAZER_VISAO) passosDesfazer.shift();
+        passosRefazer.length = 0;
+        atualizarBotoesDesfazer();
+    }
+    /** Põe a cópia em vigor: online, pede ao servidor; no modo local, troca aqui mesmo. Devolve false se não deu (área grande demais). */
+    function aplicarCopiaDaVisao(c: CopiaDaVisao): boolean {
+        if (c.area !== null && c.area.length > MAX_BYTES_DESFAZER_AREA) {
+            aviso.mostrar("Não deu para desfazer: a área visível deste mapa é grande demais para voltar de uma vez.", { duracaoMs: TEMPO_AVISO_MAPA_MS });
+            return false;
+        }
+        if (rede?.ativa) {
+            rede.enviar({ tipo: "visao_restaurar", paredes: c.paredes, colunas: c.colunas, area: c.area });
+            return true;
+        }
+        estado.paredesDoMapa = { paredes: c.paredes, colunas: c.colunas, area: c.area === null ? null : mascaraDoTexto(estado.colunas, estado.linhas, c.area) };
+        paredes.atualizar();
+        return true;
+    }
+    function desfazerVisao(): void {
+        const copia = passosDesfazer.pop();
+        if (!copia) return;
+        if (copia.mapa !== mapaDaVisao()) {
+            passosDesfazer.length = 0; // (as cópias eram de outro mapa)
+            return atualizarBotoesDesfazer();
+        }
+        const agora = copiaDaVisao();
+        if (aplicarCopiaDaVisao(copia)) passosRefazer.push(agora);
+        else passosDesfazer.push(copia);
+        atualizarBotoesDesfazer();
+    }
+    function refazerVisao(): void {
+        const copia = passosRefazer.pop();
+        if (!copia || copia.mapa !== mapaDaVisao()) {
+            passosRefazer.length = 0;
+            return atualizarBotoesDesfazer();
+        }
+        const agora = copiaDaVisao();
+        if (aplicarCopiaDaVisao(copia)) passosDesfazer.push(agora);
+        else passosRefazer.push(copia);
+        atualizarBotoesDesfazer();
+    }
+
+    const paredes = criarParedesDoTabuleiro(camera, {
+        aoCriarParedes: (pontos, tipo) => {
+            if (rede?.ativa) return void rede.enviar({ tipo: "paredes_criar", pontos, ...(tipo && { paredeTipo: tipo }) });
+            estado.paredesDoMapa.paredes.push(...paredesDaLinha(pontos, MAX_PONTOS_DA_LINHA_DE_PAREDE, tipo));
+            paredes.atualizar();
+        },
+        aoCriarColuna: (coluna) => {
+            if (rede?.ativa) return void rede.enviar({ tipo: "colunas_criar", coluna });
+            estado.paredesDoMapa.colunas.push(coluna);
+            paredes.atualizar();
+        },
+        aoCriarLuz: (luz) => criarFocoDeLuz(luz),
+        aoApagarEm: (x, y) => {
+            // (a borracha apaga as paredes perto, as colunas embaixo do ponto e as luzes do mapa cujo pontinho está ali: um pedido só)
+            if (rede?.ativa) return void rede.enviar({ tipo: "visao_apagar", x, y });
+            estado.paredesDoMapa.paredes = paredesSemAsDePerto(estado.paredesDoMapa.paredes, x, y, TOLERANCIA_APAGAR_PAREDE);
+            estado.paredesDoMapa.colunas = colunasSemAsDoPonto(estado.paredesDoMapa.colunas, x, y, TOLERANCIA_APAGAR_PAREDE);
+            estado.focosDeLuz = luzesSemAsDoPonto(estado.focosDeLuz, x, y, TOLERANCIA_APAGAR_PAREDE);
+            focos.atualizar();
+            paredes.atualizar();
+        },
+        aoPintarArea: (tracos) => {
+            if (rede?.ativa) rede.enviar({ tipo: "area_pintar", tracos }); // (aqui já foi pintado na hora)
+        },
+        antesDeMudar: guardarPassoDaVisao,
+    });
+    // ---- OS FOCOS DE LUZ (etapa 2 da visão, pedido do dono, 07/12/2026): o mestre e os jogadores criam (botão direito no mapa, ou a ferramenta Luz do painel Visão);
+    // quem criou (ou o mestre) arrasta o círculo pelo mapa e, no botão direito dele, muda o alcance ou o apaga. Dão visão a TODOS os jogadores. ----
+    let ultimoFocoLocal = 0; // (no modo LOCAL os focos ficam só nesta página e ganham números daqui)
+    const ehMeuFoco = (f: LuzDoMapa): boolean => estado.mestre || f.dono === (meuUsuario ?? "local");
+    function criarFocoDeLuz(ponto: PontoDeLuz): void {
+        if (rede?.ativa) return void rede.enviar({ tipo: "foco_criar", foco: ponto });
+        estado.focosDeLuz.push({ id: ++ultimoFocoLocal, dono: meuUsuario ?? "local", ...ponto });
+        focos.atualizar();
+    }
+    const menuFoco = criarMenuFoco({
+        aoEscolher: (f, metros) => {
+            if (rede?.ativa) return void rede.enviar(metros > 0 ? { tipo: "foco_mudar", id: f.id, metros } : { tipo: "foco_apagar", id: f.id });
+            if (metros > 0) f.metros = metros;
+            else estado.focosDeLuz = estado.focosDeLuz.filter((x) => x.id !== f.id);
+            focos.atualizar();
+        },
+    });
+    const focos = criarFocosDeLuz(camera, {
+        podeMexer: ehMeuFoco,
+        aoMover: (f, x, y) => {
+            if (rede?.ativa) rede.enviar({ tipo: "foco_mudar", id: f.id, x, y }); // (já está no lugar novo aqui; o servidor confirma ou devolve)
+        },
+        aoMenu: (f, ponto) => menuFoco.abrir(f, ponto.x + 8, ponto.y),
+    });
+
+    /** Um "Limpar ..." do painel: pergunta, guarda o passo do desfazer e limpa. */
+    const limparDaVisao = (pergunta: { titulo: string; mensagem: string; confirmar: string }, pedido: "paredes_limpar" | "colunas_limpar" | "area_limpar", local: () => void): void =>
+        void confirmacao.perguntar(pergunta).then((sim) => {
+            if (!sim) return;
+            guardarPassoDaVisao();
+            if (rede?.ativa) return void rede.enviar({ tipo: pedido });
+            local();
+            paredes.atualizar();
+        });
+    const painelVisao = criarPainelVisao({
+        aoEscolher: (modo) => escolherFerramenta(modo ?? "mover"),
+        aoMudarPincelDaArea: (raio, forma, alinhamento) => paredes.definirPincelDaArea(raio, forma, alinhamento),
+        aoMudarColuna: (raio, forma) => paredes.definirColuna(raio, forma),
+        aoMudarGrudar: (sim) => paredes.definirGrudar(sim),
+        aoMudarLuz: (metros) => paredes.definirLuz(metros),
+        aoLimparLuzes: () =>
+            void confirmacao
+                .perguntar({ titulo: "Limpar os focos de luz?", mensagem: "Apaga TODOS os focos de luz deste mapa, também os dos jogadores (isto não se desfaz). As luzes dos tokens continuam.", confirmar: "Limpar luzes" })
+                .then((sim) => {
+                    if (!sim) return;
+                    if (rede?.ativa) return void rede.enviar({ tipo: "luzes_limpar" });
+                    estado.focosDeLuz = [];
+                    focos.atualizar();
+                }),
+        aoDesfazer: desfazerVisao,
+        aoRefazer: refazerVisao,
+        aoLimparParedes: () =>
+            limparDaVisao({ titulo: "Limpar as paredes?", mensagem: "Apaga TODAS as paredes deste mapa (dá para desfazer).", confirmar: "Limpar paredes" }, "paredes_limpar", () => {
+                estado.paredesDoMapa.paredes = [];
+            }),
+        aoLimparColunas: () =>
+            limparDaVisao({ titulo: "Limpar as colunas?", mensagem: "Apaga TODAS as colunas deste mapa (dá para desfazer).", confirmar: "Limpar colunas" }, "colunas_limpar", () => {
+                estado.paredesDoMapa.colunas = [];
+            }),
+        aoLimparArea: () =>
+            limparDaVisao(
+                { titulo: "Limpar a área visível?", mensagem: "Tira a área visível deste mapa: a visão no escuro volta a valer no mapa todo (só paredes e colunas a cortam). Dá para desfazer.", confirmar: "Limpar área" },
+                "area_limpar",
+                () => {
+                    estado.paredesDoMapa.area = null;
+                },
+            ),
+        aoResetarVisao: () =>
+            void confirmacao
+                .perguntar({
+                    titulo: "Resetar a visão dos jogadores?",
+                    mensagem: "Os jogadores esquecem o que já exploraram NESTE mapa: o véu escuro some e fica só o que cada um vê agora. (Isto não se desfaz.)",
+                    confirmar: "Resetar",
+                })
+                .then((sim) => {
+                    if (sim && rede?.ativa) rede.enviar({ tipo: "visao_resetar" });
+                }),
+    });
+    // Abrir a barra Visão mostra as paredes e a área sobre o mapa; fechá-la as esconde e, se uma ferramenta dela estava ligada, volta a Mover (o cursor normal).
+    // Observa o BOTÃO de recolher, que muda no INSTANTE do clique (pedido do dono, 07/12/2026: a caixa só mudava no fim da animação, e o cursor ficava de pincel um tempo).
+    // Vale também quando a Visão fecha porque OUTRA barra da pilha abriu.
+    const caixaDaVisao = document.getElementById("visao-alternar");
+    const sincronizarVisaoComABarra = (): void => {
+        const aberto = painelVisao.aberto();
+        paredes.definirVisivel(aberto);
+        focos.mostrarAlcances(aberto && estado.mestre); // (o mestre com a Visão aberta vê o alcance de todos os focos)
+        if (!aberto && MODOS_DA_VISAO.includes(ferramentaAtual)) escolherFerramenta("mover");
+    };
+    if (caixaDaVisao) new MutationObserver(sincronizarVisaoComABarra).observe(caixaDaVisao, { attributes: true, attributeFilter: ["class"] });
+    paredes.definirVisivel(painelVisao.aberto()); // (ao abrir a página: só mostra ou esconde; a troca de ferramenta fica para quando a barra mudar)
     // Enquanto o mestre configura o mapa (janela do tabuleiro: colunas, linhas, grade), a névoa some, para ele ver o mapa limpo.
     const janelaDoTabuleiro = document.getElementById("mapas-tabuleiro");
     if (janelaDoTabuleiro)
@@ -2135,7 +2355,9 @@ async function iniciar(): Promise<void> {
         aoMedir: (colunas, linhas) => painelCalibragem.mostrarMedida(colunas, linhas),
         aoCancelar: () => painelCalibragem.reiniciarTexto(),
         aoAplicar: (colunas, linhas) => {
-            mudarTamanho(colunas, linhas); // limita a MIN/MAX_CASAS
+            void confirmarTamanhoComFog().then((sim) => {
+                if (sim) mudarTamanho(colunas, linhas); // limita a MIN/MAX_CASAS
+            });
             ligarCalibragem(false); // ao SOLTAR já vale: a calibragem se conclui sozinha (a grade volta na hora; para refazer, ligue "Alinhar mapa" de novo)
         },
     });
@@ -2395,11 +2617,10 @@ async function iniciar(): Promise<void> {
                 .sort((a, b) => a.size - b.size)[0];
             return peca ? { id: peca.id, col: peca.col, row: peca.row, size: peca.size } : null;
         },
-        // A emanação sobre um TOKEN: ele passa a emanar (um modelo da bolsa manda: as peças copiam, como no "Editar token"); clicar de novo com os mesmos valores desliga.
+        // A emanação sobre um TOKEN: SÓ ele passa a emanar (08/12/2026: antes ia para o modelo e todas as peças copiavam); clicar de novo com os mesmos valores desliga.
         aoEmanarToken: (idDoToken, emanacao) => {
-            const clicado = buscarToken(idDoToken);
-            const alvo = clicado && clicado.copiaDe !== null ? buscarToken(clicado.copiaDe) : clicado;
-            if (!clicado || !alvo) return;
+            const alvo = buscarToken(idDoToken);
+            if (!alvo) return;
             const nova: EmanacaoDoToken = {
                 casas: Math.min(MAX_EMANACAO_TOKEN, emanacao.casas),
                 cor: emanacao.cor,
@@ -2411,7 +2632,7 @@ async function iniciar(): Promise<void> {
                 atual.casas === nova.casas &&
                 atual.cor === nova.cor &&
                 Math.abs(atual.alfa - nova.alfa) < 0.005;
-            definirEmanacaoDoModelo(alvo, igual ? null : nova);
+            definirEmanacao(alvo, igual ? null : nova);
             aviso.mostrar(
                 igual
                     ? `"${alvo.nome}" parou de emanar.`
@@ -2481,6 +2702,7 @@ async function iniciar(): Promise<void> {
             escolherFerramenta("area");
         },
         aoLimparAreas: () => limparAreas(),
+        aoCriarFoco: (col, row, metros) => criarFocoDeLuz({ x: Math.round(col * 100) / 100, y: Math.round(row * 100) / 100, metros }),
         haAreasParaLimpar,
         tamanhoDaArea: (forma) =>
             `${casasParaMetros(painelArea.tamanhoDe(forma)).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} m`,
@@ -2491,9 +2713,30 @@ async function iniciar(): Promise<void> {
      * O que o clique direito no ponto (col, row) (em casas) pode REMOVER: as ÁREAS desenhadas que cobrem aquela casa (só as que esta pessoa pode apagar; a de cima primeiro) e a EMANAÇÃO (aura) dos tokens que
      * cobre aquela casa (qualquer pessoa tira a emanação de qualquer token). Cada um vira um item "Remover área" / "Remover emanação" (com o símbolo da forma e um ✕); com várias, o texto diz qual.
      */
+    /** Abre ou fecha a porta perto de (col, row): online, o servidor decide e avisa; no modo local, aqui mesmo. */
+    function alternarPorta(col: number, row: number): void {
+        if (rede?.ativa) return void rede.enviar({ tipo: "porta_alternar", x: col, y: row });
+        const lista = estado.paredesDoMapa.paredes;
+        const i = portaPerto(lista, col, row, TOLERANCIA_PORTA);
+        if (i < 0) return;
+        lista[i] = { ...lista[i], aberta: !lista[i].aberta };
+        paredes.atualizar();
+    }
     function itensSobOPonto(col: number, row: number): ItemSobOPonto[] {
         const chave = chaveDaCasa(Math.floor(col), Math.floor(row));
         const itens: ItemSobOPonto[] = [];
+        // A PORTA perto do clique (só o MESTRE abre e fecha; portas e janelas, 08/12/2026).
+        const porta = estado.mestre ? portaPerto(estado.paredesDoMapa.paredes, col, row, TOLERANCIA_PORTA) : -1;
+        if (porta >= 0) {
+            const aberta = estado.paredesDoMapa.paredes[porta].aberta === true;
+            itens.push({
+                texto: aberta ? "Fechar porta" : "Abrir porta",
+                dica: aberta ? "Fecha a porta: ela volta a tapar a visão" : "Abre a porta: a visão passa por ela",
+                icone: "icone-porta",
+                semX: true,
+                aoClicar: () => alternarPorta(col, row),
+            });
+        }
         const areas = estado.desenhos
             .filter((d) => d.tipo === "area" && podeApagarAqui(d) && conjuntoDeCasas(casasDaArea(d)).has(chave))
             .toReversed();
@@ -2520,23 +2763,27 @@ async function iniciar(): Promise<void> {
                 naCenaAtual(t) && t.emanacao && conjuntoDeCasas(casasDaArea(areaDaEmanacao(t, t.emanacao))).has(chave),
         );
         for (const t of emanando) {
-            const modelo = t.copiaDe !== null ? buscarToken(t.copiaDe) : t;
-            if (!modelo) continue;
             itens.push({
                 texto: emanando.length === 1 ? "Remover emanação" : `Remover emanação de ${t.nome}`,
                 dica: `"${t.nome}" deixa de emanar a área em volta dele`,
                 icone: ICONE_DA_FORMA.emanacao,
                 aoClicar: () => {
-                    definirEmanacaoDoModelo(modelo, null);
-                    aviso.mostrar(`"${modelo.nome}" parou de emanar.`, { duracaoMs: TEMPO_AVISO_MAPA_MS });
+                    definirEmanacao(t, null);
+                    aviso.mostrar(`"${t.nome}" parou de emanar.`, { duracaoMs: TEMPO_AVISO_MAPA_MS });
                 },
             });
         }
         return itens;
     }
 
-    ativarInteracao(app, camera, tokens, [calibragem, desenho, regua, ferramentaDeArea, fog], {
+    ativarInteracao(app, camera, tokens, [calibragem, desenho, regua, ferramentaDeArea, fog, paredes], {
         aoClicarNoFundo: () => fecharMenusDoToken(),
+        // A MÃOZINHA sobre uma PORTA (só o mestre: ele a abre e fecha pelo botão direito; 08/12/2026).
+        cursorNoPonto: (global) => {
+            if (!estado.mestre || estado.paredesDoMapa.paredes.length === 0) return null;
+            const m = camera.telaParaMundo(global);
+            return portaPerto(estado.paredesDoMapa.paredes, m.x / TAMANHO_CASA, m.y / TAMANHO_CASA, TOLERANCIA_PORTA) >= 0 ? "pointer" : null;
+        },
         aoIniciarPan: () => {
             emPan = true;
             fecharMenusDoToken();
@@ -2565,6 +2812,16 @@ async function iniciar(): Promise<void> {
             if (forma && origemDoPing) pingar(origemDoPing.col, origemDoPing.row, forma);
             origemDoPing = null;
         },
+        // O DIREITO LARGA a ferramenta (pedido do dono, 07/12/2026): com o lápis, as formas, a borracha, a área, os pincéis do fog ou as ferramentas da Visão, o clique
+        // direito termina o que estava em andamento (a linha de paredes) e volta a Mover, com o cursor normal. Vale também para a RÉGUA parada (no meio de uma medida, o direito fixa um ponto).
+        aoClicarDireitoComFerramenta: () => {
+            if (ferramentaAtual === "mover") return false; // (a régua também larga, pedido do dono, 07/12/2026; NO MEIO de uma medida, o direito ainda fixa um ponto)
+            // Parede: o 1º direito SOLTA a parede em andamento (o próximo clique começa uma parede nova, ainda com a ferramenta); sem parede em andamento, volta a Mover
+            // (pedido do dono, 08/12/2026: dois cliques direitos = mouse normal).
+            if (paredes.terminarLinha()) return true;
+            escolherFerramenta("mover");
+            return true;
+        },
         aoClicarDireitoNoVazio: (ponto) => {
             fecharMenusDoToken();
             balao.esconder();
@@ -2590,6 +2847,7 @@ async function iniciar(): Promise<void> {
         reguasDosOutros.redesenhar();
         ferramentaDeArea.redesenhar(); // (o rótulo da medida da área também)
         areasDosOutros.redesenhar();
+        paredes.redesenharLinhas(); // (as paredes, as PORTAS e a borda da área visível têm a mesma grossura na tela em qualquer zoom)
         menuMapa.fechar();
         fecharMenusDoToken();
         balao.esconder();
@@ -2604,9 +2862,36 @@ async function iniciar(): Promise<void> {
         balao.esconder();
     });
 
+    /**
+     * AVISO ANTES DE MUDAR O TAMANHO COM FOG (pedido do dono, 07/12/2026): o fog é guardado por CASAS. Com outro tamanho, o que o mestre revelou à mão deixa de bater com o
+     * desenho do mapa, e o que os jogadores já exploraram neste mapa é apagado (o explorado só vale para o tamanho em que foi feito). Pergunta UMA vez por mapa (a cada
+     * vez que a página é aberta): depois de confirmar, os próximos cliques de +/- não perguntam de novo. Sem fog ligado, ou sem nada revelado, não pergunta.
+     */
+    let tamanhoConfirmadoNoMapa: string | null = null;
+    async function confirmarTamanhoComFog(): Promise<boolean> {
+        const { ativo, mascara } = estado.fog;
+        if (!ativo || !mascara || !temAreaRevelada(mascara)) return true;
+        const chave = estado.mapa?.url ?? "(sem mapa)";
+        if (tamanhoConfirmadoNoMapa === chave) return true;
+        const sim = await confirmacao.perguntar({
+            titulo: "Mudar o tamanho com o fog ligado",
+            mensagem:
+                "O fog deste mapa é guardado por casas. Mudando o tamanho do tabuleiro, o que você revelou à mão deixa de bater com o desenho do mapa (talvez seja preciso pintar de novo),\n" +
+                "e o que os jogadores já exploraram neste mapa é apagado.\n\nMudar o tamanho mesmo assim?",
+            confirmar: "Mudar o tamanho",
+        });
+        if (sim) tamanhoConfirmadoNoMapa = chave;
+        return sim;
+    }
+
     /** Botões de colunas/linhas da barra: muda o ESTADO e atualiza o desenho. */
     function aoMudarTamanhoTabuleiro(deltaColunas: number, deltaLinhas: number): void {
-        mudarTamanho(estado.colunas + deltaColunas, estado.linhas + deltaLinhas); // (os limites MIN/MAX_CASAS são aplicados na conta)
+        const colunas = estado.colunas + deltaColunas; // (o alvo é calculado AGORA, no clique, e não depois da pergunta)
+        const linhas = estado.linhas + deltaLinhas;
+        void confirmarTamanhoComFog().then((sim) => {
+            if (sim) mudarTamanho(colunas, linhas); // (os limites MIN/MAX_CASAS são aplicados na conta)
+            else barra.atualizar(); // (o campo digitado volta a mostrar o tamanho de verdade)
+        });
     }
 
     /**
@@ -2637,7 +2922,8 @@ async function iniciar(): Promise<void> {
     }
 
     /** Botão "Voltar ao padrão": tamanho inicial do tabuleiro, zoom em 100% e visão centralizada. */
-    function voltarAoPadrao(): void {
+    async function voltarAoPadrao(): Promise<void> {
+        if (!(await confirmarTamanhoComFog())) return;
         mudarTamanho(COLUNAS_INICIAIS, LINHAS_INICIAIS, () => {
             camera.aplicarZoom(1); // 2) zoom em 100%
             camera.centralizar();
@@ -2694,8 +2980,13 @@ async function iniciar(): Promise<void> {
         painelArea.marcar(nome === "area");
         fog.definirModo(nome === "fog-cobrir" ? "cobrir" : nome === "fog-revelar" ? "revelar" : null);
         painelFog.marcar(nome === "fog-cobrir" ? "cobrir" : nome === "fog-revelar" ? "revelar" : null);
+        const modoDaVisao = MODOS_DA_VISAO.includes(nome) ? (nome as ModoDaVisao) : null;
+        paredes.definirModo(modoDaVisao);
+        painelVisao.marcar(modoDaVisao);
         tokens.definirInterativo(nome === "mover"); // desenhando ou medindo, o arrasto não deve pegar tokens
+        focos.definirInterativo(nome === "mover" || nome === "luz"); // (os focos de luz se arrastam em Mover e com a ferramenta Luz)
         app.stage.cursor = nome === "mover" ? "default" : "crosshair";
+        app.canvas.style.cursor = app.stage.cursor; // (já troca o desenho do mouse AGORA, sem esperar o mouse se mexer sobre o mapa)
         painelDesenho.marcar(nome);
     }
 
@@ -2748,8 +3039,10 @@ async function iniciar(): Promise<void> {
         const alvo = e.target as HTMLElement | null;
         if (alvo?.closest("input, textarea, select, [contenteditable=true]")) return;
         e.preventDefault();
-        if (tecla === "y" || e.shiftKey) refazerDesenho();
-        else desfazerDesenho();
+        // (com o painel VISÃO aberto e uma ferramenta dele ligada, ou com Mover, o Ctrl+Z desfaz as paredes, colunas e área; senão, os desenhos)
+        const daVisao = estado.mestre && (MODOS_DA_VISAO.includes(ferramentaAtual) || (painelVisao.aberto() && ferramentaAtual === "mover"));
+        if (tecla === "y" || e.shiftKey) (daVisao ? refazerVisao : refazerDesenho)();
+        else (daVisao ? desfazerVisao : desfazerDesenho)();
     });
 
     // ATALHOS de uma tecla só (a lista completa está em docs/atalhos.md): R liga e desliga a régua; Q abre e fecha a bolsa em tela cheia.
@@ -2757,6 +3050,7 @@ async function iniciar(): Promise<void> {
         aoNumero: (numero, secreta) => acessoRapido.rolarEspaco(numero, secreta), // (1 a 9: a barra de acesso rápido; Shift = de mestre)
         aoAlternarRegua: () => escolherFerramenta(ferramentaAtual === "regua" ? "mover" : "regua"),
         aoAlternarArea: () => escolherFerramenta(ferramentaAtual === "area" ? "mover" : "area"),
+        aoAlternarBorracha: () => escolherFerramenta(ferramentaAtual === "borracha" ? "mover" : "borracha"),
         aoAlternarBolsa: () => {
             if (bolsa.expandida) return bolsa.fechar();
             // Com a aba "Chat" à frente (ou a coluna minimizada) a bolsa ficaria aberta mas ESCONDIDA: traz a aba "Bolsa" para a frente antes de abrir.
@@ -2784,7 +3078,7 @@ async function iniciar(): Promise<void> {
     estado.mestre = !modoOnline() && parametros.get("papel") !== "jogador";
     document.body.classList.toggle("jogador", !estado.mestre);
     if (modoOnline()) {
-        const status = criarStatusRede(() => void sairDaMesa());
+        const status = criarStatusRede(); // (o botão Sair saiu da lista de online, pedido do dono, 08/12/2026)
         /** Um evento do servidor: aplica no ESTADO (as mesmas funções de estado.ts) e atualiza o desenho. */
         const aplicarEventoDoServidor = (evento: EventoDoServidor): void => {
             switch (evento.tipo) {
@@ -2890,6 +3184,8 @@ async function iniciar(): Promise<void> {
                     bolsa.statusMudaram(); // (o editor de status da bolsa mostra os da mesa)
                     bolsa.atualizarGrupos(); // (refaz os chips e as duas listas)
                     status.mostrarEntrada(evento.voce.apelido);
+                    meuApelido = evento.voce.apelido;
+                    painelDados.atualizarHistorico();
                     // O MAPA também é do servidor: a biblioteca, qual é o atual e se esta conexão é a do mestre.
                     estado.mestre = evento.mestre;
                     meuUsuario = evento.voce.usuario ?? null;
@@ -2962,6 +3258,57 @@ async function iniciar(): Promise<void> {
                 case "fog_pintado":
                     fog.aplicarTracos(evento.tracos);
                     return;
+                case "paredes_definidas": {
+                    // Só o MESTRE recebe: as paredes e a área visível do mapa dele (o painel Visão as desenha por cima do mapa).
+                    const area = evento.area ? mascaraDoTexto(evento.area.colunas, evento.area.linhas, evento.area.bits) : null;
+                    estado.paredesDoMapa = {
+                        paredes: evento.paredes.flatMap((p) => { const limpa = limparParede(p); return limpa ? [limpa] : []; }),
+                        colunas: (evento.colunas ?? []).flatMap((c) => { const limpa = limparColuna(c); return limpa ? [limpa] : []; }),
+                        area,
+                    };
+                    paredes.atualizar();
+                    return;
+                }
+                case "focos_de_luz":
+                    // Os FOCOS DE LUZ do mapa (todos recebem): desenhados e, os seus (ou todos, para o mestre), arrastáveis.
+                    estado.focosDeLuz = evento.focos.flatMap((f) => { const limpo = limparLuz(f); return limpo ? [limpo] : []; });
+                    focos.atualizar();
+                    return;
+                case "luzes_dos_tokens":
+                    // As luzes das peças que esta pessoa edita (o mestre: todas). O "Luz ▾" do menu do token mostra a acesa.
+                    estado.luzesDosTokens = new Map(Object.entries(evento.luzes).map(([id, metros]) => [Number(id), metros] as [number, number]));
+                    return;
+                case "area_pintada":
+                    paredes.aplicarTracosDaArea(evento.tracos);
+                    return;
+                case "visao_dos_jogadores": {
+                    // OS FILTROS DO MESTRE (07/12/2026): o mesmo esquema da visão do jogador, mas somando todos os jogadores. Mostra ao mestre, sob o fog, o que eles veem e já exploraram.
+                    const antes = estado.visaoDosJogadores;
+                    const mesmoTamanho = antes !== null && antes.colunas === evento.colunas && antes.linhas === evento.linhas;
+                    const explorado =
+                        (evento.explorado !== undefined ? mascaraDoTexto(evento.colunas, evento.linhas, evento.explorado) : mesmoTamanho ? antes.explorado : null) ??
+                        novaMascara(evento.colunas, evento.linhas, false);
+                    const mascara = mascaraDoTexto(evento.colunas, evento.linhas, evento.vista) ?? novaMascara(evento.colunas, evento.linhas, false); // (a máscara já vem pronta do servidor)
+                    somarAoExplorado(explorado, mascara);
+                    estado.visaoDosJogadores = { colunas: evento.colunas, linhas: evento.linhas, mascara, explorado, poligonos: limparPoligonos(evento.poligonos) };
+                    fog.atualizar();
+                    return;
+                }
+                case "visao_definida": {
+                    // A VISÃO NO ESCURO (sistema de visão, 07/12/2026): o servidor manda as FONTES (os meus tokens que enxergam no escuro) e, na 1ª vez neste mapa, o que eu já
+                    // EXPLOREI. A máscara do que vejo é refeita aqui com o MESMO código do servidor (src/visao.ts), e o que vejo agora entra no explorado (o servidor faz igual).
+                    const antes = estado.visaoNoEscuro;
+                    const mesmoTamanho = antes !== null && antes.colunas === evento.colunas && antes.linhas === evento.linhas;
+                    const explorado =
+                        (evento.explorado !== undefined ? mascaraDoTexto(evento.colunas, evento.linhas, evento.explorado) : mesmoTamanho ? antes.explorado : null) ??
+                        novaMascara(evento.colunas, evento.linhas, false);
+                    const mascara = mascaraDoTexto(evento.colunas, evento.linhas, evento.vista) ?? novaMascara(evento.colunas, evento.linhas, false); // (pronta: o servidor já cortou pelas paredes)
+                    somarAoExplorado(explorado, mascara);
+                    // (os POLÍGONOS, 08/12/2026: a borda RETA da luz no desenho; a máscara continua decidindo o que vejo)
+                    estado.visaoNoEscuro = { colunas: evento.colunas, linhas: evento.linhas, mascara, explorado, poligonos: limparPoligonos(evento.poligonos) };
+                    fog.atualizar();
+                    return;
+                }
                 case "pasta_definida":
                     receberPasta(evento.pasta);
                     atualizarListasDaBolsa();

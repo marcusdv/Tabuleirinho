@@ -10,8 +10,9 @@
 // (o token existe? essa posição cabe? o texto passa do limite?) é conferido depois, pelas regras de estado.ts.
 // =====================================================================
 
+import { limparColuna, limparMetrosDeLuz, limparParede, limparPontoDeLuz, paredesDaLinha, type Coluna, type LuzDoMapa, type Parede, type PontoDeLuz, type TipoDeParede } from "./visao.ts";
 import { limparDadosDaArea, limparEmanacao, type DadosDaArea } from "./areas.ts";
-import { FORMAS_DE_PING, MAX_ABAS_FICHA, MAX_CASAS, MAX_PONTOS_REGUA, MAX_ACOES_MESA, MAX_CARACTERES_APELIDO, MAX_CARACTERES_IMAGEM_TOKEN, MAX_CARACTERES_NOME_VARIAVEL, MAX_CARACTERES_QUANTIA_ACAO, MAX_CARACTERES_TEXTO_FICHA, MAX_GRUPOS, MAX_STATUS_TOKEN, MAX_TOKENS_ACAO_EM_GRUPO, MAX_VALOR_VARIAVEL_QUE_MUDA, MAX_TEXTO_NOTA, MAX_TITULO_NOTA, MAX_CARACTERES_NOME_ROLAGEM } from "./config.ts";
+import { FORMAS_DE_PING, MAX_ABAS_FICHA, MAX_CASAS, MAX_PONTOS_DA_LINHA_DE_PAREDE, MAX_PAREDES_POR_MAPA, MAX_COLUNAS_POR_MAPA, MAX_BYTES_DESFAZER_AREA, MAX_PONTOS_REGUA, MAX_ACOES_MESA, MAX_CARACTERES_APELIDO, MAX_CARACTERES_IMAGEM_TOKEN, MAX_CARACTERES_NOME_VARIAVEL, MAX_CARACTERES_QUANTIA_ACAO, MAX_CARACTERES_TEXTO_FICHA, MAX_GRUPOS, MAX_STATUS_TOKEN, MAX_TOKENS_ACAO_EM_GRUPO, MAX_VALOR_VARIAVEL_QUE_MUDA, MAX_TEXTO_NOTA, MAX_TITULO_NOTA, MAX_CARACTERES_NOME_ROLAGEM } from "./config.ts";
 import { lerAcaoDaIniciativa, type AcaoDaIniciativa, type Iniciativa } from "./iniciativa.ts";
 import { idDeUsuarioValido, LIMITE_MAXIMO_POR_JOGADOR, type NivelDeAcesso, type Permissoes, type TipoDeItem } from "./permissoes.ts";
 import { limparCondicao, type Condicao } from "./condicoes.ts";
@@ -128,13 +129,30 @@ export type PedidoDoCliente =
     | { tipo: "fog_ativar"; mapa: string; ativo: boolean; cobrirTudo?: boolean } // o MESTRE liga/desliga o fog de um mapa (ao ligar, `cobrirTudo` o começa todo coberto)
     | { tipo: "fog_pintar"; tracos: TracoDeFog[] } // o MESTRE pinta o fog do mapa em que está (cobre ou revela, com um pincel redondo)
     | { tipo: "fog_preencher"; cobrir: boolean } // o MESTRE cobre ou revela o mapa inteiro
+    // O PAINEL VISÃO do mestre (sistema de visão, etapas 3 e 4, 07/12/2026): tudo no mapa em que o mestre está. Só o mestre (o servidor confere).
+    | { tipo: "paredes_criar"; pontos: { x: number; y: number }[]; paredeTipo?: TipoDeParede } // uma LINHA de pontos: cada par seguido vira uma parede (`paredeTipo`: porta ou janela, 08/12/2026)
+    | { tipo: "porta_alternar"; x: number; y: number } // o MESTRE abre ou fecha a porta mais perto do ponto (botão direito nela; 08/12/2026)
+    | { tipo: "paredes_apagar"; x: number; y: number } // a borracha de paredes: apaga as que passam perto do ponto (em casas)
+    | { tipo: "paredes_limpar" } // apaga todas as paredes do mapa
+    | { tipo: "area_pintar"; tracos: TracoDeFog[] } // pinta (`cobrir: true`) ou apaga a ÁREA VISÍVEL
+    | { tipo: "area_limpar" } // tira a área visível do mapa (volta a valer o mapa todo)
+    | { tipo: "visao_resetar" } // esquece o que os jogadores já EXPLORARAM neste mapa
+    | { tipo: "colunas_criar"; coluna: Coluna } // uma COLUNA (pilar) que bloqueia a visão
+    | { tipo: "colunas_apagar"; x: number; y: number } // a borracha de colunas: apaga as que estão no ponto
+    | { tipo: "colunas_limpar" } // apaga todas as colunas do mapa
+    | { tipo: "visao_restaurar"; paredes: Parede[]; colunas: Coluna[]; area: string | null } // DESFAZER/REFAZER do painel Visão: põe de volta paredes, colunas e área (em texto) de uma vez
+    | { tipo: "visao_apagar"; x: number; y: number } // a borracha do painel Visão: apaga as paredes perto, as colunas e as luzes do mapa no ponto
+    | { tipo: "foco_criar"; foco: PontoDeLuz } // um FOCO DE LUZ no mapa (o mestre e os jogadores criam; dá visão a todos os jogadores)
+    | { tipo: "foco_mudar"; id: number; x?: number; y?: number; metros?: number } // arrastar o foco ou mudar o alcance (só quem o criou, ou o mestre)
+    | { tipo: "foco_apagar"; id: number } // apagar um foco (só quem o criou, ou o mestre)
+    | { tipo: "luzes_limpar" } // o mestre apaga todos os focos de luz do mapa
+    | { tipo: "luz_token"; id: number; metros: number } // a LUZ de uma peça (0 = apagar): o mestre em qualquer uma, o jogador nas que ele edita
     | { tipo: "mover_jogadores" } // o MESTRE leva todos os jogadores para o mapa em que ele está
     | { tipo: "definir_quem_ve_mapa"; id: string; todos: boolean; usuarios: string[] } // o MESTRE escolhe quem vê um mapa da biblioteca (todos os jogadores, jogadores específicos ou só o mestre)
     | { tipo: "banir"; usuario: string; banir: boolean; nome?: string } // o MESTRE bane (ou desbane) um jogador da mesa: ele é desconectado e não consegue entrar de novo
     | { tipo: "definir_mestre"; usuario: string; mestre: boolean } // o MESTRE dá (ou tira) o poder de mestre a outro usuário (o dono do servidor nunca perde)
     | { tipo: "excluir_mapa"; id: string } // o MESTRE apaga um mapa da biblioteca (e o arquivo)
     | { tipo: "restaurar_mapa"; id: string } // o MESTRE clicou em "Desfazer" logo depois de apagar um mapa: o servidor o põe de volta (imagem, cena, fog, peças e posições), se ainda guarda a cópia
-    | { tipo: "conta_senha"; usuario: string; senha: string } // (tela Contas, mestre pelo computador do servidor) redefine a senha de uma conta para uma provisória; a pessoa escolhe a dela no próximo acesso
     | { tipo: "conta_sessoes"; usuario: string } // (idem) encerra todas as sessões de uma conta: ela é desconectada e precisa entrar de novo
     | { tipo: "conta_apagar"; usuario: string } // (idem) apaga a conta (o nome volta a ficar livre); a do mestre não se apaga
     | { tipo: "limpar_acessos"; usuario: string | null } // (idem) tira as liberações (leitor/editor) de uma pessoa, ou de TODAS (null); a posse dos itens não muda
@@ -158,6 +176,12 @@ export type EventoDoServidor =
     | { tipo: "valores_atualizados"; id: number; valores: ValorDeStatus[]; efeito?: "dano" | "cura" } // os valores (PV...) de uma peça mudaram (uma ação foi aplicada)
     | { tipo: "acoes_definidas"; acoes: AcaoDaMesa[] } // a lista de ações da mesa mudou
     | { tipo: "status_definidos"; status: StatusDoToken[]; pecas: { id: number; valores: ValorDeStatus[] }[] } // a regra dos status mudou para todos; `pecas`: os valores (PV...) de cada peça, que o servidor já refez
+    | { tipo: "luzes_dos_tokens"; luzes: Record<string, number> } // as luzes das peças que esta pessoa pode editar (id → metros); o mestre recebe todas
+    | { tipo: "focos_de_luz"; focos: LuzDoMapa[] } // os focos de luz do mapa em que a pessoa está (TODOS recebem: a luz se vê)
+    | { tipo: "paredes_definidas"; paredes: Parede[]; colunas: Coluna[]; area: { colunas: number; linhas: number; bits: string } | null } // só ao MESTRE: as paredes e a área visível do mapa dele (07/12/2026)
+    | { tipo: "area_pintada"; tracos: TracoDeFog[] } // só aos OUTROS mestres: pinceladas da área visível (quem pinta já as aplicou na hora)
+    | { tipo: "visao_dos_jogadores"; colunas: number; linhas: number; vista: string; poligonos?: number[][]; explorado?: string } // só ao MESTRE (07/12/2026): as fontes de visão de TODOS os jogadores conectados no mapa dele e, na 1ª vez no mapa, o explorado de todos somado (os filtros do fog do mestre)
+    | { tipo: "visao_definida"; colunas: number; linhas: number; vista: string; poligonos?: number[][]; explorado?: string } // (`poligonos`, 08/12/2026: o polígono de visão de cada fonte, em casas [x0, y0, x1, y1, ...]: só para DESENHAR a borda da luz reta; src/visao.ts poligonoDeVisao) // a VISÃO NO ESCURO de um JOGADOR no mapa em que ele está (07/12/2026): as fontes (os tokens dele que enxergam no escuro; o navegador refaz a máscara com src/visao.ts) e, na 1ª vez no mapa, o EXPLORADO inteiro (base64)
     | { tipo: "fog_definido"; ativo: boolean; colunas?: number; linhas?: number; bits?: string } // o fog do mapa em que você está (a máscara inteira, em base64; sem fog: só `ativo: false`)
     | { tipo: "fog_pintado"; tracos: TracoDeFog[] } // pinceladas novas do mestre (cada navegador as aplica na máscara que já tem)
     | { tipo: "pasta_definida"; pasta: Pasta } // uma pasta nova ou mudada (só chega a quem pode vê-la)
@@ -327,8 +351,6 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
                 : null;
         case "banir":
             return idDeUsuarioValido(p.usuario) && typeof p.banir === "boolean" && (p.nome === undefined || eTexto(p.nome, 40)) ? { tipo: "banir", usuario: p.usuario, banir: p.banir, ...(p.nome !== undefined && { nome: p.nome as string }) } : null;
-        case "conta_senha":
-            return idDeUsuarioValido(p.usuario) && typeof p.senha === "string" && p.senha.length >= 4 && p.senha.length <= 100 ? { tipo: "conta_senha", usuario: p.usuario, senha: p.senha } : null;
         case "conta_sessoes":
             return idDeUsuarioValido(p.usuario) ? { tipo: "conta_sessoes", usuario: p.usuario } : null;
         case "conta_apagar":
@@ -375,6 +397,65 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
         }
         case "fog_preencher":
             return typeof p.cobrir === "boolean" ? { tipo: "fog_preencher", cobrir: p.cobrir } : null;
+        case "paredes_criar": {
+            if (!Array.isArray(p.pontos) || p.pontos.length < 2 || p.pontos.length > MAX_PONTOS_DA_LINHA_DE_PAREDE) return null;
+            const paredes = paredesDaLinha(p.pontos, MAX_PONTOS_DA_LINHA_DE_PAREDE);
+            if (paredes.length === 0) return null;
+            const paredeTipo = p.paredeTipo === "porta" || p.paredeTipo === "janela" ? p.paredeTipo : undefined;
+            return { tipo: "paredes_criar", pontos: (p.pontos as { x: number; y: number }[]).map((q) => ({ x: Number(q?.x), y: Number(q?.y) })), ...(paredeTipo && { paredeTipo }) }; // (o servidor refaz as paredes com `paredesDaLinha`, que descarta as estragadas)
+        }
+        case "porta_alternar":
+            return eNumero(p.x) && eNumero(p.y) ? { tipo: "porta_alternar", x: p.x, y: p.y } : null;
+        case "paredes_apagar":
+            return eNumero(p.x) && eNumero(p.y) ? { tipo: "paredes_apagar", x: p.x, y: p.y } : null;
+        case "paredes_limpar":
+            return { tipo: "paredes_limpar" };
+        case "area_pintar": {
+            if (!Array.isArray(p.tracos) || p.tracos.length < 1 || p.tracos.length > MAX_TRACOS_FOG) return null;
+            const tracos = p.tracos.map(limparTraco);
+            return tracos.every((t) => t !== null) ? { tipo: "area_pintar", tracos: tracos as TracoDeFog[] } : null;
+        }
+        case "area_limpar":
+            return { tipo: "area_limpar" };
+        case "visao_resetar":
+            return { tipo: "visao_resetar" };
+        case "colunas_criar": {
+            const coluna = limparColuna(p.coluna);
+            return coluna ? { tipo: "colunas_criar", coluna } : null;
+        }
+        case "colunas_apagar":
+            return eNumero(p.x) && eNumero(p.y) ? { tipo: "colunas_apagar", x: p.x, y: p.y } : null;
+        case "colunas_limpar":
+            return { tipo: "colunas_limpar" };
+        case "visao_restaurar": {
+            // (as listas são conferidas item a item; os estragados saem. A área vai em texto e o servidor a confere com o tamanho do mapa.)
+            if (!Array.isArray(p.paredes) || !Array.isArray(p.colunas) || p.paredes.length > MAX_PAREDES_POR_MAPA || p.colunas.length > MAX_COLUNAS_POR_MAPA) return null;
+            if (p.area !== null && (typeof p.area !== "string" || p.area.length > MAX_BYTES_DESFAZER_AREA)) return null;
+            const paredes = p.paredes.flatMap((x) => { const limpa = limparParede(x); return limpa ? [limpa] : []; });
+            const colunas = p.colunas.flatMap((x) => { const limpa = limparColuna(x); return limpa ? [limpa] : []; });
+            return { tipo: "visao_restaurar", paredes, colunas, area: p.area as string | null };
+        }
+        case "visao_apagar":
+            return eNumero(p.x) && eNumero(p.y) ? { tipo: "visao_apagar", x: p.x, y: p.y } : null;
+        case "foco_criar": {
+            const foco = limparPontoDeLuz(p.foco);
+            return foco ? { tipo: "foco_criar", foco } : null;
+        }
+        case "foco_mudar": {
+            // (cada campo é opcional, mas o que vier é conferido com as mesmas regras de um foco novo)
+            if (!Number.isSafeInteger(p.id)) return null;
+            const base = limparPontoDeLuz({ x: p.x ?? 0, y: p.y ?? 0, metros: p.metros ?? 1 });
+            if (!base) return null;
+            return { tipo: "foco_mudar", id: p.id as number, ...(p.x !== undefined && { x: base.x }), ...(p.y !== undefined && { y: base.y }), ...(p.metros !== undefined && { metros: base.metros }) };
+        }
+        case "foco_apagar":
+            return Number.isSafeInteger(p.id) ? { tipo: "foco_apagar", id: p.id as number } : null;
+        case "luzes_limpar":
+            return { tipo: "luzes_limpar" };
+        case "luz_token": {
+            const metros = limparMetrosDeLuz(p.metros);
+            return Number.isSafeInteger(p.id) && metros !== null ? { tipo: "luz_token", id: p.id as number, metros } : null;
+        }
         case "criar_pasta":
             return (p.tipoDaPasta === "tokens" || p.tipoDaPasta === "fichas") && eTexto(p.nome, 200) && (p.pai === null || eInteiro(p.pai)) ? { tipo: "criar_pasta", tipoDaPasta: p.tipoDaPasta, nome: p.nome, pai: p.pai as number | null } : null;
         case "editar_pasta":

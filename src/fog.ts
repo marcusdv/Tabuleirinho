@@ -71,6 +71,15 @@ function pôrBit(m: MascaraDeFog, px: number, py: number, coberto: boolean): voi
     else m.bits[i >> 3] &= ~(1 << (i & 7));
 }
 
+/** A máscara tem ALGUMA parte revelada (pintada à mão pelo mestre)? Usada para avisar antes de mudar o tamanho do tabuleiro (07/12/2026). */
+export function temAreaRevelada(m: MascaraDeFog): boolean {
+    const total = m.colunas * SUB_FOG * m.linhas * SUB_FOG;
+    const bytesCheios = total >> 3;
+    for (let i = 0; i < bytesCheios; i++) if (m.bits[i] !== 0xff) return true; // (um byte que não é todo 1 tem algum pontinho revelado)
+    for (let i = bytesCheios * 8; i < total; i++) if ((m.bits[i >> 3] & (1 << (i & 7))) === 0) return true; // (o resto, bit a bit)
+    return false;
+}
+
 /** Cobre ou revela TUDO. */
 export function preencherMascara(m: MascaraDeFog, cobrir: boolean): void {
     m.bits.fill(cobrir ? 0xff : 0);

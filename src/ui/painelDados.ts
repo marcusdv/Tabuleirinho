@@ -1,169 +1,181 @@
 // =====================================================================
-// PAINEL DE DADOS (HTML): uma BARRA "Dados" no pé da coluna da direita (embaixo do chat ou da bolsa). Clicar nela
-// expande a caixa onde se escolhe o dado (d4 a d1000), a quantidade e o modificador, e se rola. O resultado vai para o
-// chat (main.ts). Recolhida, sobra só a barra.
-//
-// A marcação e o CSS ficam no index.html (o painel está DENTRO do #chat, por isso acompanha a largura dele);
-// aqui só ligamos os elementos.
+// PAINEL DE DADOS (HTML; um painel da PILHA da esquerda, aberto pelo ícone de dado da barra do topo; 08/12/2026, pedido do dono. Antes era uma barra em cima do
+// campo de mensagem do chat, com botões de d4 a d1000, quantidade e modificador).
+//   - a ROLAGEM RÁPIDA (08/12/2026, pedido do dono: "não só em fórmula"): um botão para cada dado (d4 a d1000, de DADOS_DISPONIVEIS), mais a QUANTIDADE e o
+//     MODIFICADOR com − e +. Clicar num dado escreve a conta no campo da fórmula (ex.: "2d6+3") e rola na hora;
+//   - a FÓRMULA: escrita à mão, a MESMA conta do "/r" do chat (1d20+5, 2d6+3, (1d8+2)*2). Enter no campo ou o botão Rolar rolam;
+//   - LIVRE ou SECRETA: a secreta é o "modo mestre" de sempre (só o mestre e quem rolou veem o resultado; quem filtra é o SERVIDOR);
+//   - RECENTES: as 5 últimas rolagens de fórmula de QUEM ESTÁ USANDO (as deste painel e as do "/r" do chat), lidas das mensagens do chat: o resultado é o que o
+//     servidor sorteou. Clicar numa delas põe a fórmula de volta no campo.
+// Quem rola de verdade é o main.ts (online, o servidor confere e sorteia). A marcação fica no index.html e o CSS em css/dados.css.
 // =====================================================================
 
-import { CHAVE_DADOS_RECOLHIDO, DADO_INICIAL, DADOS_DISPONIVEIS, MAX_MODIFICADOR_DADOS, MAX_QUANTIDADE_DADOS } from "../config";
-import { limitar } from "../coordenadas";
+import { DADOS_DISPONIVEIS, MAX_MODIFICADOR_DADOS, MAX_QUANTIDADE_DADOS } from "../config";
 import { formulaDosDados } from "../dados";
-import { alternarRecolhida } from "./animarPainel";
-import { abrirMenuDeRolagem } from "./menuRolagem";
-import { guardarPreferencia, lerPreferencia } from "./preferencias";
+import { estado, type Mensagem } from "../estado";
+import { analisarConta } from "../formulas";
 
 export interface OpcoesPainelDados {
-    /** O usuário apertou "Rolar" com estes valores. `secreta` = MODO MESTRE (clique direito): só o mestre (e quem rolou) vê o resultado. */
-    aoRolar(lados: number, quantidade: number, modificador: number, secreta?: boolean): void;
+    /** Rolar esta fórmula (já conferida aqui: o servidor confere de novo). `secreta` = só o mestre e quem rolou veem. */
+    aoRolar(formula: string, secreta: boolean): void;
+    /** O nome com que as MINHAS mensagens aparecem no chat (online, o apelido da conta; no modo local, "Você"): é por ele que o histórico acha as minhas rolagens. */
+    meuNome(): string;
 }
 
-function pegar<T extends HTMLElement>(id: string): T {
-    return document.getElementById(id) as T;
+export interface PainelDados {
+    /** O chat mudou: refaz a lista de rolagens recentes. */
+    atualizarHistorico(): void;
 }
 
-export function criarPainelDados(opcoes: OpcoesPainelDados): void {
-    const painel = pegar("dados");
-    const lista = pegar("dados-lados");
-    const alternar = pegar<HTMLButtonElement>("dados-alternar");
-    const campoQuantidade = pegar<HTMLInputElement>("dados-qtd");
-    const campoModificador = pegar<HTMLInputElement>("dados-mod");
+const QUANTAS_RECENTES = 5;
+const pegar = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+
+/** Uma rolagem de FÓRMULA no chat (o "/r", este painel, ou os dados antigos): a fórmula e o total. As rolagens de FICHA não entram (elas têm nome e ficha). */
+function rolagemDeFormula(m: Mensagem): { formula: string; total: number } | null {
+    if (m.rolagem) return { formula: formulaDosDados(m.rolagem.quantidade, m.rolagem.lados, m.rolagem.modificador), total: m.rolagem.total };
+    if (m.rolagemFicha && m.rolagemFicha.ficha === "") return { formula: m.rolagemFicha.formula, total: m.rolagemFicha.total };
+    return null;
+}
+
+export function criarPainelDados(opcoes: OpcoesPainelDados): PainelDados {
+    const campo = pegar<HTMLInputElement>("dados-formula");
+    const erro = pegar("dados-erro");
     const botaoRolar = pegar<HTMLButtonElement>("dados-rolar");
+    const lista = pegar("dados-historico");
+    const vazio = pegar("dados-historico-vazio");
+    const botoesDeModo = [...document.querySelectorAll<HTMLButtonElement>("#dados .dados-modo [data-modo]")];
+    let secreta = false;
 
-    // O que está escolhido agora.
-    let lados = DADO_INICIAL;
-    let quantidade = 1;
-    let modificador = 0;
-
-    // --- Os botões dos dados (d4 ... d1000), criados a partir de DADOS_DISPONIVEIS ---
-    const botoesDados = new Map<number, HTMLButtonElement>();
-    for (const n of DADOS_DISPONIVEIS) {
-        const botao = document.createElement("button");
-        botao.className = "dado";
-        botao.textContent = `d${n}`;
-        botao.setAttribute("aria-label", `Dado de ${n} lados`);
-        botao.addEventListener("click", () => {
-            lados = n;
-            atualizar();
-        });
-        // CLIQUE DIREITO no dado: escolhe o dado e abre o menu "Rolar livre / Rolar em modo mestre" (rola com a quantidade e o modificador de agora).
-        botao.addEventListener("contextmenu", (e) => {
-            e.preventDefault();
-            lados = n;
-            atualizar();
-            abrirMenuDeRolagem(e.clientX, e.clientY, (secreta) => opcoes.aoRolar(lados, quantidade, modificador, secreta));
-        });
-        lista.appendChild(botao);
-        botoesDados.set(n, botao);
-    }
-
-    /** Põe na tela o que está escolhido: dado destacado, números e a fórmula do botão Rolar. */
-    function atualizar(): void {
-        for (const [n, botao] of botoesDados) {
-            botao.classList.toggle("escolhido", n === lados);
-            botao.setAttribute("aria-pressed", String(n === lados));
-        }
-        // Não sobrescreve o campo enquanto o usuário está digitando nele.
-        if (document.activeElement !== campoQuantidade) campoQuantidade.value = String(quantidade);
-        if (document.activeElement !== campoModificador) campoModificador.value = String(modificador);
-        pegar<HTMLButtonElement>("dados-qtd-menos").disabled = quantidade <= 1;
-        pegar<HTMLButtonElement>("dados-qtd-mais").disabled = quantidade >= MAX_QUANTIDADE_DADOS;
-        pegar<HTMLButtonElement>("dados-mod-menos").disabled = modificador <= -MAX_MODIFICADOR_DADOS;
-        pegar<HTMLButtonElement>("dados-mod-mais").disabled = modificador >= MAX_MODIFICADOR_DADOS;
-        // O quadrado tem SÓ a fórmula (o texto "Rolar" é o rótulo que fica em cima dele).
-        // O <span> é criado UMA vez e depois só muda o texto. Recriá-lo a cada atualização perdia o clique: ao digitar
-        // uma quantidade e clicar direto em "Rolar", o campo perde o foco no mousedown, o painel se atualiza e o <span> onde
-        // o mouse estava era trocado por outro; o navegador então não dispara o "click" e a rolagem não acontecia.
-        let formula = botaoRolar.firstElementChild as HTMLElement | null;
-        if (!formula) {
-            formula = document.createElement("span");
-            formula.className = "rolar-formula";
-            botaoRolar.replaceChildren(formula);
-        }
-        formula.textContent = formulaDosDados(quantidade, lados, modificador);
-        ajustarFormula();
-    }
-
-    /**
-     * Ajusta o tamanho da letra da fórmula: a maior que cabe inteira no quadrado, de 26 px até 11 px.
-     * Fórmulas curtas ("1d20") ficam grandes; compridas ("20d1000-100") encolhem, sem cortar nem quebrar.
-     */
-    const FONTE_MAX = 26;
-    const FONTE_MIN = 11;
-    function ajustarFormula(): void {
-        const formula = botaoRolar.firstElementChild as HTMLElement | null;
-        const disponivel = botaoRolar.clientWidth - 12; // desconta o respiro das laterais
-        if (!formula || disponivel <= 0) return; // painel recolhido (sem tamanho): ajusta quando aparecer
-        let tamanho = FONTE_MAX;
-        formula.style.fontSize = `${tamanho}px`;
-        while (tamanho > FONTE_MIN && formula.offsetWidth > disponivel) {
-            tamanho -= 1;
-            formula.style.fontSize = `${tamanho}px`;
-        }
-    }
-    // O quadrado muda de largura (janela redimensionada, painel aberto/recolhido): ajusta de novo.
-    new ResizeObserver(ajustarFormula).observe(botaoRolar);
-
-    // --- Quantidade e modificador: botões − e + e digitação direta (sempre dentro dos limites) ---
-    const definirQuantidade = (valor: number): void => {
-        quantidade = limitar(Math.round(valor), 1, MAX_QUANTIDADE_DADOS);
-        atualizar();
-    };
-    const definirModificador = (valor: number): void => {
-        modificador = limitar(Math.round(valor), -MAX_MODIFICADOR_DADOS, MAX_MODIFICADOR_DADOS);
-        atualizar();
-    };
-    pegar("dados-qtd-menos").addEventListener("click", () => definirQuantidade(quantidade - 1));
-    pegar("dados-qtd-mais").addEventListener("click", () => definirQuantidade(quantidade + 1));
-    pegar("dados-mod-menos").addEventListener("click", () => definirModificador(modificador - 1));
-    pegar("dados-mod-mais").addEventListener("click", () => definirModificador(modificador + 1));
-
-    /** Ao confirmar um campo digitado (Enter ou sair dele): vazio ou inválido volta ao valor atual. */
-    function ligarCampo(campo: HTMLInputElement, definir: (valor: number) => void): void {
-        const confirmar = (): void => {
-            const digitado = campo.value.trim() === "" ? NaN : Number(campo.value);
-            if (Number.isFinite(digitado)) definir(digitado);
-            campo.value = campo === campoQuantidade ? String(quantidade) : String(modificador); // mostra o valor realmente usado
-        };
-        campo.addEventListener("change", confirmar);
-        campo.addEventListener("keydown", (e) => {
-            if (e.key === "Enter" && !e.isComposing) {
-                confirmar();
-                campo.blur();
+    // LIVRE ou SECRETA: só um ligado.
+    for (const b of botoesDeModo) {
+        b.addEventListener("click", () => {
+            secreta = b.dataset.modo === "secreta";
+            for (const o of botoesDeModo) {
+                o.classList.toggle("ativo", o === b);
+                o.setAttribute("aria-pressed", String(o === b));
             }
         });
     }
-    ligarCampo(campoQuantidade, definirQuantidade);
-    ligarCampo(campoModificador, definirModificador);
 
-    botaoRolar.addEventListener("click", () => opcoes.aoRolar(lados, quantidade, modificador));
-    botaoRolar.addEventListener("contextmenu", (e) => {
-        e.preventDefault();
-        abrirMenuDeRolagem(e.clientX, e.clientY, (secreta) => opcoes.aoRolar(lados, quantidade, modificador, secreta));
-    });
-
-    // --- Recolher/expandir: o painel é uma BARRA no pé da coluna da direita; clicar em QUALQUER ponto dela (não só no botão) alterna. A caixa abre para
-    // CIMA, então a setinha aponta ▴ quando está recolhida (clique para abrir) e ▾ quando está aberta (clique para fechar): ela GIRA 180° (CSS). ---
-    function recolher(recolhido: boolean): void {
-        painel.classList.toggle("recolhida", recolhido);
-        alternar.title = recolhido ? "Abrir os dados" : "Recolher os dados";
-        alternar.setAttribute("aria-expanded", String(!recolhido));
+    function mostrarErro(texto: string): void {
+        erro.textContent = texto;
+        erro.hidden = texto === "";
+        campo.setAttribute("aria-invalid", String(texto !== ""));
     }
-    const barraDados = painel.querySelector<HTMLElement>(".cabecalho")!;
-    barraDados.addEventListener("click", (e) => {
-        if ((e.target as HTMLElement).closest("button") === null) alternar.click(); // (o botão já tem o seu próprio clique)
+    /** Confere a fórmula AQUI (a mesma regra do servidor, em formulas.ts) para o erro aparecer na hora, embaixo do campo; o servidor confere de novo. */
+    function rolar(): void {
+        const formula = campo.value.trim();
+        if (formula === "") return mostrarErro("Escreva uma conta com dados e números. Ex.: 2d6+3");
+        const analise = analisarConta(formula);
+        if (!analise.ok) return mostrarErro(analise.erro);
+        mostrarErro("");
+        opcoes.aoRolar(formula, secreta);
+    }
+    botaoRolar.addEventListener("click", rolar);
+    campo.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.isComposing) {
+            e.preventDefault();
+            rolar();
+        }
     });
-    alternar.addEventListener("click", () => {
-        const recolhido = alternarRecolhida(painel, "recolhida", recolher); // (com animação: a altura cresce/encolhe, de cima para baixo)
-        alternar.classList.toggle("recolhido", recolhido); // a SETA gira junto com a caixa (CSS: mesma duração e curva)
-        guardarPreferencia(CHAVE_DADOS_RECOLHIDO, recolhido ? "1" : "0"); // lembra ao recarregar a página
-    });
-    // Ao abrir a página: como a pessoa deixou da última vez. Sem escolha guardada, ele começa RECOLHIDO (só a bolsa começa aberta).
-    // (O index.html já aplicou isto antes da primeira pintura: aqui só se confirma.)
-    const dadosComecamRecolhidos = lerPreferencia(CHAVE_DADOS_RECOLHIDO) !== "0";
-    recolher(dadosComecamRecolhidos);
-    alternar.classList.toggle("recolhido", dadosComecamRecolhidos); // (a seta já nasce na posição certa, sem girar)
+    campo.addEventListener("input", () => mostrarErro(""));
 
-    atualizar();
+    // ---- ROLAGEM RÁPIDA: quantidade, modificador e um botão por dado ----
+    const campoQtd = pegar<HTMLInputElement>("dados-qtd");
+    const campoMod = pegar<HTMLInputElement>("dados-mod");
+    campoQtd.max = String(MAX_QUANTIDADE_DADOS);
+    campoMod.min = String(-MAX_MODIFICADOR_DADOS);
+    campoMod.max = String(MAX_MODIFICADOR_DADOS);
+    /** Um número inteiro do campo, preso entre `min` e `max` (vazio ou inválido vira `padrao`). */
+    const lerNumero = (c: HTMLInputElement, min: number, max: number, padrao: number): number => {
+        const v = Math.trunc(Number(c.value));
+        return c.value.trim() === "" || !Number.isFinite(v) ? padrao : Math.min(max, Math.max(min, v));
+    };
+    const quantidade = (): number => lerNumero(campoQtd, 1, MAX_QUANTIDADE_DADOS, 1);
+    const modificador = (): number => lerNumero(campoMod, -MAX_MODIFICADOR_DADOS, MAX_MODIFICADOR_DADOS, 0);
+    const botoesDeDado: HTMLButtonElement[] = [];
+    /** A dica de cada dado mostra a conta que ele vai rolar (ex.: "Rolar 2d6+3"), acompanhando a quantidade e o modificador. */
+    function atualizarDicas(): void {
+        for (const b of botoesDeDado) b.title = `Rolar ${formulaDosDados(quantidade(), Number(b.dataset.lados), modificador())}`;
+    }
+    /** Põe no campo o valor já corrigido (ao sair dele ou pelos botões − e +). */
+    function corrigir(): void {
+        campoQtd.value = String(quantidade());
+        campoMod.value = String(modificador());
+        atualizarDicas();
+    }
+    const passo = (c: HTMLInputElement, delta: number): void => {
+        c.value = String((c === campoQtd ? quantidade() : modificador()) + delta);
+        corrigir();
+    };
+    pegar("dados-qtd-menos").addEventListener("click", () => passo(campoQtd, -1));
+    pegar("dados-qtd-mais").addEventListener("click", () => passo(campoQtd, 1));
+    pegar("dados-mod-menos").addEventListener("click", () => passo(campoMod, -1));
+    pegar("dados-mod-mais").addEventListener("click", () => passo(campoMod, 1));
+    for (const c of [campoQtd, campoMod]) {
+        c.addEventListener("input", atualizarDicas);
+        c.addEventListener("change", corrigir);
+    }
+    const grade = pegar("dados-rapidos");
+    for (const lados of DADOS_DISPONIVEIS) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "dados-rapido";
+        b.dataset.lados = String(lados);
+        b.textContent = `d${lados}`;
+        b.addEventListener("click", () => {
+            corrigir();
+            campo.value = formulaDosDados(quantidade(), lados, modificador()); // (a conta fica no campo: dá para ver o que rolou e repetir com Enter)
+            rolar();
+        });
+        botoesDeDado.push(b);
+    }
+    grade.replaceChildren(...botoesDeDado);
+    atualizarDicas();
+
+    /** As 5 rolagens de fórmula mais recentes MINHAS (a mais nova em cima). Os textos entram por textContent. */
+    function atualizarHistorico(): void {
+        const eu = opcoes.meuNome();
+        const minhas: { formula: string; total: number; secreta: boolean }[] = [];
+        for (let i = estado.mensagens.length - 1; i >= 0 && minhas.length < QUANTAS_RECENTES; i--) {
+            const m = estado.mensagens[i];
+            if (m.autor !== eu) continue;
+            const r = rolagemDeFormula(m);
+            if (r) minhas.push({ ...r, secreta: m.secreta === true });
+        }
+        vazio.hidden = minhas.length > 0;
+        lista.replaceChildren(
+            ...minhas.map((r) => {
+                const li = document.createElement("li");
+                const botao = document.createElement("button");
+                botao.type = "button";
+                botao.className = "dados-recente";
+                botao.title = "Usar esta fórmula de novo";
+                const formula = document.createElement("span");
+                formula.className = "dados-recente-formula";
+                formula.textContent = r.formula;
+                const total = document.createElement("span");
+                total.className = "dados-recente-total";
+                total.textContent = String(r.total);
+                botao.append(formula);
+                if (r.secreta) {
+                    const marca = document.createElement("span");
+                    marca.className = "dados-recente-secreta";
+                    marca.textContent = "Secreta";
+                    botao.append(marca);
+                }
+                botao.append(total);
+                botao.addEventListener("click", () => {
+                    campo.value = r.formula;
+                    mostrarErro("");
+                    campo.focus();
+                });
+                li.append(botao);
+                return li;
+            }),
+        );
+    }
+    atualizarHistorico();
+
+    return { atualizarHistorico };
 }

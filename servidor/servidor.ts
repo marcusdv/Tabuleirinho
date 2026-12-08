@@ -22,7 +22,8 @@ import type { DadosDaArea } from "../src/areas.ts";
 import { randomInt, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { anotarAcesso, apagarConta, carregarContas, contaDaSessao, contaDoId, encerrarSessao, encerrarSessoesDe, entrarOuCriar, mudarSenha, redefinirSenha, situacaoDoNome, temMestre, type Conta } from "./contas.ts";
+import { ARQUIVO_DE_CONFIGURACAO, garantirConfiguracao, senhaDaMesa } from "./configuracao.ts";
+import { anotarAcesso, apagarConta, carregarContas, contaDaSessao, contaDoId, encerrarSessao, encerrarSessoesDe, entrar, mudarSenha, situacaoDoNome, temMestre, type Conta } from "./contas.ts";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
@@ -57,6 +58,8 @@ import {
     SEGUNDOS_DESFAZER_MAPA,
     COR_GRUPO_JOGADOR,
     NOME_GRUPO_JOGADOR,
+    MAX_PONTOS_DA_LINHA_DE_PAREDE,
+    TOLERANCIA_APAGAR_PAREDE,
 } from "../src/config.ts";
 import { rolarDados } from "../src/dados.ts";
 import {
@@ -235,6 +238,10 @@ import {
     restaurarFog,
     type FogDoMapa,
 } from "./fog.ts";
+import { carregarExplorado, esquecerExploradoDoMapa, gravarExploradoAgora } from "./explorado.ts";
+import { alternarPortaPerto, apagarColunasEm, apagarLuzesEm, apagarFoco, apagarParedesPerto, carregarParedes, criarColuna, criarFoco, criarParedes, focoDoMapa, mudarFoco, definirLuzDoToken, esquecerParedesDoMapa, gravarParedesAgora, limparArea, limparColunas, limparLuzes, limparParedes, pintarArea, restaurarBloqueio } from "./paredes.ts";
+import { mascaraDoTexto } from "../src/fog.ts";
+import { paredesDaLinha } from "../src/visao.ts";
 import {
     apagarDaPasta,
     carregarMesa,
@@ -311,9 +318,16 @@ import {
     desenhoOcultoPara,
     desenhosVisiveisPara,
     enviarFogDe,
+    enviarVisaoDe,
+    avisarParedesDoMapa,
+    atualizarVisaoDoMestre,
+    atualizarVisaoDosMestres,
+    atualizarVisaoDe,
     pecaOcultaPelaFog,
     reconciliarTodos,
     pontoOcultoPara,
+    avisarLuzesDosTokens,
+    avisarFocosDoMapa,
 } from "./visao.ts";
 import { carregarPreferencias, definirFavoritoDe } from "./preferencias.ts";
 
@@ -501,6 +515,8 @@ async function tratarBackup(requisicao: IncomingMessage, resposta: ServerRespons
         }
         await gravarDesenhosPendentes();
         gravarFogAgora(); // (o fog também, antes de empacotar)
+        gravarParedesAgora(); // (e as paredes e a área visível)
+        gravarExploradoAgora(); // (e o explorado de cada jogador)
         await new Promise<void>((pronto) => naFilaDeArquivos(async () => pronto())); // (espera a fila de gravação esvaziar)
         const hoje = new Date();
         const dia = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
@@ -550,10 +566,11 @@ async function lerCorpoJson(requisicao: IncomingMessage): Promise<Record<string,
 }
 
 /**
- * O LOGIN pelo HTTP (as contas ficam em servidor/contas.ts). Nada aqui decide quem é mestre: isso é a regra de `entrarOuCriar` (primeira conta, só no computador do servidor).
- *   - GET  /conta/situacao?nome=...  {mesaAberta, direto, existe}: a tela de login troca "Entrar" por "Criar conta" e avisa se falta o mestre abrir a mesa.
- *   - POST /conta/entrar {nome, senha, criar}  devolve {token, nome, mestre, trocarSenha, criada}.
- *   - POST /conta/senha {atual, nova}  (com o token) a própria pessoa escolhe a senha.
+ * O LOGIN pelo HTTP (as contas ficam em servidor/contas.ts). Nada aqui decide quem é mestre: isso é a regra de `entrar` (primeira conta, só no computador do servidor).
+ *   - GET  /conta/situacao?nome=...  {mesaAberta, direto, existe, mestre, senhaDaMesa}: a tela de login mostra o campo certo (a senha do MESTRE, a SENHA DA MESA,
+ *     ou nenhum, se a mesa não tem senha) e avisa se falta o mestre abrir a mesa. `senhaDaMesa` só diz SE há senha (nunca qual).
+ *   - POST /conta/entrar {nome, senha}  devolve {token, nome, mestre, trocarSenha, criada}.
+ *   - POST /conta/senha {atual, nova}  (com o token) o MESTRE troca a senha dele (os jogadores não têm senha própria desde 08/12/2026).
  *   - POST /conta/sair (com o token)  encerra esta sessão.
  * Os POSTs só valem se a origem for o mesmo site (como o WebSocket). Devolve true se o pedido era de contas.
  */
@@ -568,7 +585,7 @@ async function tratarContas(requisicao: IncomingMessage, resposta: ServerRespons
     const direto = veioDoProprioComputador(requisicao);
     if (url.pathname === "/conta/situacao" && requisicao.method === "GET") {
         const s = situacaoDoNome(url.searchParams.get("nome") ?? "");
-        responderJson(resposta, 200, { mesaAberta: temMestre(), direto, existe: s.existe, ...(s.erro !== undefined && { erro: s.erro }) });
+        responderJson(resposta, 200, { mesaAberta: temMestre(), direto, existe: s.existe, mestre: s.mestre, senhaDaMesa: senhaDaMesa() !== "", ...(s.erro !== undefined && { erro: s.erro }) });
         return true;
     }
     if (url.pathname === "/conta/eu" && requisicao.method === "GET") {
@@ -583,13 +600,14 @@ async function tratarContas(requisicao: IncomingMessage, resposta: ServerRespons
     const corpo = await lerCorpoJson(requisicao);
     if (url.pathname === "/conta/entrar") {
         if (corpo === null) return (responderJson(resposta, 400, { erro: "Pedido inválido." }), true);
-        const r = await entrarOuCriar({
+        const r = await entrar({
             nome: corpo.nome,
             senha: corpo.senha,
-            criar: corpo.criar === true,
             direto,
             ip: enderecoDe(requisicao),
             banido: (id) => !temPoderDeMestre(permissoes, id) && estaBanido(permissoes, id),
+            online: (id) => [...conexoes].some((x) => x.jogador !== null && x.usuario === id), // (um nome que já está na mesa não entra de novo)
+            senhaDaMesa: senhaDaMesa(), // (relida a cada login: o dono muda o config.txt sem religar)
         });
         if (!r.ok) return (responderJson(resposta, r.esperaSegundos !== undefined ? 429 : 401, { erro: r.erro }), true);
         avisarContas();
@@ -940,6 +958,7 @@ let exemplosCriados = false;
 let exemploDeDadosCriado = false; // a ficha "Teste de Dados" (uma rolagem de cada dado) também tem marca própria: mesas antigas a recebem UMA vez
 let exemploDeCuraCriado = false; // a Clériga Aurora (o token que cura) tem a marca própria: mesas que já tinham os outros exemplos também a recebem, UMA vez
 let mapasDeExemploCriados = false;
+let mapaDeVisaoCriado = false; // (a cópia da caverna para testar a visão no escuro: criada UMA vez, ver `criarMapaDeTesteDaVisao`)
 /**
  * O grupo "Jogador" (4º ajuste de 06/12/2026): devolve o id dele (o que já existe com esse nome; numa mesa NOVA, um criado agora). Com `mesaNova`, liga também as 2 BARRAS DE FÁBRICA
  * (Jogador e Monstro; `statusDeFabricaComJogador`), que valem para os tokens de agora e os que vierem. Só é chamado junto com os EXEMPLOS: uma mesa que já existia mantém as
@@ -965,6 +984,28 @@ async function garantirGrupoJogador(mesaNova: boolean): Promise<number | null> {
 }
 
 /** Cria as fichas de exemplo (cada uma com o seu token na bolsa). `quais`: "todos" (mesa nova), "cura" (só a Clériga) ou "dados" (só o Teste de Dados), numa mesa que já tinha os outros exemplos. */
+/**
+ * A CÓPIA DA CAVERNA PARA TESTAR A VISÃO NO ESCURO (sistema de visão, 07/12/2026, pedido do dono): "Caverna (teste de visão)", na biblioteca, com o MESMO tamanho de tabuleiro e a
+ * mesma grade da caverna e o FOG LIGADO e todo coberto (tudo escuro). Os personagens de exemplo têm `VISAO_NOTURNA:: 9`: dê um deles a um jogador e leve-o para este mapa.
+ * Criada UMA vez (a marca fica em mesa.json); se o dono a apagar, não volta. A imagem vem da caverna da biblioteca ou, sem ela, da que vem com o site.
+ */
+async function criarMapaDeTesteDaVisao(): Promise<void> {
+    const original = listaDeMapas().find((m) => /caverna/i.test(m.nome) && !/vis[aã]o/i.test(m.nome));
+    let bytes = original ? await lerArquivoDoMapa(original.id) : null;
+    if (!bytes) bytes = await readFile(resolve(dirname(fileURLToPath(import.meta.url)), "..", "public", "images", "maps", "caverna.png")).catch(() => null);
+    if (!bytes) return console.warn("Mapa de teste da visão não criado: a imagem da caverna não foi achada.");
+    const resultado = await guardarMapa(bytes, "Caverna (teste de visão)", true);
+    if (!resultado.ok) return console.warn(`Mapa de teste da visão não criado: ${resultado.erro}`);
+    const id = resultado.valor.id;
+    const tamanho = tamanhoDoMapa(original?.id ?? null);
+    lembrarTamanhoDaCena(id, tamanho.colunas, tamanho.linhas);
+    lembrarGradeDaCena(id, gradeDoMapa(original?.id ?? null));
+    ativarFog(id, tamanho.colunas, tamanho.linhas, true); // (tudo coberto: o escuro inteiro)
+    mapaDeVisaoCriado = true;
+    await gravarMesaAtual();
+    console.log("Mapa de teste da visão criado: Caverna (teste de visão).");
+}
+
 async function semearExemplos(quais: "todos" | "cura" | "dados" = "todos"): Promise<void> {
     // O grupo "Jogador" (4º ajuste de 06/12/2026): os personagens de JOGADOR dos exemplos (Thorin e a Clériga) entram nele; numa mesa NOVA ele nasce aqui, com as 2 barras de fábrica.
     const grupoJogador = await garantirGrupoJogador(quais === "todos");
@@ -1052,6 +1093,7 @@ function gravarMesaAtual(): Promise<void> {
         exemploDeDados: exemploDeDadosCriado,
         mapa: mapaAtual,
         mapasDeExemplo: mapasDeExemploCriados,
+        mapaDeVisao: mapaDeVisaoCriado,
         iniciativa: iniciativaComoObjeto(),
         grade: estado.grade,
     }).catch((falha) => console.error("Não foi possível gravar mesa.json:", falha));
@@ -1328,6 +1370,7 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
         const lembrado = mapaDoUsuario.get(c.usuario);
         c.mapaVisto = lembrado !== undefined && (lembrado === null || acharMapa(lembrado)) ? lembrado : mapaAtual;
         // Quem entra recebe o estado COMPLETO uma vez; depois só os eventos.
+        atualizarVisaoDe(c); // (a VISÃO NO ESCURO dele, antes de decidir quais peças ele vê)
         c.pecasEscondidas = new Set(
             estado.tokens
                 .filter((t) => t.copiaDe !== null && !t.guardado && tokenParaConexao(c, t) === null)
@@ -1359,6 +1402,8 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             notas: notasPara(c), // (só as que esta pessoa pode ler)
         });
         enviarFogDe(c);
+        enviarVisaoDe(c); // (depois do fog: as fontes da visão no escuro e o EXPLORADO dele neste mapa)
+        atualizarVisaoDoMestre(c); // (se é o mestre: os filtros do que os jogadores veem e já exploraram)
         avisarJogadores(); // (também manda a lista de contas ao mestre direto)
         console.log(`  • Entrou na mesa: ${c.jogador.apelido} (${c.mestre ? "mestre" : "jogador"}) · ${listaDeJogadores().length} online`);
         return;
@@ -1674,12 +1719,12 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             // Ficha ÚNICA que já tem outro token: recusa com o motivo (o modelo de uma peça não conta: ela só espelha).
             const alvoDaEdicao = buscarToken(pedido.id);
             // A EMANAÇÃO (aura) é de TODOS (pedido do dono, 19/11/2026: "qualquer jogador coloca emanações em qualquer token, sem nenhuma autoridade"): um pedido que SÓ mexe nela vale para qualquer pessoa, em qualquer token que
-            // esteja no tabuleiro (uma peça, ou o modelo de uma peça); nada mais do token pode mudar por esse caminho. Vale para o MODELO (as peças copiam), como em todo o visual do token.
+            // esteja no tabuleiro; nada mais do token pode mudar por esse caminho. Vale só para ESSE token (08/12/2026, pedido do dono: antes ia para o MODELO e todas as peças
+            // copiavam, então pôr a aura num goblin dava a aura a todos os goblins).
             const soEmanacao = mudancas.emanacao !== undefined && Object.keys(mudancas).length === 1;
-            const noTabuleiro =
-                !!alvoDaEdicao && (alvoDaEdicao.copiaDe !== null || pecasDoModelo(alvoDaEdicao.id).length > 0);
+            const noTabuleiro = !!alvoDaEdicao && !alvoDaEdicao.guardado;
             const emanacaoLivre = soEmanacao && noTabuleiro;
-            const idDaEdicao = emanacaoLivre && alvoDaEdicao ? (alvoDaEdicao.copiaDe ?? alvoDaEdicao.id) : pedido.id;
+            const idDaEdicao = pedido.id;
             if (!emanacaoLivre && alvoDaEdicao && !podeNoToken(c, alvoDaEdicao, "editar"))
                 return erro(
                     c.ws,
@@ -2009,7 +2054,6 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             avisarPermissoes();
             return;
         }
-        case "conta_senha":
         case "conta_sessoes":
         case "conta_apagar":
         case "limpar_acessos": {
@@ -2043,23 +2087,12 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
                 avisarContas();
                 return;
             }
-            if (pedido.tipo === "conta_apagar") {
-                const r = apagarConta(alvo.id);
-                if (!r.ok) return erro(c.ws, r.erro);
-                derrubar("A sua conta foi apagada pelo mestre.");
-                console.log(`  • Conta apagada: ${alvo.nome}`);
-                avisarContas();
-                return;
-            }
-            // conta_senha: a provisória; a pessoa troca no próximo acesso.
-            const pedidoDeSenha = pedido;
-            naFilaDeArquivos(async () => {
-                const r = await redefinirSenha(alvo.id, pedidoDeSenha.senha);
-                if (!r.ok) return erro(c.ws, r.erro);
-                derrubar("O mestre redefiniu a sua senha. Entre com a provisória e escolha a sua.");
-                console.log(`  • Senha redefinida: ${alvo.nome}`);
-                avisarContas();
-            });
+            // conta_apagar (o "redefinir senha" de jogador saiu em 08/12/2026: os jogadores não têm senha própria)
+            const r = apagarConta(alvo.id);
+            if (!r.ok) return erro(c.ws, r.erro);
+            derrubar("A sua conta foi apagada pelo mestre.");
+            console.log(`  • Conta apagada: ${alvo.nome}`);
+            avisarContas();
             return;
         }
         case "definir_mestre": {
@@ -2252,6 +2285,136 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             avisarFogDoMapa(mapaAtual);
             return;
         }
+        // ---- O PAINEL VISÃO do mestre (sistema de visão, etapas 3 e 4, 07/12/2026): paredes, área visível e "resetar a visão dos jogadores". Sempre no mapa do MESTRE.
+        // Depois de cada pedido a reconciliação refaz a visão dos jogadores (a versão das paredes entra na chave dela) e manda a quem perdeu ou ganhou peças.
+        case "paredes_criar": {
+            if (!c.mestre) return erro(c.ws, "Só o mestre desenha paredes.");
+            const problema = criarParedes(mapaAtual, paredesDaLinha(pedido.pontos, MAX_PONTOS_DA_LINHA_DE_PAREDE, pedido.paredeTipo)); // (portas e janelas: 08/12/2026)
+            if (problema) return erro(c.ws, problema);
+            avisarParedesDoMapa(mapaAtual);
+            return;
+        }
+        case "porta_alternar": {
+            // PORTAS (08/12/2026): só o MESTRE abre e fecha. A visão dos jogadores é refeita pela reconciliação (a versão das paredes mudou).
+            if (!c.mestre) return erro(c.ws, "Só o mestre abre e fecha portas.");
+            if (alternarPortaPerto(mapaAtual, pedido.x, pedido.y, TOLERANCIA_APAGAR_PAREDE) !== null) avisarParedesDoMapa(mapaAtual);
+            return;
+        }
+        case "paredes_apagar": {
+            if (!c.mestre) return erro(c.ws, "Só o mestre apaga paredes.");
+            if (apagarParedesPerto(mapaAtual, pedido.x, pedido.y, TOLERANCIA_APAGAR_PAREDE) > 0) avisarParedesDoMapa(mapaAtual);
+            return;
+        }
+        case "paredes_limpar": {
+            if (!c.mestre) return erro(c.ws, "Só o mestre apaga paredes.");
+            limparParedes(mapaAtual);
+            avisarParedesDoMapa(mapaAtual);
+            return;
+        }
+        case "area_pintar": {
+            // (como o pincel do fog: quem pinta já pintou na tela dele; os OUTROS mestres no mapa recebem as pinceladas)
+            if (!c.mestre) return erro(c.ws, "Só o mestre pinta a área visível.");
+            const tamanho = tamanhoDoMapa(mapaAtual);
+            pintarArea(mapaAtual, tamanho.colunas, tamanho.linhas, pedido.tracos);
+            for (const outro of conexoes) if (outro !== c && outro.mestre && mapaDaConexao(outro) === mapaAtual) enviar(outro.ws, { tipo: "area_pintada", tracos: pedido.tracos });
+            return;
+        }
+        case "area_limpar": {
+            if (!c.mestre) return erro(c.ws, "Só o mestre apaga a área visível.");
+            limparArea(mapaAtual);
+            avisarParedesDoMapa(mapaAtual);
+            return;
+        }
+        case "colunas_criar": {
+            if (!c.mestre) return erro(c.ws, "Só o mestre põe colunas.");
+            const problema = criarColuna(mapaAtual, pedido.coluna);
+            if (problema) return erro(c.ws, problema);
+            avisarParedesDoMapa(mapaAtual);
+            return;
+        }
+        case "colunas_apagar": {
+            if (!c.mestre) return erro(c.ws, "Só o mestre apaga colunas.");
+            if (apagarColunasEm(mapaAtual, pedido.x, pedido.y, TOLERANCIA_APAGAR_PAREDE) > 0) avisarParedesDoMapa(mapaAtual);
+            return;
+        }
+        case "colunas_limpar": {
+            if (!c.mestre) return erro(c.ws, "Só o mestre apaga colunas.");
+            limparColunas(mapaAtual);
+            avisarParedesDoMapa(mapaAtual);
+            return;
+        }
+        case "visao_restaurar": {
+            // DESFAZER/REFAZER do painel Visão: o navegador do mestre manda a cópia de como estava (paredes, colunas e a área em texto). A área só vale se for do tamanho do mapa.
+            if (!c.mestre) return erro(c.ws, "Só o mestre desfaz mudanças da visão.");
+            const tamanho = tamanhoDoMapa(mapaAtual);
+            const area = pedido.area === null ? null : mascaraDoTexto(tamanho.colunas, tamanho.linhas, pedido.area);
+            if (pedido.area !== null && !area) return erro(c.ws, "Não deu para desfazer: a área foi pintada num tamanho de tabuleiro diferente do atual.");
+            restaurarBloqueio(mapaAtual, pedido.paredes, pedido.colunas, area);
+            avisarParedesDoMapa(mapaAtual);
+            return;
+        }
+        case "visao_apagar": {
+            // A borracha do painel Visão: um pedido só apaga as paredes perto do ponto, as colunas embaixo dele e as luzes do mapa cujo pontinho está ali.
+            if (!c.mestre) return erro(c.ws, "Só o mestre apaga paredes, colunas e luzes.");
+            const { x, y } = pedido;
+            const saiu = apagarParedesPerto(mapaAtual, x, y, TOLERANCIA_APAGAR_PAREDE) + apagarColunasEm(mapaAtual, x, y, TOLERANCIA_APAGAR_PAREDE);
+            if (saiu > 0) avisarParedesDoMapa(mapaAtual);
+            if (apagarLuzesEm(mapaAtual, x, y, TOLERANCIA_APAGAR_PAREDE) > 0) avisarFocosDoMapa(mapaAtual); // (os focos de luz: todos recebem a lista nova)
+            return;
+        }
+        case "foco_criar": {
+            // Um FOCO DE LUZ (07/12/2026, pedido do dono): o mestre e os jogadores criam no mapa em que estão; quem criou é o dono (só ele e o mestre o mudam).
+            const mapa = mapaDaConexao(c); // (o mapa de QUEM pediu: o jogador pode estar num mapa diferente do mestre)
+            const foco = criarFoco(mapa, c.usuario, pedido.foco, c.mestre);
+            if (typeof foco === "string") return erro(c.ws, foco);
+            avisarFocosDoMapa(mapa);
+            return;
+        }
+        case "foco_mudar":
+        case "foco_apagar": {
+            const mapa = mapaDaConexao(c);
+            const foco = focoDoMapa(mapa, pedido.id);
+            if (!foco) return erro(c.ws, "Esse foco de luz não existe mais.");
+            if (!c.mestre && foco.dono !== c.usuario) {
+                avisarFocosDoMapa(mapa); // (quem arrastou sem poder volta a ver o foco no lugar certo)
+                return erro(c.ws, "Só quem criou o foco de luz (ou o mestre) pode mexer nele.");
+            }
+            if (pedido.tipo === "foco_apagar") apagarFoco(mapa, pedido.id);
+            else mudarFoco(mapa, pedido.id, { ...(pedido.x !== undefined && { x: pedido.x }), ...(pedido.y !== undefined && { y: pedido.y }), ...(pedido.metros !== undefined && { metros: pedido.metros }) });
+            avisarFocosDoMapa(mapa);
+            return;
+        }
+        case "luzes_limpar": {
+            if (!c.mestre) return erro(c.ws, "Só o mestre apaga luzes do mapa.");
+            limparLuzes(mapaAtual);
+            avisarFocosDoMapa(mapaAtual);
+            return;
+        }
+        case "luz_token": {
+            // A LUZ DE UM TOKEN (etapa 2, 07/12/2026): temporária, numa PEÇA do tabuleiro. O mestre acende em qualquer uma; o jogador, nas que ele edita (dono ou editor).
+            // Ela dá visão a quem edita a peça (a reconciliação depois do pedido refaz a visão) e apaga sozinha quando a peça sai do tabuleiro.
+            const peca = buscarToken(pedido.id);
+            if (!peca || peca.copiaDe === null || peca.guardado) return erro(c.ws, "Esse token não está no tabuleiro.");
+            if (!podeNoToken(c, peca, "editar")) return erro(c.ws, "Você só pode acender luz nos seus tokens.");
+            definirLuzDoToken(peca.id, pedido.metros);
+            avisarLuzesDosTokens();
+            return;
+        }
+        case "visao_resetar": {
+            // O mestre esquece o que os jogadores JÁ EXPLORARAM neste mapa: o véu some e só fica o que cada um vê agora. Cada conexão recebe a visão de novo, com o explorado zerado.
+            if (!c.mestre) return erro(c.ws, "Só o mestre reseta a visão dos jogadores.");
+            esquecerExploradoDoMapa(mapaAtual ?? "_");
+            for (const x of conexoes) {
+                if (x.mestre) {
+                    x.visaoDosJogadoresEnviada = null;
+                    x.exploradoDosJogadoresEnviado = null;
+                } else if (x.visao?.mapa === mapaAtual) {
+                    x.visao = null; // (a reconciliação refaz a visão e manda o explorado novo, só com o que ele vê agora)
+                    x.exploradoEnviado = null;
+                }
+            }
+            return;
+        }
         case "mover_jogadores": {
             // O mestre leva TODOS os jogadores para o mapa em que ele está (quem não pode ver esse mapa fica com o tabuleiro vazio).
             if (!c.mestre) return erro(c.ws, "Só o mestre move os jogadores.");
@@ -2290,6 +2453,8 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
                 await apagarMapa(id);
                 esquecerCena(id); // (a configuração da cena vai junto)
                 esquecerFog(id); // (e o fog dele)
+                esquecerExploradoDoMapa(id); // (e o que cada jogador explorou nele)
+                esquecerParedesDoMapa(id); // (e as paredes e a área visível dele)
                 // As peças que estavam NESSE mapa vão embora com ele (cada mapa guarda as suas); os modelos da bolsa ficam.
                 for (const p of estado.tokens.filter((t) => t.copiaDe !== null && t.mapa === id)) {
                     excluirTokenComPecas(p.id);
@@ -2452,6 +2617,10 @@ wss.on("connection", (ws, requisicao: IncomingMessage) => {
         usuario: "",
         desenhosVistos: "",
         pecasEscondidas: new Set<number>(),
+        visao: null,
+        exploradoEnviado: null,
+        visaoDosJogadoresEnviada: null,
+        exploradoDosJogadoresEnviado: null,
         mapaVisto: null,
         mestre: false, // (definido ao entrar: papel mestre OU poder de mestre guardado no permissoes.json)
     };
@@ -2492,6 +2661,7 @@ wss.on("connection", (ws, requisicao: IncomingMessage) => {
         clearInterval(batimento);
         clearTimeout(prazo);
         conexoes.delete(conexao);
+        if (conexao.jogador && !conexao.mestre) atualizarVisaoDosMestres(); // (um jogador saiu: o que ele via deixa de aparecer nos filtros do mestre)
         if (conexao.jogador) {
             console.log(`  • Saiu da mesa: ${conexao.jogador.apelido} · ${listaDeJogadores().length} online`);
             avisarJogadores();
@@ -2528,8 +2698,17 @@ try {
     // O tamanho do tabuleiro vem ANTES de tudo: as posições dos tokens e das peças são conferidas com ele ao carregar.
     const mesa = await carregarMesa();
     if (mesa) definirTamanhoTabuleiro(mesa.colunas, mesa.linhas);
+    // As MARCAS de "já criado uma vez" são lidas LOGO AQUI, antes de qualquer gravação do mesa.json: `gravarMesaAtual` grava o valor que está na memória, e uma
+    // gravação feita mais abaixo (ao criar os mapas de exemplo ou a caverna de teste) gravava `false` em marcas ainda não lidas. Foi o que aconteceu em 07/12/2026:
+    // a marca `exemplos` sumiu e, ao religar, o servidor achou que a mesa era NOVA (recriou as fichas de exemplo e trocou o status da mesa pelo de fábrica).
+    exemplosCriados = mesa?.exemplos === true;
+    exemploDeCuraCriado = mesa?.exemploDeCura === true;
+    exemploDeDadosCriado = mesa?.exemploDeDados === true;
+    mapasDeExemploCriados = mesa?.mapasDeExemplo === true;
+    mapaDeVisaoCriado = mesa?.mapaDeVisao === true;
     await carregarPermissoes(); // (quem é dono de quê e o que foi liberado: `dados/permissoes.json`)
     await carregarContas(); // (as contas e as sessões: `dados/contas.json`)
+    garantirConfiguracao(); // (o `dados/config.txt`, com a senha da mesa: criado explicado na primeira vez)
     await carregarPreferencias(); // (os favoritos de cada usuário: `dados/usuarios.json`; migra do permissoes.json na 1ª vez)
     await carregarDesenhos(); // (os desenhos de cada mapa: `dados/desenhos.json`)
     await carregarNotas(); // (as NOTAS: `dados/notas/`)
@@ -2586,6 +2765,10 @@ try {
     await carregarCondicoes(); // (as condições da mesa: dados/condicoes.json; sem o arquivo, as de fábrica)
     await carregarCenas(); // (o tamanho e a grade de cada cena: dados/cenas.json; migra do índice dos mapas na 1ª vez)
     await carregarFog(); // (o fog de cada mapa: dados/fog.json)
+    await carregarParedes(); // (as paredes e a área visível de cada mapa: dados/paredes.json)
+    await carregarExplorado(); // (o que cada jogador já viu no escuro, em cada mapa: dados/explorado.json)
+    if (mesa?.mapaDeVisao === true) mapaDeVisaoCriado = true;
+    else if (!SEM_EXEMPLOS) await criarMapaDeTesteDaVisao();
     const cenaDoMestre = configDaCena(mapaAtual);
     if (cenaDoMestre.grade) definirGradeDaMesa(cenaDoMestre.grade);
     else lembrarGradeDaCena(mapaAtual, estado.grade);
@@ -2666,10 +2849,19 @@ servidorHttp.listen(porta, host, () => {
         `  • Dados em ${PASTA_DE_DADOS}`,
         "",
         "COMO ENTRAR",
-        `  • Mestre: abra ${endereco} NESTE computador.`,
+        `  • Mestre: abra ${endereco} NESTE computador (com a senha do mestre).`,
         "  • Jogador: abra o endereço do túnel (ou o IP deste computador).",
-        "  • Na 1ª vez, crie um nome e uma senha.",
+        "  • O jogador escreve só o NOME (e a senha da mesa, se houver).",
         "  • Depois, o navegador lembra a sessão.",
+        "",
+        "SENHA DA MESA",
+        ...(() => {
+            const senha = senhaDaMesa();
+            if (senha === null) return ["  • INVÁLIDA no config.txt (longa demais): os jogadores NÃO entram até corrigir."];
+            return senha === ""
+                ? ["  • Nenhuma: quem tiver o endereço entra só com um nome.", "  • Para pôr uma (a mesma para todos), edite o arquivo:", `      ${ARQUIVO_DE_CONFIGURACAO()}`, "      senha_da_mesa=suasenha", "  • Vale no próximo login (não precisa religar)."]
+                : ["  • Ligada: os jogadores digitam a senha do config.txt.", `      ${ARQUIVO_DE_CONFIGURACAO()}`, "  • Para tirar, deixe vazio: senha_da_mesa=", "  • Vale no próximo login (não precisa religar)."];
+        })(),
         "",
         "TÚNEL (amigos fora de casa)",
         "  • Instale o cloudflared (passo a passo no README).",
@@ -2683,17 +2875,20 @@ servidorHttp.listen(porta, host, () => {
         "MESTRE",
         ...(temMestre()
             ? ["  • A mesa já tem mestre."]
-            : ["  • A mesa ainda NÃO tem mestre.", "  • A 1ª conta criada NESTE computador será o mestre.", "  • Até lá, ninguém mais cria conta."]),
+            : ["  • A mesa ainda NÃO tem mestre.", "  • Quem entrar primeiro NESTE computador será o mestre.", "  • Até lá, nenhum jogador entra."]),
         "",
         "SEGURANÇA",
-        "  • As contas existem só neste servidor.",
+        "  • Os nomes existem só neste servidor.",
+        "  • Sem senha da mesa, qualquer um com o endereço entra.",
+        "  • Um nome que já está na mesa não entra de novo.",
         "  • O mestre nunca entra por túnel ou pela rede.",
         "  • Proxy próprio (nginx)? Ele precisa enviar X-Forwarded-For.",
-        "  • Esqueceu a senha do MESTRE?",
-        "      1. Desligue o servidor.",
-        '      2. Em dados/contas.json, apague a conta com "mestre": true.',
-        "      3. Ligue o servidor e crie a conta de novo.",
-        "      4. As fichas, os tokens e os mapas não são tocados.",
+        "",
+        "SENHA DO MESTRE",
+        "  • Esqueceu a senha do MESTRE? Desligue o servidor (Ctrl+C) e rode:",
+        "      npm run mestre -- senha",
+        '  • Trocar o nome do mestre: npm run mestre -- nome "Novo nome"',
+        "  • Só ver quem é o mestre: npm run mestre",
         "",
         "DESENVOLVIMENTO",
         "  • Com o Vite: http://127.0.0.1:5173/?online",
@@ -2710,6 +2905,8 @@ process.on("SIGINT", async () => {
     gravarTokensSujos();
     await gravarDesenhosPendentes(); // (os últimos traços também)
     gravarFogAgora(); // (e o fog)
+    gravarParedesAgora(); // (e as paredes)
+    gravarExploradoAgora(); // (e o explorado de cada jogador)
     await filaDeArquivos;
     servidorHttp.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 1000).unref();

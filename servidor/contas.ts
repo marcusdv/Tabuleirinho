@@ -1,9 +1,13 @@
 // =====================================================================
 // CONTAS (SERVIDOR): quem é cada pessoa que entra na mesa. Decidido com o dono em 23/11/2026 (ver `docs/historico.md`).
 //
-//   - A conta é NOME + SENHA CURTA e existe SÓ NESTE SERVIDOR (o mestre é o dono dela; não há e-mail nem login do Google).
+//   - SENHA DA MESA (08/12/2026, pedido do dono, VALE MAIS que o resto deste cabeçalho): os JOGADORES não têm senha própria. Entram com um NOME e, se o dono
+//     preencheu `senha_da_mesa` no `dados/config.txt` (servidor/configuracao.ts), com essa senha, a MESMA para todos. Sem senha configurada (o padrão), o nome basta.
+//     A conta do jogador continua existindo (é o nome que guarda as permissões, os favoritos e o banimento), mas sem sal nem hash. Um nome que já está ONLINE é
+//     recusado (para ninguém "virar" outro jogador enquanto ele joga). Só o MESTRE tem senha própria (e só entra pelo computador do servidor).
+//   - A conta é um NOME e existe SÓ NESTE SERVIDOR (o mestre é o dono dela; não há e-mail nem login do Google).
 //   - O nome é ÚNICO (sem diferenciar maiúsculas, acentos nem pontuação: "Ana" e "ana!" são a mesma conta). O ID do usuário que as permissões usam vem dele.
-//   - A senha nunca é guardada: só o resultado do `scrypt` (com um sal próprio de cada conta). A comparação é de tempo constante.
+//   - A senha DO MESTRE nunca é guardada: só o resultado do `scrypt` (com um sal próprio). A comparação é de tempo constante (a da senha da mesa também).
 //   - Entrar dá um TOKEN DE SESSÃO (32 bytes aleatórios). O navegador o guarda; o servidor guarda só o HASH dele (se o arquivo vazar, ninguém vira ninguém).
 //     A sessão NÃO expira: só acaba quando a pessoa sai, o mestre encerra, ou a conta é apagada.
 //   - O MESTRE é a conta criada ENQUANTO NÃO HÁ MESTRE e SÓ pelo computador do servidor (conexão direta, sem cabeçalhos de túnel). Antes disso ninguém mais cria conta
@@ -37,12 +41,12 @@ const MAX_CHAVES_DE_TENTATIVA = 5000;
 export interface Conta {
     id: string; // o id de usuário (`u_ana`): é o que as permissões, os favoritos e o banimento usam
     nome: string; // como a pessoa escreveu ao criar (é o que aparece no jogo)
-    sal: string; // hexadecimal
-    hash: string; // hexadecimal (scrypt da senha com o sal)
+    sal: string; // hexadecimal ("" nas contas de JOGADOR: desde 08/12/2026 só o mestre tem senha própria)
+    hash: string; // hexadecimal (scrypt da senha com o sal; "" nas contas de jogador)
     criadaEm: number;
     ultimoAcesso: number | null;
     mestre: boolean; // a conta do mestre (a 1ª criada no computador do servidor)
-    trocarSenha: boolean; // o mestre redefiniu: a pessoa deve escolher a dela no próximo acesso
+    trocarSenha: boolean; // (do tempo das senhas de jogador; hoje sempre false: fica no arquivo para não quebrar a leitura)
 }
 
 /** O que a tela de Contas do mestre pode ver de cada conta (nunca o sal nem o hash). */
@@ -78,15 +82,17 @@ export async function carregarContas(): Promise<void> {
         const bruto = JSON.parse(await readFile(ARQUIVO(), "utf8")) as { contas?: Record<string, Record<string, unknown>>; sessoes?: Record<string, Record<string, unknown>> };
         for (const [id, c] of Object.entries(bruto.contas ?? {})) {
             if (!c || id !== idDeUsuarioDoNome(String(c.nome ?? "")) || !eTexto(c.nome) || !eTexto(c.sal) || !eTexto(c.hash)) continue;
+            const mestre = c.mestre === true;
             contas[id] = {
                 id,
                 nome: c.nome.slice(0, NOME_MAX),
-                sal: c.sal,
-                hash: c.hash,
+                // (as senhas antigas dos JOGADORES não valem mais desde 08/12/2026: são esquecidas aqui, e saem do arquivo na próxima gravação)
+                sal: mestre ? c.sal : "",
+                hash: mestre ? c.hash : "",
                 criadaEm: eNumero(c.criadaEm) ? c.criadaEm : Date.now(),
                 ultimoAcesso: eNumero(c.ultimoAcesso) ? c.ultimoAcesso : null,
-                mestre: c.mestre === true,
-                trocarSenha: c.trocarSenha === true,
+                mestre,
+                trocarSenha: mestre && c.trocarSenha === true,
             };
         }
         for (const [h, s] of Object.entries(bruto.sessoes ?? {})) {
@@ -98,7 +104,7 @@ export async function carregarContas(): Promise<void> {
 }
 
 function gravarContas(): void {
-    const copia = JSON.stringify({ formato: 1, contas, sessoes }, null, 2);
+    const copia = JSON.stringify({ formato: 1, contas, sessoes }, null, 2); // (o formato não mudou em 08/12/2026: as contas de jogador só ficaram sem sal e hash)
     naFilaDeArquivos(async () => {
         await mkdir(PASTA_DE_DADOS, { recursive: true });
         const temporario = `${ARQUIVO()}.tmp`;
@@ -133,11 +139,11 @@ export function conferirSenha(bruta: unknown): string | null {
     return null;
 }
 
-/** O nome existe? (A tela de login usa isto para trocar "Entrar" por "Criar conta".) */
-export function situacaoDoNome(bruto: unknown): { valido: boolean; existe: boolean; erro?: string } {
+/** O nome existe? É o do mestre? (A tela de login usa isto para mostrar o campo certo: a senha do MESTRE ou a senha da mesa.) */
+export function situacaoDoNome(bruto: unknown): { valido: boolean; existe: boolean; mestre: boolean; erro?: string } {
     const n = conferirNome(bruto);
-    if ("erro" in n) return { valido: false, existe: false, erro: n.erro };
-    return { valido: true, existe: contas[n.id] !== undefined };
+    if ("erro" in n) return { valido: false, existe: false, mestre: false, erro: n.erro };
+    return { valido: true, existe: contas[n.id] !== undefined, mestre: contas[n.id]?.mestre === true };
 }
 
 // ---------------------------------------------------------------------
@@ -173,14 +179,16 @@ export type Resultado<T> = ({ ok: true } & T) | { ok: false; erro: string; esper
 
 export interface PedidoDeEntrada {
     nome: unknown;
-    senha: unknown;
-    criar: boolean;
+    senha: unknown; // a senha do MESTRE (para a conta do mestre) ou a SENHA DA MESA (para os jogadores, se o dono configurou uma)
     direto: boolean; // a conexão veio do PRÓPRIO computador do servidor (sem cabeçalhos de túnel)?
     ip: string; // de onde veio (só para o limite de tentativas)
     banido: (id: string) => boolean;
+    online: (id: string) => boolean; // esse nome já está na mesa agora (alguma conexão aberta)?
+    senhaDaMesa: string | null; // a do `config.txt`: "" = sem senha; null = a do arquivo é inválida (mesa fechada aos jogadores)
 }
 
-async function novaSenhaGravada(senha: string): Promise<{ sal: string; hash: string }> {
+/** A senha como fica GRAVADA (sal aleatório + scrypt). Exportada para o comando `npm run mestre` (servidor/mestre.ts) gravar no mesmo formato. */
+export async function novaSenhaGravada(senha: string): Promise<{ sal: string; hash: string }> {
     const sal = randomBytes(16);
     return { sal: sal.toString("hex"), hash: (await derivar(senha, sal, 32)).toString("hex") };
 }
@@ -198,13 +206,23 @@ function abrirSessao(conta: Conta): string {
     return token;
 }
 
-/** Entra numa conta que existe, ou cria uma (`criar`). Devolve o token da sessão, ou o motivo (em português, para mostrar na tela). */
-export async function entrarOuCriar(p: PedidoDeEntrada, agora: number = Date.now()): Promise<Resultado<{ token: string; conta: Conta; criada: boolean }>> {
+/** Compara a senha digitada com a da mesa em tempo constante (os dois lados viram um hash do mesmo tamanho antes). */
+function senhaDaMesaConfere(digitada: string, certa: string): boolean {
+    const a = createHash("sha256").update(digitada).digest();
+    const b = createHash("sha256").update(certa).digest();
+    return timingSafeEqual(a, b);
+}
+
+/**
+ * ENTRAR NA MESA (08/12/2026). Três caminhos, decididos AQUI (nunca pela tela):
+ *   1) o nome é o do MESTRE: só pelo computador do servidor, com a senha DELE;
+ *   2) a mesa ainda não tem mestre: só pelo computador do servidor, e quem entra CRIA a conta do mestre (com a senha que digitou);
+ *   3) JOGADOR: com a senha da mesa, se o dono configurou uma (senão, só o nome). O nome novo vira uma conta (sem senha); um nome ONLINE é recusado.
+ * Devolve o token da sessão, ou o motivo (em português, para mostrar na tela).
+ */
+export async function entrar(p: PedidoDeEntrada, agora: number = Date.now()): Promise<Resultado<{ token: string; conta: Conta; criada: boolean }>> {
     const n = conferirNome(p.nome);
     if ("erro" in n) return { ok: false, erro: n.erro };
-    const erroDeSenha = conferirSenha(p.senha);
-    if (erroDeSenha !== null) return { ok: false, erro: erroDeSenha };
-    const senha = p.senha as string;
 
     const chaveIp = `ip|${p.ip}`;
     const chaveNome = `${p.ip}|${n.id}`;
@@ -215,33 +233,43 @@ export async function entrarOuCriar(p: PedidoDeEntrada, agora: number = Date.now
     if (p.banido(n.id)) return { ok: false, erro: "Você foi banido desta mesa." };
 
     const existente = contas[n.id];
-    if (p.criar) {
-        if (existente) return { ok: false, erro: "Esse nome já está em uso. Escolha outro ou entre com a senha." };
-        if (!temMestre() && !p.direto) return { ok: false, erro: "A mesa ainda não foi aberta pelo mestre. Tente de novo mais tarde." };
-        const { sal, hash } = await novaSenhaGravada(senha);
-        // (conferido de novo depois do `await`: dois pedidos juntos não podem criar o mesmo nome nem dois mestres)
-        if (contas[n.id]) return { ok: false, erro: "Esse nome já está em uso. Escolha outro ou entre com a senha." };
-        const eMestre = !temMestre();
-        if (eMestre && !p.direto) return { ok: false, erro: "A mesa ainda não foi aberta pelo mestre. Tente de novo mais tarde." };
-        const conta: Conta = { id: n.id, nome: n.nome, sal, hash, criadaEm: agora, ultimoAcesso: null, mestre: eMestre, trocarSenha: false };
+    // 1) A conta do MESTRE: senha própria, só no computador do servidor.
+    if (existente?.mestre) {
+        if (!p.direto) return { ok: false, erro: "O mestre só entra pelo computador do servidor." };
+        if (!eTexto(p.senha) || !(await senhaConfere(existente, p.senha))) {
+            registrarFalha(chaveIp, agora);
+            registrarFalha(chaveNome, agora);
+            registrarFalha(chaveSoNome, agora, FALHAS_POR_NOME_ATE_TRAVAR);
+            return { ok: false, erro: "Senha do mestre incorreta." };
+        }
+        zerarFalhas(chaveNome);
+        zerarFalhas(chaveSoNome);
+        return { ok: true, token: abrirSessao(existente), conta: existente, criada: false };
+    }
+
+    // 2) A mesa ainda NÃO tem mestre: só o computador do servidor entra, e cria a conta do mestre.
+    if (!temMestre()) {
+        if (!p.direto) return { ok: false, erro: "A mesa ainda não foi aberta pelo mestre. Tente de novo mais tarde." };
+        const erroDeSenha = conferirSenha(p.senha);
+        if (erroDeSenha !== null) return { ok: false, erro: erroDeSenha };
+        const { sal, hash } = await novaSenhaGravada(p.senha as string);
+        // (conferido de novo depois do `await`: dois pedidos juntos não podem criar dois mestres)
+        if (temMestre()) return { ok: false, erro: "A mesa acabou de ganhar um mestre. Entre de novo." };
+        const conta: Conta = { id: n.id, nome: n.nome, sal, hash, criadaEm: agora, ultimoAcesso: null, mestre: true, trocarSenha: false };
         contas[n.id] = conta;
         return { ok: true, token: abrirSessao(conta), conta, criada: true };
     }
 
-    if (!existente) {
-        registrarFalha(chaveIp, agora); // (adivinhar nomes também gasta tentativas)
-        return { ok: false, erro: "Nome ou senha incorretos." }; // (a mesma frase de senha errada: não confirma se o nome existe)
-    }
-    if (existente.mestre && !p.direto) return { ok: false, erro: "O mestre só entra pelo computador do servidor." };
-    if (!(await senhaConfere(existente, senha))) {
+    // 3) JOGADOR: a senha da mesa (se houver), e o nome não pode estar em uso agora.
+    if (p.senhaDaMesa === null) return { ok: false, erro: "A senha da mesa no config.txt do servidor está inválida (longa demais). Avise o mestre." };
+    if (p.senhaDaMesa !== "" && !(eTexto(p.senha) && senhaDaMesaConfere(p.senha, p.senhaDaMesa))) {
         registrarFalha(chaveIp, agora);
-        registrarFalha(chaveNome, agora);
-        registrarFalha(chaveSoNome, agora, FALHAS_POR_NOME_ATE_TRAVAR);
-        return { ok: false, erro: "Nome ou senha incorretos." };
+        return { ok: false, erro: "Senha da mesa incorreta." };
     }
-    zerarFalhas(chaveNome);
-    zerarFalhas(chaveSoNome);
-    return { ok: true, token: abrirSessao(existente), conta: existente, criada: false };
+    if (p.online(n.id)) return { ok: false, erro: "Esse nome já está na mesa agora. Escolha outro (ou, se for você, feche a outra aba)." };
+    const conta: Conta = existente ?? { id: n.id, nome: n.nome, sal: "", hash: "", criadaEm: agora, ultimoAcesso: null, mestre: false, trocarSenha: false };
+    contas[n.id] = conta;
+    return { ok: true, token: abrirSessao(conta), conta, criada: existente === undefined };
 }
 
 /** De quem é esta sessão? (null = não existe, foi encerrada ou a conta foi apagada.) */
@@ -269,8 +297,9 @@ export function encerrarSessoesDe(id: string): number {
     return n;
 }
 
-/** A própria pessoa escolhe uma senha nova (depois de o mestre redefinir, ou quando quiser: confere a atual, exceto se o mestre acabou de redefinir). */
+/** O MESTRE escolhe uma senha nova (confere a atual). Os jogadores não têm senha própria desde 08/12/2026. */
 export async function mudarSenha(conta: Conta, senhaAtual: unknown, nova: unknown): Promise<Resultado<object>> {
+    if (!conta.mestre) return { ok: false, erro: "Os jogadores não têm senha própria: a mesa usa a senha do config.txt (se houver)." };
     const erro = conferirSenha(nova);
     if (erro !== null) return { ok: false, erro };
     if (!conta.trocarSenha && !(eTexto(senhaAtual) && (await senhaConfere(conta, senhaAtual)))) return { ok: false, erro: "A senha atual não confere." };
@@ -290,19 +319,6 @@ export function listaDeContas(): ResumoDeConta[] {
     return Object.values(contas)
         .map((c) => ({ id: c.id, nome: c.nome, criadaEm: c.criadaEm, ultimoAcesso: c.ultimoAcesso, mestre: c.mestre, sessoes: porConta.get(c.id) ?? 0, trocarSenha: c.trocarSenha }))
         .sort((a, b) => Number(b.mestre) - Number(a.mestre) || a.nome.localeCompare(b.nome, "pt-BR"));
-}
-
-/** O mestre redefine a senha de alguém para uma provisória: as sessões dele caem e, no próximo acesso, ele escolhe a dele. */
-export async function redefinirSenha(id: string, provisoria: unknown): Promise<Resultado<object>> {
-    const conta = contas[id];
-    if (!conta) return { ok: false, erro: "Essa conta não existe." };
-    const erro = conferirSenha(provisoria);
-    if (erro !== null) return { ok: false, erro };
-    Object.assign(conta, await novaSenhaGravada(provisoria as string));
-    conta.trocarSenha = true;
-    encerrarSessoesDe(id);
-    gravarContas();
-    return { ok: true };
 }
 
 /** Apaga a conta (e as sessões). A do mestre não se apaga (a mesa ficaria sem dono). O nome volta a ficar livre. */

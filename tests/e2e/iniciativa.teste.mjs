@@ -5,7 +5,7 @@
 // botão direito → "Editar…" (janelinha de nome e valor) e "Remover". "+ Criatura" e "Adicionar à iniciativa" (menu do token) abrem a janelinha de edição do novo. Arrastar o TOTAL de uma rolagem
 // do chat para a caixa SEMPRE acrescenta um personagem novo (com o ícone do token, se a rolagem veio de uma ficha aberta por um token). Arrastar os personagens reorganiza; fora do critério vira "livre".
 import { chromium } from "playwright-core";
-import { URL_SITE, ok, terminar } from "./ajuda.mjs";
+import { URL_SITE, abrirDados, ok, terminar } from "./ajuda.mjs";
 
 const nav = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome", headless: true, args: ["--no-sandbox", "--enable-unsafe-swiftshader", "--disable-gpu", "--disable-blink-features=AutomationControlled"] });
 const p = await nav.newPage({ viewport: { width: 1500, height: 900 } });
@@ -63,7 +63,7 @@ async function arrastarTotalParaACaixa(alvo = "#iniciativa-botoes") {
 
 // 1) a gaveta começa recolhida; ao abrir, a caixa está EM EDIÇÃO
 ok("1a) a gaveta Iniciativa existe na pilha e começa RECOLHIDA", await p.evaluate(() => document.getElementById("iniciativa").classList.contains("recolhida")));
-await p.click("#iniciativa .cabecalho");
+await p.click(`#barra-paineis [data-painel="iniciativa"]`); // (abre pelo ÍCONE do topo, 08/12/2026)
 await p.waitForTimeout(450);
 ok("1b) aberta, a lista vazia mostra a dica", !(await p.evaluate(() => document.getElementById("iniciativa").classList.contains("recolhida"))) && (await visivel("#iniciativa-vazia")));
 ok("1c) a caixa COMEÇA em edição: aparecem o '+', 'Limpar' e 'Confirmar' (sem mensagem de edição) e o 'Próximo turno' NÃO aparece", (await visivel("#iniciativa-criatura")) && (await visivel("#iniciativa-limpar")) && (await p.locator("#iniciativa-editar").innerText()) === "Iniciar" && !(await visivel("#iniciativa-proxima")) && (await p.locator("#iniciativa-aviso").count()) === 0);
@@ -143,7 +143,8 @@ await p.waitForTimeout(250);
 // 6) arrastar o TOTAL do chat para a caixa: SEMPRE entra um personagem novo (quem já estava fica)
 await p.click("#lateral-aba-chat");
 await p.waitForTimeout(250);
-await p.locator("#dados-lados button", { hasText: /^d20$/ }).click();
+await abrirDados(p); // (o painel de Dados da pilha, 08/12/2026; abri-lo FECHA a Iniciativa, só um painel por vez)
+await p.fill("#dados-formula", "1d20");
 await p.locator("#dados-rolar").click();
 await p.waitForTimeout(500);
 const total = Number(await p.locator(".chat-total").last().innerText());

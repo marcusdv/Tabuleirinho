@@ -24,16 +24,17 @@
     height: var(--ficha-altura, min(720px, calc(100vh - 32px)));
     min-width: 520px;
     min-height: 360px;
-    padding: 16px 20px 14px;
+    padding: 10px 10px 8px; /* bordas FINAS (eram 16, 20 e 14 px até 08/12/2026, pedido do dono, para ganhar espaço) */
     background: #22222a;
     border: 1px solid #3a3a45;
     border-radius: 12px;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
 }
+/* A BARRA DE CIMA: o nome da ficha (esticando) e, à direita, "alterações não salvas" e os botões fixar, minimizar e fechar (uma linha só desde 08/12/2026). */
 #editor-ficha-topo {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     cursor: grab; /* a barra do título arrasta a janela */
     user-select: none;
     touch-action: none;
@@ -80,14 +81,6 @@
 #editor-ficha-painel pre,
 #editor-ficha-painel code {
     cursor: text;
-}
-/* "alterações não salvas": só tem texto quando há mudança pendente. Ocupa TODO o espaço livre do meio da barra (empurra os botões para a direita), que também é uma parte neutra: dá para agarrar e arrastar a janela por ali. */
-#editor-ficha-nao-salvo {
-    flex: 1;
-    min-width: 0;
-    text-align: right;
-    font-size: 12px;
-    color: #e8e8f0;
 }
 /* Os botões do alto da janela: o tamanho da letra, minimizar e fechar. */
 #editor-ficha-ferramentas {
@@ -173,21 +166,22 @@
     padding: 0 10px;
     font-weight: 600;
 }
-/* A LINHA DO NOME (06/12/2026): os ÍCONES dos tokens ligados à ficha à esquerda (ui/editorFicha.ts `desenharTokensDaFicha`) e o campo do nome esticando. */
+/* O NOME, dentro da barra de cima (08/12/2026): estica e ocupa o espaço livre até os botões. */
 #editor-ficha-linha-nome {
-    flex: none;
+    flex: 1 1 auto;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 8px;
 }
-/* Os ÍCONES DOS TOKENS (06/12/2026, pedido do dono: "bem maiores, do topo da janela até o topo das abas"): ficam no canto de cima, à esquerda, POR CIMA do espaço que o topo
-   e a linha do nome deixam livre. A altura é a do topo (24 px) + o vão (8) + o nome (32) = 64 px. Um token sozinho é um disco dessa altura; vários ficam menores (72%) e cada um
-   cobre 40% do anterior. O ui/editorFicha.ts põe no painel as classes "com-tokens" e "varios-tokens" e as variáveis --ficha-tokens-qtd (quantos discos) e
-   --ficha-tokens-mais (1 se há o "+N"); daqui sai a largura que o topo e o nome andam para a direita. */
+/* Os ÍCONES DOS TOKENS (06/12/2026): ficam no canto de cima, à esquerda, POR CIMA do espaço que a barra de cima deixa livre. A altura é a da BARRA (o campo do nome, 32 px):
+   eram 64 px ("do topo da janela até o topo das abas") quando o nome e as abas tinham linhas próprias; desde 08/12/2026 o nome divide a linha com os botões e as abas foram
+   para o rodapé. Um token sozinho é um disco dessa altura; vários ficam menores (72%) e cada um cobre 40% do anterior. O ui/editorFicha.ts põe no painel as classes
+   "com-tokens" e "varios-tokens" e as variáveis --ficha-tokens-qtd (quantos discos) e --ficha-tokens-mais (1 se há o "+N"); daqui sai a largura que a barra anda para a direita. */
 #editor-ficha-painel {
-    --ficha-tokens-topo: 16px; /* (o padding de cima do painel) */
-    --ficha-tokens-esquerda: 20px; /* (o padding da esquerda) */
-    --ficha-tokens-altura: 64px;
+    --ficha-tokens-topo: 10px; /* (o padding de cima do painel) */
+    --ficha-tokens-esquerda: 10px; /* (o padding da esquerda) */
+    --ficha-tokens-altura: 32px; /* (a altura da barra de cima: o campo do nome; eram 64 px quando o nome tinha uma linha só dele, até 08/12/2026) */
     --ficha-disco: var(--ficha-tokens-altura);
 }
 #editor-ficha-painel.varios-tokens {
@@ -201,8 +195,7 @@
     display: flex;
     align-items: center;
 }
-#editor-ficha-painel.com-tokens > #editor-ficha-topo,
-#editor-ficha-painel.com-tokens > #editor-ficha-linha-nome {
+#editor-ficha-painel.com-tokens > #editor-ficha-topo {
     margin-left: calc(var(--ficha-disco) + (var(--ficha-tokens-qtd, 1) - 1) * var(--ficha-disco) * 0.6 + var(--ficha-tokens-mais, 0) * 30px + 14px);
 }
 /* Cada token: um disco como o do mapa (a cor por baixo, a imagem por cima, a borda na cor da borda). */
@@ -275,11 +268,11 @@
 #editor-ficha-previa {
     cursor: text; /* a leitura NÃO arrasta a janela (e dá para selecionar e copiar o texto); as rolagens têm a mãozinha de clicar */
     position: absolute;
-    inset: 0 12px 0 0; /* (a faixa da barra própria fica livre, à direita) */
+    inset: 0 10px 0 0; /* (a faixa da barra própria fica livre, à direita: o mesmo padding-right do #editor-ficha-area) */
     z-index: 3; /* POR CIMA da camada de cores (z-index 2) e do campo (1): sem isto a leitura ficava escondida por baixo do texto cru */
     overflow: auto;
-    padding: 10px;
-    font-size: var(--fonte-ficha, 15px);
+    padding: 8px 6px; /* (o mesmo recuo do campo de texto, abaixo) */
+    font-size: var(--fonte-ficha, 14px);
     background: #1f1f27;
     border-radius: 6px;
     line-height: 1.4;
@@ -416,42 +409,44 @@
 #editor-ficha-previa .italico {
     font-style: italic;
 }
-/* A linha de ABAS (páginas) da ficha, embaixo do nome. */
+/* As ABAS (páginas) da ficha: no RODAPÉ, à esquerda dos botões (08/12/2026; antes eram uma linha embaixo do nome). Ocupam TODO o espaço livre do rodapé e,
+   sem lugar, QUEBRAM EM DUAS LINHAS (pedido do dono: na linha única, da 5ª página em diante elas sumiam). Cada aba tem no máximo 25% da largura desta área
+   (`25cqi`: a área é um "contêiner" de consulta, container-type), então cabem 4 por linha e as 6 páginas (MAX_ABAS_FICHA) nunca passam de duas linhas. */
 #editor-ficha-abas {
-    flex: none;
+    flex: 1 1 auto;
+    min-width: 0;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     gap: 6px;
-    border-bottom: 1px solid #4a4a58;
+    container-type: inline-size;
 }
 #editor-ficha-abas-lista::-webkit-scrollbar {
     display: none; /* sem barra de rolagem na linha das abas (pedido do dono); a roda do mouse ainda rola se houver muitas */
 }
 #editor-ficha-abas-lista {
-    flex: 0 1 auto; /* só do tamanho das abas: o "+" fica logo depois da última e anda com elas (com abas demais, a lista encolhe e rola) */
+    flex: 0 1 auto; /* só do tamanho das abas: o "+" fica logo depois da última e anda com elas (sem lugar, a lista encolhe e as abas passam para a 2ª linha) */
     min-width: 0;
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
-    overflow-x: auto;
 }
 .aba-ficha {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: calc(25cqi - 4px); /* (no máximo 1/4 da área das abas, descontado o vão) */
     display: flex;
     align-items: center;
-    margin-bottom: -1px; /* a aba ativa "afunda" na linha de baixo e se junta ao texto */
     background: #25252e;
     border: 1px solid #3c3c4a;
-    border-bottom-color: #4a4a58;
-    border-radius: 8px 8px 0 0;
+    border-radius: 6px;
 }
 .aba-ficha:hover {
     background: #2f2f3a;
 }
 .aba-ficha.ativa {
     background: #3d3d4c;
-    border-color: #4a4a58;
-    border-top: 2px solid #e8e8f0;
-    border-bottom-color: #3d3d4c;
+    border-color: #6a6a7a;
+    box-shadow: inset 0 -2px 0 #e8e8f0; /* (o traço claro embaixo marca a página aberta) */
 }
 .aba-ficha button,
 .aba-ficha-campo,
@@ -464,8 +459,10 @@
     cursor: pointer;
 }
 .aba-ficha-nome {
+    flex: 0 1 auto;
+    min-width: 0;
     max-width: 150px;
-    padding: 5px 12px;
+    padding: 5px 8px; /* (recuo curto: no rodapé, com as abas em duas linhas, cada uma tem só 1/4 da largura) */
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -475,6 +472,8 @@
 }
 .aba-ficha-campo {
     width: 120px;
+    min-width: 0;
+    max-width: 100%; /* (renomeando, o campo não passa do limite da aba) */
     padding: 4px 8px;
     cursor: text;
     outline: none;
@@ -484,7 +483,6 @@
     flex: none;
     width: 26px;
     height: 26px;
-    margin-bottom: 2px;
     background: #2f2f3a;
     border: 1px solid #4a4a58;
     border-radius: 6px;
@@ -506,13 +504,13 @@
     flex: 1;
     min-height: 0;
     display: flex;
-    gap: 0; /* o espaço entre o texto e o painel é a própria DIVISÓRIA (#editor-ficha-divisoria, 10 px) */
+    gap: 0; /* o espaço entre o texto e o painel é a própria DIVISÓRIA (#editor-ficha-divisoria, 8 px) */
 }
 #editor-ficha-texto {
     flex: 1;
     min-width: 0;
     min-height: 0;
-    padding: 10px;
+    padding: 8px 6px;
     line-height: 1.5;
     resize: none;
 }
@@ -522,7 +520,7 @@
     width: 270px;
     box-sizing: border-box;
     overflow-y: auto;
-    padding: 10px 12px;
+    padding: 8px 10px;
     background: #26262f;
     border: 1px solid #3a3a45;
     border-radius: 6px;
@@ -637,25 +635,69 @@
     font-size: 12px;
     cursor: pointer;
 }
+/* O RODAPÉ: as abas (páginas) à esquerda e os botões à direita. (O aviso, "Salvo" e erros, saiu daqui em 08/12/2026: virou um toast dentro do texto.) */
 #editor-ficha-rodape {
     flex: none;
     display: flex;
     align-items: center;
     gap: 12px;
+    min-width: 0;
 }
 #editor-ficha-rodape .editor-imagem-botoes {
     margin: 0 0 0 auto;
 }
-#editor-ficha-aviso {
+/* Os botões do rodapé (Editar/Confirmar, Fechar, Salvar) MAIS BAIXOS que os das outras janelas (26 px; eram 32 até 08/12/2026, pedido do dono): o rodapé fica mais baixo. */
+#editor-ficha-rodape .editor-imagem-botoes button {
+    height: 26px;
+    padding: 0 12px;
     font-size: 12px;
+}
+/* O AVISO da ficha é um TOAST (08/12/2026, pedido do dono: antes ficava no rodapé, ao lado dos botões): SÓ AS LETRAS, sem fundo, borda nem sombra
+   (verde = aviso comum, vermelho = erro), no CANTO INFERIOR DIREITO da área de texto, POR CIMA do texto e da leitura. Aparece quando `mostrarAviso`
+   (editorFicha.ts) liga o `data-visivel` e some sozinho depois de alguns segundos (`TEMPO_TOAST_FICHA_MS` em config.ts). Não pega cliques
+   (pointer-events: none): dá para continuar escrevendo por baixo. */
+#editor-ficha-aviso {
+    position: absolute;
+    right: 18px; /* (10 px da faixa da barra de rolagem + um respiro) */
+    bottom: 8px;
+    z-index: 5; /* acima do campo (1), das cores (2), da leitura (3) e da barra de rolagem (4) */
+    max-width: calc(100% - 40px);
     color: #9ad59a;
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: right;
+    overflow-wrap: break-word;
+    pointer-events: none;
+    /* Escondido: transparente e um pouco abaixo; ao aparecer, sobe e acende. (A visibilidade espera o fim do sumiço, para o leitor de tela e o mouse.) */
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px);
+    transition:
+        opacity 0.2s ease,
+        transform 0.2s ease,
+        visibility 0s linear 0.2s;
+}
+#editor-ficha-aviso[data-visivel] {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    transition:
+        opacity 0.2s ease,
+        transform 0.2s ease,
+        visibility 0s;
 }
 #editor-ficha-aviso[data-erro] {
-    color: #e88a8a;
+    color: #e88a8a; /* (o mesmo vermelho de antes, no rodapé) */
 }
+/* Salvar só fica habilitado quando há ALTERAÇÕES: aí ele fica VERDE, para avisar que falta salvar (08/12/2026, pedido do dono: no lugar do texto "alterações não salvas"). */
 #editor-ficha-salvar:not(:disabled) {
-    background: #3b3b49;
-    border-color: #8a8a99;
+    background: #2e6b45;
+    border-color: #4caf72;
+    color: #ffffff;
+}
+#editor-ficha-salvar:not(:disabled):hover {
+    background: #367d51;
+    border-color: #6fd294;
 }
 
 /* O campo de texto da ficha + a CAMADA DE CORES por cima dele. O texto do campo fica transparente (só o cursor aparece) e a camada, que
@@ -667,19 +709,19 @@
     min-width: 220px; /* o texto nunca fica mais estreito que isto (senão as letras se empilham, uma por linha) */
     min-height: 0;
     display: flex;
-    padding-right: 12px; /* a faixa da barra de rolagem própria (#editor-ficha-barra), FORA do texto */
+    padding-right: 10px; /* a faixa da barra de rolagem própria (#editor-ficha-barra, 8 px), FORA do texto (era 12 px até 08/12/2026) */
 }
 #editor-ficha-texto,
 #editor-ficha-cores {
     box-sizing: border-box;
     width: 100%;
     margin: 0;
-    padding: 10px;
+    padding: 8px 6px; /* recuo PEQUENO nas laterais (era 10 px até 08/12/2026): menos espaço morto; o campo e a camada de cores SEMPRE iguais */
     border: 1px solid transparent;
     font: inherit;
     font-size: var(
         --fonte-ficha,
-        15px
+        14px
     ); /* a pessoa escolhe com os botões A− e A+ (o campo e a camada de cores SEMPRE com a mesma fonte) */
     line-height: 1.5;
     letter-spacing: normal;
@@ -719,7 +761,7 @@
 }
 #editor-ficha-cores {
     position: absolute;
-    inset: 0 12px 0 0; /* (a faixa da barra própria fica livre, à direita) */
+    inset: 0 10px 0 0; /* (a faixa da barra própria fica livre, à direita: o mesmo padding-right do #editor-ficha-area) */
     width: auto; /* (o `width: 100%` da regra compartilhada anularia o recuo e a camada ficaria mais larga que o campo: a quebra de linha desalinharia) */
     z-index: 2;
     pointer-events: none; /* o mouse passa direto para o campo (exceto nos nomes das rolagens, abaixo) */

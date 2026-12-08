@@ -8,6 +8,7 @@ Atalhos de uma letra só moram em `src/ui/atalhos.ts` (não valem enquanto se di
 | Tecla | O que faz | Onde |
 |---|---|---|
 | **R** | Liga a régua; de novo, volta a Mover | `ui/atalhos.ts` |
+| **B** | Liga a **borracha** dos desenhos; de novo, volta a Mover | `ui/atalhos.ts` |
 | **A** | Liga a ferramenta de **Área** (com a última forma escolhida); de novo, volta a Mover | `ui/atalhos.ts` |
 | **1** a **9** (fila de cima ou teclado numérico) | Rola o espaço com esse número da **barra de acesso rápido** (rolagens), no pé do mapa: rolagem livre. Espaço vazio: nada | `ui/atalhos.ts`, `ui/acessoRapido.ts` |
 | **Shift + 1** a **9** | O mesmo, como **rolagem de mestre** (secreta) | `ui/atalhos.ts`, `ui/acessoRapido.ts` |
@@ -15,8 +16,10 @@ Atalhos de uma letra só moram em `src/ui/atalhos.ts` (não valem enquanto se di
 | **← ↑ → ↓** | Move a visão **1 casa** por toque, no sentido da seta (segurar repete). Só com o foco no mapa (não num campo, botão ou janela) | `tabuleiro/interacao.ts` |
 | **Espaço** (segurado) + botão esquerdo | Arrasta a tela | `tabuleiro/interacao.ts` |
 | **Esc** | Volta a Mover (desliga a ferramenta), fecha menus e janelas, tira a seleção | vários |
+| **Esc** (ferramenta **Parede** do painel Visão, com uma linha em andamento) | Termina a linha de paredes; a ferramenta continua ligada (o 2º Esc volta a Mover) | `main.ts`, `tabuleiro/paredes.ts` |
 | **Delete** | Remove os tokens selecionados do tabuleiro (com "Desfazer") | `main.ts` |
 | **Ctrl+Z** | Desfaz o último desenho seu | `main.ts` |
+| **Ctrl+Z** / **Ctrl+Y** (mestre, com o painel **Visão** aberto em Mover ou com uma ferramenta dele) | Desfaz / refaz a última mudança de paredes, colunas ou área visível (no lugar dos desenhos) | `main.ts` |
 | **Ctrl+Y** ou **Ctrl+Shift+Z** | Refaz o desenho desfeito | `main.ts` |
 
 ## Teclado — na bolsa e nas janelas
@@ -40,18 +43,21 @@ Atalhos de uma letra só moram em `src/ui/atalhos.ts` (não valem enquanto se di
 | **Botão do meio** arrastado | Arrasta a tela (com qualquer ferramenta, até sobre um token) |
 | **Espaço + esquerdo** arrastado | O mesmo (veja acima) |
 | **Ctrl + roda** | Zoom em torno do cursor |
+| **Botão direito** perto de uma PORTA (só o mestre) | O menu mostra "Abrir porta" / "Fechar porta" (08/12/2026) |
 | **Ctrl + esquerdo** arrastado no vazio | Retângulo de seleção de tokens |
 | **Ctrl + clique** num token | Liga e desliga o token na seleção |
 | **Esquerdo** no vazio | Tira a seleção |
 | **Shift + esquerdo** (clique) | Ping comum no ponto clicado (vale com qualquer ferramenta e sobre tokens) |
 | **Shift + esquerdo** arrastado | Abre a **roda de pings** (12 posições, com os 12 tipos) no ponto apertado: o mouse aponta um lado e soltar faz o ping dele. Do alto, no sentido do relógio: **Ajuda** (cima), Alvo, Atacar, **Avançar** (direita), Investigar, Tesouro, **Perigo** (baixo), Armadilha, Recuar, **Sumiu** (esquerda), Agrupar e Cura. No meio: ping comum. **Esc** cancela |
-| **Direito** no vazio | Menu do mapa: **Lápis**, **Borracha**, **Ping** (e o submenu com os 12 tipos: Sumiu, Perigo, Avançar, Ajuda, Agrupar, Alvo, Atacar, Recuar, Armadilha, Investigar, Tesouro, Cura), **Área** (submenu com as 5 formas, cada uma com o tamanho que você usou por último, e as áreas rápidas: Bola de Fogo, Mãos Flamejantes, Relâmpago, Onda Trovejante, Aura de 3 m), **Régua**, **Limpar áreas**, **Borracha** e, só para o mestre, **Borracha de fog** e **Pincel de fog** |
+| **Direito** no vazio | Menu do mapa: **Lápis**, **Borracha**, **Ping** (e o submenu com os 12 tipos: Sumiu, Perigo, Avançar, Ajuda, Agrupar, Alvo, Atacar, Recuar, Armadilha, Investigar, Tesouro, Cura), **Foco de luz** (o item põe 9 m; o submenu tem os alcances prontos e um campo para digitar outro), **Área** (submenu com as 5 formas, cada uma com o tamanho que você usou por último, e as áreas rápidas: Bola de Fogo, Mãos Flamejantes, Relâmpago, Onda Trovejante, Aura de 3 m), **Régua**, **Limpar áreas**, **Borracha** e, só para o mestre, **Borracha de fog** e **Pincel de fog** |
 | **Direito** num token | Engrenagem e lista de ações do token |
 | **Clique** na caixa de um personagem na **iniciativa** | Faz um **ping** em cima do token dele no tabuleiro (para todos acharem de quem é a vez); arrastar a caixa só reordena |
 | **Direito**, com a régua medindo (esquerdo apertado) | Fixa um ponto e a medida continua dali (curvas) |
 | **Régua** começando em cima de um **token seu** (que você pode usar) | Seleciona o token; ao soltar, o botão **Mover** aparece junto da ponta: clicar leva o token pelo caminho, deslizando e parando um instante em cada ponto fixado |
 | **Esquerdo** com a ferramenta de **Área** ligada | **Cone, linha e cubo:** clique na origem e depois na direção (a área acompanha o mouse e mostra a medida "6 m = 4 □"; o 2º clique fixa), ou arraste e solte. **Esfera e emanação:** um clique (ou apertar, ajustar e soltar) coloca. **Emanação sobre um token:** o token passa a emanar (clique de novo com os mesmos valores para parar). Antes de clicar, um "fantasma" (sempre apontando para a direita) acompanha o mouse |
 | **Direito** com uma área sendo posicionada | Cancela a área (o menu não abre) |
+| **Arrastar** um **foco de luz** (o círculo claro; só quem o criou, ou o mestre) / **Direito** nele | Leva a luz para outro lugar / muda o alcance (botões rápidos ou outro valor) ou apaga o foco | `tabuleiro/focosDeLuz.ts`, `ui/menuFoco.ts` |
+| **Direito** com uma ferramenta ligada (régua parada, lápis, borracha, formas, Área, pincéis do Fog, ferramentas da Visão) | Larga a ferramenta e volta a Mover, com o cursor normal (o menu não abre). **Parede com uma linha em andamento** (08/12/2026): o 1º direito só SOLTA a linha (o próximo clique começa uma parede nova); o 2º volta a Mover. No MEIO de uma medida da régua, o direito ainda fixa um ponto | `tabuleiro/interacao.ts`, `main.ts` |
 | **Arrastar o número** (ou um dado) de uma rolagem do chat até um token | Dano no token (com `{cura}`, cura). Solto num token que faz parte de uma **seleção de 2 ou mais**, vale para **todos os selecionados** (todos crescem enquanto se arrasta; uma frase por token no chat; quem não tem o status é pulado) | `ui/chat.ts`, `main.ts` |
 | **Duplo clique** no **ícone de um token** numa mensagem do chat (rolagem feita pela ficha aberta por esse token) | Abre a ficha do token, se a pessoa tiver acesso a ela (senão, um aviso explica) | `ui/chat.ts`, `main.ts` (`abrirFichaDoToken`) |
 | **Direito** num dado do painel de **Dados**, ou numa **rolagem/cartão da ficha** (no texto, nos nomes coloridos ou na lista lateral) | Menu de rolagem (mestre e jogador): **Rolagem de mestre** (a 1ª; secreta: só o mestre e quem rolou veem, com a cara "secreta" e o marcador "Secreta" no chat) ou **Rolagem livre** (todos veem). Numa **rolagem da ficha** (não nos cartões nem nos dados), um 3º item: **Adicionar ao acesso rápido** (vai para o 1º espaço vazio da barra; até 9) ou **Tirar do acesso rápido** | `ui/menuRolagem.ts`, `ui/painelDados.ts`, `ui/editorFicha.ts` |
@@ -67,7 +73,7 @@ Atalhos de uma letra só moram em `src/ui/atalhos.ts` (não valem enquanto se di
 
 ### Toque (celular)
 
-Um dedo arrastando o espaço vazio move a visão. Com uma ferramenta ligada o dedo é dela (volte a Mover pelo ponteiro do Acesso rápido das FERRAMENTAS, abaixo do zoom; não confundir com a barra de acesso rápido das ROLAGENS, no pé do mapa). Desde 06/12/2026 (`tabuleiro/interacao.ts`): **pinça** = zoom (o ponto entre os dedos fica parado); **dois dedos** arrastando = move a visão; **segurar um dedo parado** (0,55 s) = **botão direito** ali (menu do mapa no vazio, menu do token em cima de um token). No celular, a **barra de baixo** alterna Mapa / Chat / Bolsa (as Notas são uma subaba da Bolsa) e o botão **Ferramentas** abre a pilha da esquerda (`ui/celular.ts`).
+Um dedo arrastando o espaço vazio move a visão. Com uma ferramenta ligada o dedo é dela (volte a Mover pelo ponteiro do Acesso rápido das FERRAMENTAS, no topo, à direita dos ícones dos painéis; não confundir com a barra de acesso rápido das ROLAGENS, no pé do mapa). Desde 06/12/2026 (`tabuleiro/interacao.ts`): **pinça** = zoom (o ponto entre os dedos fica parado); **dois dedos** arrastando = move a visão; **segurar um dedo parado** (0,55 s) = **botão direito** ali (menu do mapa no vazio, menu do token em cima de um token). No celular, a **barra de baixo** alterna Mapa / Chat / Bolsa (as Notas são uma subaba da Bolsa) e o botão **Ferramentas** abre a pilha da esquerda (`ui/celular.ts`).
 
 ## Ideias para depois (ainda NÃO feitas)
 

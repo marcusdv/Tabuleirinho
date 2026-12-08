@@ -81,7 +81,7 @@ async function arrastar(pilula, x, y) {
     await p.waitForTimeout(400);
     return sombra;
 }
-if (!(await p.locator("#iniciativa-lista").isVisible())) await p.click("#iniciativa-alternar");
+if (!(await p.locator("#iniciativa-lista").isVisible())) await p.click(`#barra-paineis [data-painel="iniciativa"]`); // (abre pelo ÍCONE do topo, 08/12/2026)
 await p.waitForTimeout(400);
 const caixa = await p.locator("#iniciativa").boundingBox();
 const sombra = await arrastar(pilulas.nth(1), caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);

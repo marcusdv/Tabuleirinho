@@ -56,6 +56,7 @@ if (!(await janelas())[0].mini) await p.keyboard.press("Escape"); // (editando: 
 ok("2a) o Esc numa FIXADA a MINIMIZA (não fecha)", (await janelas())[0].visivel && (await janelas())[0].mini);
 await p.locator("#editor-ficha-x").first().click();
 ok("2b) o ✕ de uma fixada minimizada continua sem fechar", (await janelas())[0].visivel && (await janelas())[0].mini);
+ok("2c) ...e AVISA que a ficha fixada não pode ser fechada (08/12/2026)", (await p.locator("#aviso").isVisible()) && /FIXADA e não pode ser fechada/.test((await p.locator("#aviso").textContent()) ?? ""));
 await p.locator("#editor-ficha-painel").nth(1).boundingBox().then((c) => p.mouse.click(c.x + c.width / 2, c.y + c.height - 4));
 await p.keyboard.press("Escape");
 if ((await janelas())[1].visivel) await p.keyboard.press("Escape");
@@ -85,7 +86,8 @@ await p.waitForTimeout(250);
 let g = await p.locator("#editor-ficha-painel").first().boundingBox();
 ok("4a) duplo clique na barrinha EXPANDE a ficha", !(await janelas())[0].mini && g.width > 500, JSON.stringify(g));
 const antes = g;
-const topo = await p.locator("#editor-ficha-nao-salvo").first().boundingBox();
+const ferr = await p.locator("#editor-ficha-ferramentas").first().boundingBox();
+const topo = { x: ferr.x - 8, y: ferr.y, width: 8, height: ferr.height }; // (o vão entre o nome e os botões da barra de cima: "alterações não salvas" saiu em 08/12/2026)
 await p.mouse.dblclick(topo.x + topo.width / 2, topo.y + topo.height / 2);
 await p.waitForTimeout(250);
 const m = await p.locator("#editor-ficha-painel").first().boundingBox();

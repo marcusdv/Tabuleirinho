@@ -25,12 +25,25 @@
                 <button id="zoom-ajustar" title="Ajustar o mapa à tela">⤢</button>
             </div>
 
-            <!-- ACESSO RÁPIDO às ferramentas mais usadas (ponteiro = Mover, régua, lápis, borracha): fica FIXO abaixo do zoom e liga as mesmas ferramentas do painel Desenho (ui/painelDesenho.ts). Clicar na que já está ligada volta para "Mover". -->
-            <div id="atalhos-rapidos" class="controle">
-                <button type="button" data-atalho="mover" aria-pressed="true" class="ativo" title="Mover e selecionar (Esc). Arrastar a tela: botão do meio do mouse, ou Espaço + botão esquerdo" aria-label="Mover"><span class="icone-svg icone-ponteiro" aria-hidden="true"></span></button>
-                <button type="button" data-atalho="regua" aria-pressed="false" title="Régua (R) (clique de novo para voltar a Mover)" aria-label="Régua"><span class="icone-svg icone-regua" aria-hidden="true"></span></button>
-                <button type="button" data-atalho="lapis" aria-pressed="false" title="Lápis (clique de novo para voltar a Mover)" aria-label="Lápis"><span class="icone-svg icone-lapis" aria-hidden="true"></span></button>
-                <button type="button" data-atalho="borracha" aria-pressed="false" title="Borracha (clique de novo para voltar a Mover)" aria-label="Borracha"><span class="icone-svg icone-borracha" aria-hidden="true"></span></button>
+            <!-- OS ÍCONES DOS PAINÉIS (pedido do dono, 08/12/2026): no TOPO, ao lado do zoom. Cada um abre (ou fecha) o seu painel na coluna, embaixo do acesso rápido;
+                 só um fica aberto por vez, e o ícone dele fica destacado. Os painéis fechados não aparecem na coluna. Ids e regras no ui/pilha.ts; ícones em public/images/svgs/ferramentas/. -->
+            <!-- O TOPO, à direita do zoom (08/12/2026): duas mini-barras lado a lado, os ÍCONES DOS PAINÉIS e o ACESSO RÁPIDO às ferramentas. -->
+            <div id="barra-topo">
+                <div id="barra-paineis" class="controle" role="toolbar" aria-label="Painéis">
+                    <button type="button" data-painel="ferramentas-desenho" aria-pressed="false" aria-label="Desenho" title="Desenho: lápis, formas, cores e apagar"><span class="icone-svg icone-painel-desenho" aria-hidden="true"></span></button>
+                    <button type="button" data-painel="iniciativa" aria-pressed="false" aria-label="Iniciativa" title="Iniciativa: a ordem dos turnos"><span class="icone-svg icone-painel-iniciativa" aria-hidden="true"></span></button>
+                    <button type="button" data-painel="area" aria-pressed="false" aria-label="Área" title="Área: áreas de efeito (círculo, cone, linha...)"><span class="icone-svg icone-painel-area" aria-hidden="true"></span></button>
+                    <button type="button" data-painel="dados" aria-pressed="false" aria-label="Dados" title="Dados: escrever uma fórmula e rolar (livre ou secreta)"><span class="icone-svg icone-painel-dados" aria-hidden="true"></span></button>
+                    <button type="button" data-painel="fog" class="so-mestre" aria-pressed="false" aria-label="Fog" title="Fog: cobrir e revelar o mapa"><span class="icone-svg icone-painel-fog" aria-hidden="true"></span></button>
+                    <button type="button" data-painel="visao" class="so-mestre" aria-pressed="false" aria-label="Visão" title="Visão: área visível, paredes, portas, janelas, colunas e luzes"><span class="icone-svg icone-painel-visao" aria-hidden="true"></span></button>
+                </div>
+                <!-- ACESSO RÁPIDO às ferramentas mais usadas (ponteiro = Mover, régua, lápis, borracha): fica no TOPO, numa segunda mini-barra à direita dos ícones dos painéis (08/12/2026, pedido do dono; antes ficava abaixo do zoom) e liga as mesmas ferramentas do painel Desenho (ui/painelDesenho.ts). Clicar na que já está ligada volta para "Mover". -->
+                <div id="atalhos-rapidos" class="controle">
+                    <button type="button" data-atalho="mover" aria-pressed="true" class="ativo" title="Mover e selecionar (Esc). Arrastar a tela: botão do meio do mouse, ou Espaço + botão esquerdo" aria-label="Mover"><span class="icone-svg icone-ponteiro" aria-hidden="true"></span></button>
+                    <button type="button" data-atalho="regua" aria-pressed="false" title="Régua (R) (clique de novo para voltar a Mover)" aria-label="Régua"><span class="icone-svg icone-regua" aria-hidden="true"></span></button>
+                    <button type="button" data-atalho="lapis" aria-pressed="false" title="Lápis (clique de novo para voltar a Mover)" aria-label="Lápis"><span class="icone-svg icone-lapis" aria-hidden="true"></span></button>
+                    <button type="button" data-atalho="borracha" aria-pressed="false" title="Borracha (B; clique de novo para voltar a Mover)" aria-label="Borracha"><span class="icone-svg icone-borracha" aria-hidden="true"></span></button>
+                </div>
             </div>
 
             <!-- Painel de desenho (1ª barra da pilha): ferramentas, cor e "Apagar tudo". Ids usados no ui/painelDesenho.ts. -->
@@ -72,7 +85,7 @@
                                 class="botao-largo"
                                 data-ferramenta="borracha"
                                 aria-pressed="false"
-                                title="Apagar o desenho que ela tocar"
+                                title="Apagar o desenho que ela tocar (B)"
                             >
                                 <span class="ferramenta-icone" aria-hidden="true"><span class="icone-svg icone-borracha"></span></span><span class="ferramenta-nome">Borracha</span>
                             </button>
@@ -158,7 +171,6 @@
                         <input id="area-cor" type="color" value="#42a5f5" aria-label="Escolher outra cor da área" title="Escolher outra cor da área" />
                     </section>
                     <section>
-                        <div id="area-dica">Clique na ponta e depois na direção, ou arraste e solte.</div>
                         <button id="area-limpar" class="botao-largo" title="Apaga as áreas do mapa (o mestre apaga todas; os outros, só as próprias). Ctrl+Z desfaz.">Limpar áreas</button>
                     </section>
                 </div>
@@ -173,8 +185,8 @@
 
                 <div class="conteudo">
                     <section>
-                        <h2>Ordenar por</h2>
-                        <select id="iniciativa-ordem" aria-label="Ordenar por">
+                        <!-- (sem o título "Ordenar por", pedido do dono, 08/12/2026: as opções já dizem; o nome fica no aria-label e na dica) -->
+                        <select id="iniciativa-ordem" title="Ordenar por" aria-label="Ordenar por">
                             <option value="maior">Maior &gt; menor</option>
                             <option value="menor">Menor &lt; maior</option>
                             <option value="livre">Livre</option>
@@ -208,45 +220,43 @@
                     <button id="fog-alternar" title="Recolher o fog" aria-expanded="true"><span class="seta" aria-hidden="true">▴</span></button>
                 </div>
                 <div class="conteudo">
+                    <!-- LIGAR, RESETAR E REMOVER o fog deste mapa (eram uma caixinha "Fog neste mapa" até 08/12/2026, pedido do dono). Desligado, só aparece "Ativar fog";
+                         ligado, aparecem "Resetar fog" e "Remover fog" (o painelFog.ts troca qual se vê pelo atributo hidden). Todos pedem confirmação (main.ts). -->
                     <section>
-                        <label id="fog-ativo-rotulo" title="Liga a névoa neste mapa: os jogadores só veem o que você revelar (e nem recebem as peças e os desenhos que estão sob o fog)">
-                            <input type="checkbox" id="fog-ativo" /> Fog neste mapa
-                        </label>
+                        <div id="fog-estado">
+                            <button type="button" id="fog-ativar" class="botao-largo" title="Ativa a névoa neste mapa: começa todo coberto e os jogadores só veem o que você revelar (e nem recebem as peças e os desenhos que estão sob o fog)">Ativar fog</button>
+                            <button type="button" id="fog-resetar" class="botao-largo" hidden title="Cobre o mapa inteiro de novo: tudo o que você já revelou volta para baixo da névoa">Resetar fog</button>
+                            <button type="button" id="fog-remover" class="botao-largo" hidden title="Tira a névoa deste mapa: os jogadores passam a ver o mapa, as peças e os desenhos todos">Remover fog</button>
+                        </div>
                     </section>
                     <section>
                         <h2>Prévia</h2>
-                        <!-- A prévia no meio: a ALTURA é o deslizante vertical à direita dela e a LARGURA o horizontal embaixo; o "Proporcional" fica logo abaixo. -->
+                        <!-- A prévia no meio e o TAMANHO no deslizante horizontal embaixo (o pincel é sempre proporcional: o vertical e o "Proporcional" saíram em 08/12/2026, pedido do dono). -->
                         <div id="fog-previa-grade">
                             <div id="fog-previa" title="Como o pincel vai pintar (o formato e as proporções; o tamanho em casas aparece embaixo)"></div>
-                            <div id="fog-altura-coluna">
-                                <button type="button" id="fog-altura-mais" aria-label="Aumentar a altura" title="Aumentar a altura">+</button>
-                                <input type="range" id="fog-altura" min="0" max="14" step="1" value="3" aria-label="Altura do pincel (metade, em casas)" />
-                                <button type="button" id="fog-altura-menos" aria-label="Diminuir a altura" title="Diminuir a altura">−</button>
-                            </div>
                             <div id="fog-largura-linha" class="fog-raio-linha">
-                                <button type="button" id="fog-raio-menos" aria-label="Diminuir a largura" title="Diminuir a largura">−</button>
-                                <input type="range" id="fog-raio" min="0" max="14" step="1" value="3" aria-label="Largura do pincel (metade, em casas)" />
-                                <button type="button" id="fog-raio-mais" aria-label="Aumentar a largura" title="Aumentar a largura">+</button>
+                                <button type="button" id="fog-raio-menos" aria-label="Diminuir o pincel" title="Diminuir o pincel">−</button>
+                                <input type="range" id="fog-raio" min="0" max="14" step="1" value="3" aria-label="Tamanho do pincel (metade do lado, em casas)" />
+                                <button type="button" id="fog-raio-mais" aria-label="Aumentar o pincel" title="Aumentar o pincel">+</button>
                             </div>
                         </div>
                         <div id="fog-previa-texto"></div>
                         <!-- ESCONDIDO de propósito (pedido do dono: o texto "N × M casas" acima já diz o tamanho). Os números ficam no DOM porque o painelFog.ts os atualiza e os testes e2e os leem. -->
                         <div id="fog-medidas" hidden>Larg. <span id="fog-raio-valor">2</span> · Alt. <span id="fog-altura-valor">2</span></div>
-                        <button type="button" id="fog-proporcional" class="botao-largo ativo" aria-pressed="true" title="Ligado: largura e altura mudam juntas (pincel proporcional). Desligue para escolher cada uma">🔗 Proporcional</button>
                     </section>
                     <!-- A borracha (Revelar) e o pincel (Cobrir): logo ACIMA dos modos (Livre, Casa, Puxar). -->
                     <section id="fog-ferramentas">
                         <h2>Pincel</h2>
                         <div id="fog-botoes">
-                            <button type="button" class="botao-largo" data-fog="revelar" aria-pressed="false" aria-label="Revelar (borracha)" title="Borracha: pinta para REVELAR o mapa (arraste sobre o tabuleiro; Esc volta a Mover)"><span class="icone-svg icone-borracha" aria-hidden="true"></span></button>
-                            <button type="button" class="botao-largo" data-fog="cobrir" aria-pressed="false" aria-label="Cobrir (pincel)" title="Pincel: pinta para COBRIR de novo (arraste sobre o tabuleiro; Esc volta a Mover)"><span class="icone-svg icone-pincel" aria-hidden="true"></span></button>
+                            <button type="button" class="botao-largo" data-fog="revelar" aria-pressed="false" title="Revelar: pinta para REVELAR o mapa (arraste sobre o tabuleiro; Esc volta a Mover)">Revelar</button>
+                            <button type="button" class="botao-largo" data-fog="cobrir" aria-pressed="false" aria-label="Pintar (cobrir)" title="Pintar: pinta para COBRIR de novo (arraste sobre o tabuleiro; Esc volta a Mover)">Pintar</button>
                         </div>
                     </section>
                     <section>
                         <h2>Revelar</h2>
                         <div id="fog-alinhamento">
                             <button type="button" class="botao-largo ativo" data-alinhamento="livre" aria-pressed="true" title="Livre: o pincel pinta onde o mouse estiver (com o formato e o tamanho escolhidos)">Livre</button>
-                            <button type="button" class="botao-largo" data-alinhamento="casa" aria-pressed="false" title="Casa (por casa): o círculo e o triângulo são feitos de casas INTEIRAS da grade, como os gabaritos de área de RPG (entra a casa cujo centro cai dentro do formato); o tamanho vira o lado em casas">Casa</button>
+                            <button type="button" class="botao-largo" data-alinhamento="casa" aria-pressed="false" title="Casa (por casa): o círculo é feito de casas INTEIRAS da grade, como os gabaritos de área de RPG (entra a casa cujo centro cai dentro do formato); o tamanho vira o lado em casas">Casa</button>
                             <button type="button" class="botao-largo" data-alinhamento="area" aria-pressed="false">Puxar</button>
                         </div>
                     </section>
@@ -255,22 +265,153 @@
                         <div id="fog-formas">
                             <button type="button" class="botao-largo ativo" data-forma="circulo" aria-pressed="true" aria-label="Círculo" title="Pincel redondo"><span class="ferramenta-icone" aria-hidden="true"><span class="icone-svg icone-circulo"></span></span></button>
                             <button type="button" class="botao-largo" data-forma="quadrado" aria-pressed="false" aria-label="Quadrado" title="Pincel quadrado"><span class="ferramenta-icone" aria-hidden="true"><span class="icone-svg icone-quadrado"></span></span></button>
-                            <button type="button" class="botao-largo" data-forma="triangulo" aria-pressed="false" aria-label="Triângulo" title="Pincel triangular (a ponta para cima)"><span class="ferramenta-icone" aria-hidden="true"><span class="icone-svg icone-triangulo"></span></span></button>
                         </div>
                     </section>
                     <section>
                         <h2>Tamanhos prontos</h2>
                         <div id="fog-tamanhos">
-                            <button type="button" data-raio="0.5">0,5</button>
-                            <button type="button" data-raio="1">1</button>
-                            <button type="button" data-raio="2">2</button>
-                            <button type="button" data-raio="3">3</button>
-                            <button type="button" data-raio="5">5</button>
-                            <button type="button" data-raio="8">8</button>
-                            <button type="button" data-raio="12">12</button>
-                            <button type="button" data-raio="20">20</button>
+                            <!-- Só 4 tamanhos prontos (pedido do dono, 08/12/2026); o número é a METADE do lado, em casas (como o deslizante). -->
+                            <button type="button" data-raio="0.5" title="1 casa de lado">0,5</button>
+                            <button type="button" data-raio="2" title="4 casas de lado">2</button>
+                            <button type="button" data-raio="5" title="10 casas de lado">5</button>
+                            <button type="button" data-raio="12" title="24 casas de lado">12</button>
                         </div>
                     </section>
+                </div>
+            </aside>
+            <!-- A VISÃO (5ª barra da pilha; SÓ DO MESTRE; sistema de visão, 07/12/2026): a ÁREA VISÍVEL, as PAREDES e as COLUNAS que cortam a visão no escuro dos jogadores, Desfazer/Refazer, as dicas (o "?") e "Resetar visão dos jogadores". Ids usados no ui/painelVisao.ts. Com a barra aberta, tudo aparece sobre o mapa (só para o mestre). -->
+            <aside id="visao" class="caixa-pilha so-mestre">
+                <div class="cabecalho">
+                    <h1>Visão</h1>
+                    <button id="visao-alternar" title="Recolher a visão" aria-expanded="true"><span class="seta" aria-hidden="true">▴</span></button>
+                </div>
+                <div class="conteudo">
+                    <div class="visao-topo">
+                        <button type="button" id="visao-desfazer" class="botao-largo" disabled aria-label="Desfazer" title="Desfazer a última mudança de paredes, colunas ou área (Ctrl+Z)"><span class="icone-svg icone-desfazer" aria-hidden="true"></span></button>
+                        <button type="button" id="visao-refazer" class="botao-largo" disabled aria-label="Refazer" title="Refazer (Ctrl+Y)"><span class="icone-svg icone-refazer" aria-hidden="true"></span></button>
+                        <button type="button" id="visao-ajuda" class="botao-largo" aria-expanded="false" aria-controls="visao-dicas" aria-label="Dicas" title="Dicas do painel Visão">?</button>
+                    </div>
+                    <div id="visao-dicas" hidden>
+                        <p>Tudo aqui corta a <b>visão no escuro</b> dos tokens dos jogadores (com o fog ligado). Só você vê; com a barra aberta aparece em ciano sobre o mapa.</p>
+                        <p><b>Área visível:</b> o chão por onde se anda. Fora dela nada é visto, e a borda corta a visão como uma parede. Sem nada pintado, vale o mapa todo.</p>
+                        <p><b>Paredes:</b> no encaixe Livre, onde clicar; em Grade, nas pontas, no meio e entre os dois (a cada 1/4 de casa). Cada clique liga ao ponto anterior; clique de novo no último ponto (ou Esc) para terminar a linha. Arrastar faz uma parede só.</p>
+                        <p><b>Portas e janelas:</b> desenhadas como as paredes. A PORTA fechada tapa a visão; clique nela com o botão direito (a qualquer hora, com o painel aberto ou não) para abrir ou fechar. A JANELA tapa a visão, menos para o token que está NA MESMA CASA que ela (a janela na linha entre duas casas vale para as duas). Clicar perto da ponta de uma parede, porta ou janela gruda nela: as junções ficam fechadas.</p>
+                        <p><b>Colunas:</b> cada clique põe um pilar que esconde o que está atrás dele.</p>
+                        <p><b>Luzes:</b> cada clique põe um FOCO DE LUZ (fogueira, tocha na parede) que dá visão a todos os jogadores, cortada pelas paredes. O círculo do foco se arrasta; o botão direito nele muda o alcance ou o apaga. Os jogadores também criam focos (botão direito no mapa). A luz de um TOKEN (tocha na mão) fica no botão direito do token.</p>
+                        <p><b>Desfazer:</b> Ctrl+Z e Ctrl+Y com o painel aberto. Resetar a visão dos jogadores não se desfaz.</p>
+                    </div>
+                    <!-- Os 3 GRUPOS abrem e fecham (pedido do dono, 08/12/2026): clique no título. O da ferramenta ligada abre sozinho e fica em destaque (ui/painelVisao.ts). -->
+                    <details class="visao-grupo" name="visao-grupos">
+                        <summary><h2>Área visível</h2></summary>
+                        <div class="visao-linha visao-2">
+                            <button type="button" class="botao-largo" data-visao="area-pintar" aria-pressed="false" title="Pintar a área visível (o chão por onde se anda): fora dela nada é visto, e a borda corta a linha de visão como uma parede">Pintar</button>
+                            <button type="button" class="botao-largo" data-visao="area-apagar" aria-pressed="false" aria-label="Apagar" title="Apagar parte da área visível"><span class="icone-svg icone-borracha" aria-hidden="true"></span></button>
+                        </div>
+                        <div class="visao-linha visao-1" id="visao-alinhamento">
+                            <button type="button" class="botao-largo ativo" data-alinhamento="livre" aria-pressed="true" title="Livre: o pincel pinta onde o mouse estiver">Livre</button>
+                            <button type="button" class="botao-largo" data-alinhamento="casa" aria-pressed="false" title="Casa: o pincel pinta casas INTEIRAS da grade; o tamanho vira o lado em casas">Casa</button>
+                            <button type="button" class="botao-largo" data-alinhamento="area" aria-pressed="false" title="Puxar: arraste uma caixa (ou elipse) do ponto em que apertou até onde soltar">Puxar</button>
+                        </div>
+                        <div class="visao-linha visao-forma-tamanho">
+                            <div class="visao-formas" id="visao-formas-area">
+                                <button type="button" class="botao-largo ativo" data-forma="circulo" aria-pressed="true" aria-label="Círculo" title="Pincel redondo"><span class="icone-svg icone-circulo" aria-hidden="true"></span></button>
+                                <button type="button" class="botao-largo" data-forma="quadrado" aria-pressed="false" aria-label="Quadrado" title="Pincel quadrado"><span class="icone-svg icone-quadrado" aria-hidden="true"></span></button>
+                            </div>
+                            <div class="visao-tamanho" id="visao-tamanho-area">
+                                <button type="button" data-passo="-1" aria-label="Diminuir o pincel" title="Diminuir o pincel">−</button>
+                                <span class="visao-tamanho-valor" aria-live="polite">1</span>
+                                <button type="button" data-passo="1" aria-label="Aumentar o pincel" title="Aumentar o pincel">+</button>
+                            </div>
+                        </div>
+                        <button type="button" id="visao-limpar-area" class="botao-largo" title="Tira a área visível deste mapa (a visão volta a valer no mapa todo)">Limpar área</button>
+                    </details>
+                    <details class="visao-grupo" name="visao-grupos">
+                        <summary><h2>Paredes e colunas</h2></summary>
+                        <!-- (os 4 em ÍCONES, SVGs do dono em public/images/svgs/ferramentas/, 08/12/2026; o nome fica na dica e no aria-label) -->
+                        <div class="visao-linha visao-4">
+                            <button type="button" class="botao-largo" data-visao="parede" aria-pressed="false" aria-label="Parede" title="Desenhar paredes: cada clique liga ao ponto anterior; clique de novo no último ponto (ou Esc) para terminar. Arrastar faz uma parede só."><span class="icone-svg icone-visao-parede" aria-hidden="true"></span></button>
+                            <button type="button" class="botao-largo" data-visao="porta" aria-pressed="false" aria-label="Porta" title="Desenhar PORTAS (como as paredes): fechada, tapa a visão; um cadeado mostra se está fechada ou aberta, e você a abre e fecha pelo botão direito nela, a qualquer hora"><span class="icone-svg icone-visao-porta" aria-hidden="true"></span></button>
+                            <button type="button" class="botao-largo" data-visao="janela" aria-pressed="false" aria-label="Janela" title="Desenhar JANELAS (como as paredes): tapam a visão, menos para o token que está na mesma casa que ela"><span class="icone-svg icone-visao-janela" aria-hidden="true"></span></button>
+                            <button type="button" class="botao-largo" data-visao="coluna" aria-pressed="false" aria-label="Coluna" title="Pôr colunas: cada clique põe uma coluna REDONDA (pilar) que bloqueia a visão"><span class="icone-svg icone-visao-coluna" aria-hidden="true"></span></button>
+                        </div>
+                        <div class="visao-linha visao-1">
+                            <button type="button" class="botao-largo" data-visao="parede-apagar" aria-pressed="false" aria-label="Apagar paredes e colunas" title="Apagar paredes e colunas: clique (ou arraste) sobre elas"><span class="icone-svg icone-borracha" aria-hidden="true"></span></button>
+                        </div>
+                        <div class="visao-linha visao-2" id="visao-encaixe">
+                            <button type="button" class="botao-largo ativo" data-grudar="nao" aria-pressed="true" title="Livre: paredes e colunas exatamente onde clicar (cavernas)">Livre</button>
+                            <button type="button" class="botao-largo" data-grudar="sim" aria-pressed="false" title="Grade: as pontas das paredes vão para a grade (nas pontas, no meio e entre os dois: a cada 1/4 de casa) e as colunas ficam alinhadas às casas">Grade</button>
+                        </div>
+                        <div class="visao-linha visao-forma-tamanho">
+                            <!-- (sem a escolha círculo/quadrado: a coluna é SEMPRE redonda, pedido do dono, 08/12/2026) -->
+                            <div class="visao-tamanho" id="visao-tamanho-coluna">
+                                <button type="button" data-passo="-1" aria-label="Diminuir a coluna" title="Diminuir a coluna">−</button>
+                                <span class="visao-tamanho-valor" aria-live="polite">1</span>
+                                <button type="button" data-passo="1" aria-label="Aumentar a coluna" title="Aumentar a coluna">+</button>
+                            </div>
+                        </div>
+                        <button type="button" id="visao-limpar-paredes" class="botao-largo" title="Apaga todas as paredes, portas e janelas deste mapa">Limpar paredes</button>
+                        <button type="button" id="visao-limpar-colunas" class="botao-largo" title="Apaga todas as colunas deste mapa">Limpar colunas</button>
+                    </details>
+                    <details class="visao-grupo" name="visao-grupos">
+                        <summary><h2>Luzes</h2></summary>
+                        <button type="button" class="botao-largo" data-visao="luz" aria-pressed="false" title="Pôr um foco de luz no mapa (fogueira, tocha na parede): dá visão a TODOS os jogadores dentro do alcance. As paredes cortam a luz. Arraste o círculo para mudar o lugar.">Luz</button>
+                        <div class="visao-tamanho" id="visao-tamanho-luz">
+                            <button type="button" data-passo="-1" aria-label="Diminuir o alcance da luz" title="Diminuir o alcance da luz">−</button>
+                            <span class="visao-tamanho-valor" aria-live="polite">12 m</span>
+                            <button type="button" data-passo="1" aria-label="Aumentar o alcance da luz" title="Aumentar o alcance da luz">+</button>
+                        </div>
+                        <button type="button" id="visao-limpar-luzes" class="botao-largo" title="Apaga todos os focos de luz deste mapa (também os dos jogadores)">Limpar luzes</button>
+                    </details>
+                    <section>
+                        <h2>Jogadores</h2>
+                        <button type="button" id="visao-resetar" class="botao-largo" aria-label="Resetar a visão dos jogadores" title="Resetar a visão dos jogadores: esquece o que eles já exploraram neste mapa (o véu some e fica só o que cada um vê agora)">Resetar visão</button>
+                    </section>
+                </div>
+            </aside>
+
+            <!-- Painel de DADOS (08/12/2026, pedido do dono: antes era uma barra em cima do campo de mensagem do chat). Escolhe-se rolagem LIVRE ou SECRETA (só o mestre e
+                 quem rolou veem); rola-se um DADO RÁPIDO (com quantidade e modificador) ou uma FÓRMULA escrita (a mesma do "/r" do chat); embaixo, as 5 rolagens mais
+                 recentes de quem está usando. Ids no ui/painelDados.ts. -->
+            <aside id="dados" class="caixa-pilha">
+                <div class="cabecalho">
+                    <h1>Dados</h1>
+                    <button id="dados-alternar" title="Recolher os dados" aria-expanded="true"><span class="seta" aria-hidden="true">▴</span></button>
+                </div>
+                <div class="conteudo">
+                    <!-- LIVRE ou SECRETA: no alto, porque vale para TUDO (os dados rápidos e a fórmula). -->
+                    <div class="dados-modo" role="group" aria-label="Tipo de rolagem">
+                        <button type="button" class="botao-largo ativo" data-modo="livre" aria-pressed="true" title="Rolagem LIVRE: todos veem o resultado no chat">Livre</button>
+                        <button type="button" class="botao-largo" data-modo="secreta" aria-pressed="false" title="Rolagem SECRETA: só o mestre e você veem o resultado">Secreta</button>
+                    </div>
+                    <!-- ROLAGEM RÁPIDA (08/12/2026, pedido do dono: "não só em fórmula"): um clique num dado rola QUANTIDADE dados dele + o MODIFICADOR (e a conta aparece no campo
+                         da fórmula). Os botões dos dados vêm de DADOS_DISPONIVEIS (config.ts), criados pelo ui/painelDados.ts. -->
+                    <h2 class="dados-rotulo">Rolagem rápida</h2>
+                    <div id="dados-rapidos" role="group" aria-label="Rolar um dado"></div>
+                    <div id="dados-ajustes">
+                        <div class="dados-ajuste">
+                            <label for="dados-qtd" class="dados-rotulo">Quantidade</label>
+                            <div class="dados-passo">
+                                <button type="button" id="dados-qtd-menos" title="Um dado a menos" aria-label="Um dado a menos">−</button>
+                                <input id="dados-qtd" type="number" min="1" max="99" step="1" value="1" inputmode="numeric" title="Quantos dados rolar de uma vez" />
+                                <button type="button" id="dados-qtd-mais" title="Um dado a mais" aria-label="Um dado a mais">+</button>
+                            </div>
+                        </div>
+                        <div class="dados-ajuste">
+                            <label for="dados-mod" class="dados-rotulo">Modificador</label>
+                            <div class="dados-passo">
+                                <button type="button" id="dados-mod-menos" title="Modificador menos 1" aria-label="Modificador menos 1">−</button>
+                                <input id="dados-mod" type="number" min="-99" max="99" step="1" value="0" inputmode="numeric" title="O número somado ao total (negativo subtrai)" />
+                                <button type="button" id="dados-mod-mais" title="Modificador mais 1" aria-label="Modificador mais 1">+</button>
+                            </div>
+                        </div>
+                    </div>
+                    <label for="dados-formula" class="dados-rotulo dados-rotulo-secao">Fórmula</label>
+                    <input id="dados-formula" type="text" value="1d20" maxlength="60" spellcheck="false" autocomplete="off" placeholder="Ex.: 2d6+3" title="A conta a rolar, com dados e números: 1d20+5, 2d6+3, (1d8+2)*2. Enter rola" />
+                    <p id="dados-erro" role="alert" hidden></p>
+                    <button type="button" id="dados-rolar" class="botao-largo" title="Rolar a fórmula (Enter, no campo)">Rolar</button>
+                    <h2 class="dados-rotulo">Recentes</h2>
+                    <ul id="dados-historico" aria-label="As suas 5 rolagens mais recentes"></ul>
+                    <p id="dados-historico-vazio">Nenhuma rolagem ainda.</p>
                 </div>
             </aside>
         </div>
@@ -278,7 +419,7 @@
         <!-- MENU DO BOTÃO DIREITO no espaço vazio do mapa (ui/menuMapa.ts): Lápis, Borracha, Ping, Área, Régua e Limpar áreas para todos; os pincéis do fog só para o mestre. -->
         <div id="menu-mapa" role="menu" aria-label="Ações no mapa" hidden>
             <button type="button" role="menuitem" data-acao="lapis" title="Desenhar à mão livre, na cor escolhida no painel Desenho"><span class="menu-mapa-icone" aria-hidden="true"><span class="icone-svg icone-lapis"></span></span>Lápis</button>
-            <button type="button" role="menuitem" data-acao="borracha" title="Apagar o desenho que ela tocar"><span class="menu-mapa-icone" aria-hidden="true"><span class="icone-svg icone-borracha"></span></span>Borracha</button>
+            <button type="button" role="menuitem" data-acao="borracha" title="Apagar o desenho que ela tocar (B)"><span class="menu-mapa-icone" aria-hidden="true"><span class="icone-svg icone-borracha"></span></span>Borracha<kbd class="menu-mapa-atalho">B</kbd></button>
             <!-- O PING comum é o próprio item; as formas especiais abrem num submenu ao lado (passar o mouse, ou a seta → do teclado). Clicar no item Ping, e não numa forma, faz o ping comum. -->
             <div class="menu-mapa-grupo">
                 <button type="button" role="menuitem" data-acao="ping" aria-haspopup="menu" title="Chama a atenção de todos para este ponto (passe o mouse para ver os outros tipos). Atalho: Shift + clique; Shift + arrastar abre a roda de pings"><span class="menu-mapa-icone" aria-hidden="true">◎</span>Ping<span class="menu-mapa-seta" aria-hidden="true">▸</span></button>
@@ -290,6 +431,11 @@
                 <div class="menu-mapa-extras" role="menu" aria-label="Formas de área"><!-- as formas e as áreas rápidas vêm das tabelas do config.ts (ui/menuMapa.ts) --></div>
             </div>
             <button type="button" role="menuitem" data-acao="regua" title="Medir a distância (1 casa = 1,5 m); todos veem a sua medida (R)"><span class="menu-mapa-icone" aria-hidden="true"><span class="icone-svg icone-regua"></span></span>Régua<kbd class="menu-mapa-atalho">R</kbd></button>
+            <!-- O FOCO DE LUZ (08/12/2026, pedido do dono): como o Ping e a Área. O item põe um foco de 9 m; o submenu tem os alcances prontos e um campo para digitar outro. -->
+            <div class="menu-mapa-grupo">
+                <button type="button" role="menuitem" data-acao="foco-luz" aria-haspopup="menu" title="Põe aqui um FOCO DE LUZ (9 m; passe o mouse para escolher o alcance): dá visão a todos no escuro. Você o arrasta pelo mapa; o botão direito nele muda o alcance ou o apaga"><span class="menu-mapa-icone" aria-hidden="true"><span class="icone-svg icone-circulo"></span></span>Foco de luz<span class="menu-mapa-seta" aria-hidden="true">▸</span></button>
+                <div class="menu-mapa-extras" role="menu" aria-label="Alcance do foco de luz"><!-- os alcances vêm de LUZES_DO_TOKEN (config.ts) e o campo "Outro" (ui/menuMapa.ts) --></div>
+            </div>
             <button type="button" role="menuitem" data-acao="area-limpar" title="Apaga as áreas de efeito do mapa (o mestre apaga todas; os outros, só as próprias). Ctrl+Z desfaz"><span class="menu-mapa-icone" aria-hidden="true"><span class="icone-svg icone-borracha"></span></span>Limpar áreas</button>
             <button type="button" role="menuitem" data-acao="fog-revelar" class="so-mestre" title="Borracha de fog: pinta para REVELAR o mapa"><span class="menu-mapa-icone" aria-hidden="true"><span class="icone-svg icone-borracha"></span></span>Borracha de fog</button>
             <button type="button" role="menuitem" data-acao="fog-cobrir" class="so-mestre" title="Pincel de fog: pinta para COBRIR o mapa de novo"><span class="menu-mapa-icone" aria-hidden="true"><span class="icone-svg icone-pincel"></span></span>Pincel de fog</button>
@@ -621,41 +767,7 @@
                 <!-- "Abrir bolsa": abre a bolsa em TELA CHEIA (criar e editar tokens, fichas e mapas). Fica no PÉ da bolsa do canto, fora da linha das abas e dos filtros; na tela cheia some (ela tem o botão Fechar). -->
                 <button id="bolsa-gerenciar" type="button" class="bolsa-botao-pequeno" title="Abrir a bolsa em tela cheia (criar e editar tokens e fichas) (Q)" aria-label="Abrir a bolsa em tela cheia">⤢ Abrir bolsa</button>
             </aside>
-                    <!-- Painel de DADOS: uma BARRA da coluna da direita, entre as mensagens do chat e o campo de mensagem (na aba Bolsa, no pé da coluna). Clicar nela expande a caixa de dados ali mesmo (para cima). Ids usados no ui/painelDados.ts. -->
-            <aside id="dados" aria-label="Dados">
-                <div class="cabecalho">
-                    <h1>Dados</h1>
-                    <button id="dados-alternar" title="Recolher os dados" aria-expanded="true"><span class="seta" aria-hidden="true">▴</span></button>
-                </div>
-                <div id="dados-conteudo">
-                    <div id="dados-coluna-dados">
-                        <div id="dados-lados"></div>
-                        <div id="dados-coluna-valores">
-                            <div class="dados-campo">
-                                <label for="dados-qtd">Quantidade</label>
-                                <div class="dados-linha">
-                                    <button id="dados-qtd-menos" title="Um dado a menos">−</button>
-                                    <input id="dados-qtd" type="number" min="1" max="99" step="1" value="1" aria-label="Quantidade de dados" />
-                                    <button id="dados-qtd-mais" title="Um dado a mais">+</button>
-                                </div>
-                            </div>
-                            <div class="dados-campo">
-                                <label for="dados-mod">Modificador</label>
-                                <div class="dados-linha">
-                                    <button id="dados-mod-menos" title="Modificador menos 1">−</button>
-                                    <input id="dados-mod" type="number" min="-99" max="99" step="1" value="0" aria-label="Modificador" />
-                                    <button id="dados-mod-mais" title="Modificador mais 1">+</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div id="dados-coluna-rolar">
-                        <label id="dados-rolar-rotulo" for="dados-rolar">Rolar</label>
-                        <button id="dados-rolar" class="botao-largo" aria-label="Rolar os dados">1d20</button>
-                    </div>
-                </div>
-            </aside>
-            <!-- O CAMPO DE MENSAGEM do chat: o ÚLTIMO item da coluna, DEPOIS (embaixo) dos Dados, que ficam entre as mensagens e este campo (pedido do dono, 18/11/2026). Some na aba Bolsa. -->
+            <!-- O CAMPO DE MENSAGEM do chat: o ÚLTIMO item da coluna (os Dados saíram daqui em 08/12/2026: viraram um painel da pilha da esquerda). Some na aba Bolsa. -->
             <form id="chat-form" autocomplete="off">
                 <input id="chat-texto" type="text" placeholder="Escreva uma mensagem" aria-label="Mensagem do chat" />
                 <span id="chat-contador" title="Caracteres usados / limite">0/72</span>
@@ -705,8 +817,12 @@
             <button id="aviso-acao" type="button" hidden></button>
         </div>
 
-        <!-- Status do modo online (só aparece com ?online no endereço). Id usado no ui/statusRede.ts. -->
-        <div id="rede-status" hidden role="status" aria-live="polite"></div>
+        <!-- QUEM ESTÁ ONLINE (só no modo online): no canto inferior esquerdo, os nomes com um círculo verde, e o botão Sair (08/12/2026). Id usado no ui/statusRede.ts. -->
+        <div id="rede-status" hidden>
+            <!-- a ABA de esconder a lista (como a do acesso rápido: aparece ao passar o mouse; escondida a lista, fica colada no pé da tela) -->
+            <button id="rede-status-alternar" type="button" title="Ocultar a lista de quem está online" aria-label="Ocultar a lista de quem está online" aria-expanded="true" aria-controls="rede-status-lista"><span class="seta" aria-hidden="true">▴</span></button>
+            <div id="rede-status-lista" role="status" aria-live="polite"></div>
+        </div>
 
         <!-- Cópia do token que está sendo arrastado até a bolsa: aparece POR CIMA dela (o token de verdade é do canvas,
              que fica atrás dos painéis). Id usado no ui/bolsa.ts. -->
@@ -816,6 +932,8 @@
         </div>
         <!-- MENU DE VÁRIOS TOKENS selecionados no tabuleiro (clique direito): dano, cura e condição em área. Conteúdo criado por ui/menuGrupoMapa.ts. -->
         <div id="menu-grupo-mapa" hidden role="menu"></div>
+        <!-- O MENU DO FOCO DE LUZ (botão direito num foco que você criou; o mestre, em qualquer um): o alcance e "Apagar o foco". Montado pelo ui/menuFoco.ts. -->
+        <div id="menu-foco" hidden role="menu" aria-label="Foco de luz"></div>
         <div id="menu-doc" hidden role="menu">
             <button id="menu-doc-abrir" role="menuitem">Abrir e editar</button>
             <button id="menu-doc-duplicar" role="menuitem">Duplicar ficha</button>
@@ -995,9 +1113,11 @@
                 <div id="editor-ficha-topo">
                     <!-- O nome da ficha, só quando ela está MINIMIZADA (a barrinha mostra o nome). -->
                     <span id="editor-ficha-mini-nome"></span>
-                    <!-- Aparece só quando há mudanças não salvas (o número da versão não é mais mostrado). -->
-                    <span id="editor-ficha-nao-salvo"></span>
-                    <!-- Em cima: fixar, minimizar e fechar. -->
+                    <!-- O CAMPO DO NOME, na MESMA linha dos botões (08/12/2026, pedido do dono, para ganhar espaço: antes era uma linha só dele, embaixo da barra). -->
+                    <div id="editor-ficha-linha-nome">
+                        <input type="text" id="editor-ficha-nome" placeholder="Nome da ficha" aria-label="Nome da ficha" autocomplete="off" />
+                    </div>
+                    <!-- À direita do nome: fixar, minimizar e fechar. -->
                     <div id="editor-ficha-ferramentas">
                         <!-- FIXAR: a ficha fica à vista (até 5 fixadas ao mesmo tempo): abrir outra ficha NÃO a fecha (abre numa janela nova), o Esc a MINIMIZA em vez de fechar, e ela lembra o lugar e o tamanho (até depois de recarregar). -->
                         <button id="editor-ficha-fixar" type="button" aria-pressed="false" title="Fixar a ficha: ela não fecha ao abrir outra ficha, o Esc só a minimiza, e ela lembra o lugar e o tamanho" aria-label="Fixar a ficha"><span class="icone-svg icone-alfinete" aria-hidden="true"></span></button>
@@ -1005,19 +1125,11 @@
                         <button id="editor-ficha-x" title="Fechar a ficha (Esc)" aria-label="Fechar a ficha">✕</button>
                     </div>
                 </div>
-                <!-- Os ÍCONES dos tokens ligados à ficha (some se não há nenhum; ui/editorFicha.ts `desenharTokensDaFicha`): no canto de cima, à esquerda, GRANDES, da altura do topo
-                     até a linha do nome (o topo e o nome andam para a direita para dar lugar; editorFicha.css). -->
+                <!-- Os ÍCONES dos tokens ligados à ficha (some se não há nenhum; ui/editorFicha.ts `desenharTokensDaFicha`): no canto de cima, à esquerda, da altura da barra
+                     de cima (o nome e os botões); a barra anda para a direita para dar lugar (editorFicha.css). -->
                 <span id="editor-ficha-tokens" role="img" hidden></span>
-                <div id="editor-ficha-linha-nome">
-                    <input type="text" id="editor-ficha-nome" placeholder="Nome da ficha" aria-label="Nome da ficha" autocomplete="off" />
-                </div>
                 <!-- AVISO EM VERMELHO: a ficha é única (tem recursos) mas há VÁRIOS tokens ligados a ela. Só aparece nesse caso. -->
                 <p id="editor-ficha-aviso-unica" role="alert" hidden></p>
-                <!-- As ABAS (páginas) da ficha: até 6, todas no mesmo arquivo. Duplo clique no nome renomeia; o ✕ exclui; o "+" cria. -->
-                <div id="editor-ficha-abas">
-                    <div id="editor-ficha-abas-lista" role="tablist" aria-label="Páginas da ficha"></div>
-                    <button id="editor-ficha-aba-nova" type="button" title="Nova página" aria-label="Nova página">+</button>
-                </div>
                 <div id="editor-ficha-corpo">
                     <!-- O campo de texto tem POR CIMA uma camada só de cores (o texto do campo é transparente): variáveis, nomes e fórmulas. -->
                     <div id="editor-ficha-area">
@@ -1027,6 +1139,9 @@
                         <div id="editor-ficha-previa" hidden aria-label="Texto formatado"></div>
                         <!-- A BARRA DE ROLAGEM do texto (e da leitura): numa faixa à direita, FORA do texto (a nativa, dentro do campo, ficava com o cursor de texto). -->
                         <div id="editor-ficha-barra" hidden aria-hidden="true"><div id="editor-ficha-barra-polegar"></div></div>
+                        <!-- O AVISO da ficha ("rolada: veja no chat", "Ficha salva.", erros) é um TOAST: aparece flutuando no pé do texto e some sozinho
+                             (08/12/2026, pedido do dono: antes ficava no rodapé, ao lado dos botões). Quem mostra e esconde é `mostrarAviso` (editorFicha.ts). -->
+                        <span id="editor-ficha-aviso" role="status" aria-live="polite"></span>
                     </div>
                     <!-- A DIVISÓRIA entre o texto e o painel: arrastar muda a largura do painel; arrastada até o fim (ou clicada), ele se ESCONDE e a divisória vira uma aba visível no canto direito, que traz o painel de volta. -->
                     <div id="editor-ficha-divisoria" role="separator" aria-orientation="vertical" aria-expanded="true"><span class="divisoria-rotulo">◂ Variáveis e rolagens</span></div>
@@ -1060,12 +1175,18 @@
                     <button id="editor-ficha-recarregar">Carregar a versão atual (descarta o que você escreveu)</button>
                 </div>
                 <div id="editor-ficha-rodape">
-                    <span id="editor-ficha-aviso" aria-live="polite"></span>
+                    <!-- As ABAS (páginas) da ficha: até 6, todas no mesmo arquivo. Duplo clique no nome renomeia; o ✕ exclui; o "+" cria. No RODAPÉ, ao lado dos botões
+                         (08/12/2026, pedido do dono, para ganhar espaço: antes eram uma linha só delas, embaixo do nome). -->
+                    <div id="editor-ficha-abas">
+                        <div id="editor-ficha-abas-lista" role="tablist" aria-label="Páginas da ficha"></div>
+                        <button id="editor-ficha-aba-nova" type="button" title="Nova página" aria-label="Nova página">+</button>
+                    </div>
                     <div class="editor-imagem-botoes">
                         <!-- EDITAR / CONFIRMAR (ao lado de Fechar): na leitura diz "Editar" (abre o campo de texto); na edição diz "Confirmar" (volta à leitura, mantendo o que foi escrito: salvar é o botão Salvar). -->
                         <button id="editor-ficha-ver" type="button" aria-pressed="false" title="Confirmar: voltar à leitura (o que você escreveu continua; para gravar, use Salvar)">Confirmar</button>
                         <button id="editor-ficha-fechar">Fechar</button>
-                        <button id="editor-ficha-salvar" disabled>Salvar</button>
+                        <!-- VERDE quando há alterações para salvar (o texto "alterações não salvas" do alto saiu em 08/12/2026, pedido do dono). -->
+                        <button id="editor-ficha-salvar" disabled title="Nada para salvar (Ctrl+S)">Salvar</button>
                     </div>
                 </div>
                 <div id="editor-ficha-redimensionar" title="Arraste para aumentar ou diminuir a janela" aria-hidden="true"></div>
@@ -1138,15 +1259,26 @@
                     </ul>
                     <p class="ajuda-dica"><b>Dica:</b> acesso rápido. Clique com o <b>botão direito</b> numa rolagem e escolha <b>Adicionar ao acesso rápido</b>: ela vai para a <b>barra de acesso rápido</b>, no pé do mapa (9 espaços), para rolar sem abrir a ficha. Clique no espaço ou aperte a <b>tecla do número</b> (1 a 9) para rolar; com <b>Shift</b>, é rolagem de mestre; botão direito no espaço para mais opções (inclusive tirá-la).</p>
 
-                    <!-- VARIÁVEIS RECOMENDADAS (06/12/2026, pedido do dono): os nomes que o PRÓPRIO SISTEMA lê nas fichas. Hoje são só dois: a variável PV (STATUS_PADRAO_VARIAVEL no config.ts) e a rolagem (Iniciativa). -->
+                    <!-- VARIÁVEIS RECOMENDADAS (06/12/2026, pedido do dono): os nomes que o PRÓPRIO SISTEMA lê nas fichas: a variável PV (STATUS_PADRAO_VARIAVEL no config.ts), a rolagem (Iniciativa) e,
+                         desde 07/12/2026, a VISAO_NOTURNA (VARIAVEL_VISAO_NOTURNA no config.ts; o sistema de visão, src/visao.ts). -->
                     <h4 id="ajuda-sec-recomendadas">Variáveis recomendadas</h4>
                     <p>O jogo procura estes nomes nas fichas. Use estes nomes para tudo funcionar sozinho.</p>
                     <ul>
                         <li><b>Pontos de vida:</b> a variável <span class="trecho variavel-nome">PV</span>, escrita assim, em maiúsculas. É a base do status de vida: a barra embaixo do token, o Dano e a Cura (inclusive arrastando um número do chat até o token) mudam o valor dela. Sem ela o token não tem barra de vida, e o Dano e a Cura não têm onde agir. (PV é o nome de fábrica: o mestre pode trocá-lo na aba Status da bolsa.)</li>
                         <li><b>Iniciativa:</b> o <b>obrigatório é só o NOME</b>: uma rolagem chamada <span class="trecho rolagem-nome">(Iniciativa)</span> (maiúsculas e acentos não importam). <b>A fórmula é livre:</b> monte o cálculo como o seu sistema pede, por exemplo <span class="trecho rolagem-formula">[1d20 + MOD_DES]</span> no D&amp;D, <span class="trecho rolagem-formula">[2d6 + AGI]</span> ou <span class="trecho rolagem-formula">[1d10]</span> em outros jogos. Assim a mesa funciona com qualquer sistema. É ela que o token rola ao ser adicionado à iniciativa (modo de iniciativa rápida). Sem ela, o token entra com 0.</li>
+                        <li><b>Visão no escuro:</b> a variável <span class="trecho variavel-nome">VISAO_NOTURNA</span>, escrita assim, com o alcance em <b>metros</b> (ex.: <span class="trecho variavel-valor">18</span> = 12 casas). É o quanto o token enxerga dentro do fog (o escuro). Sem ela, o token não enxerga no escuro.</li>
                     </ul>
 <pre><span class="trecho variavel-nome">PV</span>:: <span class="trecho variavel-valor">22</span>   &lt;- os pontos de vida
-<span class="trecho rolagem-nome">(Iniciativa)</span><span class="trecho rolagem-formula">[1d20 + 2]</span>   &lt;- troque o 2 pelo seu bônus (ou por MOD_DES)</pre>
+<span class="trecho rolagem-nome">(Iniciativa)</span><span class="trecho rolagem-formula">[1d20 + 2]</span>   &lt;- troque o 2 pelo seu bônus (ou por MOD_DES)
+<span class="trecho variavel-nome">VISAO_NOTURNA</span>:: <span class="trecho variavel-valor">18</span>   &lt;- enxerga 18 m no escuro (sem a linha: não enxerga)</pre>
+                    <p class="ajuda-dica"><b>Dica:</b> visão no escuro. Onde o mestre deixou <b>fog</b>, o mapa está escuro. Um token cuja ficha tem <span class="trecho variavel-nome">VISAO_NOTURNA</span> enxerga essa distância (em <b>metros</b>, a partir da borda dele) dentro do escuro. Cada jogador vê só o que os tokens <b>dele</b> veem (os que ele é dono ou editor); o mestre vê tudo, e o que o mestre revela com o pincel do fog fica visível para todos.</p>
+                    <ul>
+                        <li>O que o jogador <b>já viu</b> fica <b>explorado</b>: o escuro ali fica transparente (ele conhece o terreno), mas ele <b>não vê quem está lá</b> agora.</li>
+                        <li>Sem a linha, o token não enxerga nada no escuro.</li>
+                        <li><b>Área visível, paredes e colunas</b> (painel <b>Visão</b>, só do mestre): as <b>paredes</b> e as <b>colunas</b> (pilares redondos ou quadrados) cortam a visão (não se vê através delas). A <b>área visível</b> é o chão pintado pelo mestre: fora dela nada é visto, e a borda corta a visão como uma parede. <b>Ctrl+Z</b> com o painel aberto desfaz a última mudança; o <b>?</b> do painel mostra as dicas.</li>
+                        <li><b>Luzes:</b> no botão direito de um token, <b>Luz ▾</b> acende uma tocha, vela ou a magia Luz: dá visão ao dono do token (e ao mestre) e apaga quando o token sai do tabuleiro. Qualquer um põe um <b>foco de luz</b> no mapa (botão direito no mapa, "Foco de luz"; o mestre também pelo painel Visão): dá visão a todos os jogadores. Quem criou o foco o arrasta pelo círculo e, no botão direito dele, muda o alcance (inclusive um valor digitado) ou o apaga. As paredes cortam as luzes.</li>
+                        <li>O mestre vê o escuro em tons: mais escuro onde ninguém esteve, mais claro onde algum jogador já passou, quase limpo onde algum jogador vê agora. <b>Resetar visão dos jogadores</b> (no painel Visão) apaga o que eles exploraram no mapa.</li>
+                    </ul>
 
                     <h4 id="ajuda-sec-cura-e-dano">Cura e dano com chaves: {cura} {dano}</h4>
                     <p>Ao arrastar o número de uma rolagem do chat até uma criatura, o jogo precisa saber se é <b>cura</b> ou <b>dano</b>. Escreva uma <b>etiqueta entre chaves</b>, colada ao colchete. Ex.: <code>[1d6]{cura}</code> ou <code>[1d6]{dano}</code>.</p>
@@ -1452,12 +1584,14 @@ Uma vez por descanso, ilumina 9 m de raio por 1 hora.
                     if (el) el.classList.add("recolhido");
                 }
                 // A PILHA de barras (ui/pilha.ts): a ordem guardada (`order` do CSS) e quais gavetas estavam abertas (sem escolha guardada: nenhuma).
-                var padraoPilha = ["ferramentas-desenho", "iniciativa", "area", "fog"]; // (a MESMA ordem de ui/pilha.ts)
+                var padraoPilha = ["ferramentas-desenho", "iniciativa", "area", "dados", "fog", "visao"]; // (a MESMA ordem de ui/pilha.ts)
                 var barrasPilha = {
                     "ferramentas-desenho": { chave: "tabuleirinho.desenho.recolhido", seta: "#desenho-alternar" },
                     area: { chave: "tabuleirinho.area.recolhida", seta: "#area-alternar" },
                     iniciativa: { chave: "tabuleirinho.iniciativa.recolhida", seta: "#iniciativa-alternar" },
                     fog: { chave: "tabuleirinho.fog.recolhido", seta: "#fog-alternar" },
+                    visao: { chave: "tabuleirinho.visao.recolhida", seta: "#visao-alternar" },
+                    dados: { chave: "tabuleirinho.dadosPainel.recolhido", seta: "#dados-alternar" }, // (08/12/2026: os Dados viraram um painel da pilha)
                 };
                 var ordemPilha = padraoPilha; // (a ordem das barras é FIXA)
                 ordemPilha.forEach(function (id, i) {
@@ -1471,6 +1605,7 @@ Uma vez por descanso, ilumina 9 m de raio por 1 hora.
                     if (!recolhida) jaAberta = true;
                     marcar(id, "recolhida", recolhida);
                     if (recolhida) marcarSeta(barrasPilha[id].seta); // (a seta ‹ quando recolhida: ver .seta no CSS)
+                    else { var icone = document.querySelector('#barra-paineis [data-painel="' + id + '"]'); if (icone) icone.classList.add("ativo"); } // (o ícone do painel aberto, já destacado)
                 });
                 // Libera os painéis escondidos até o app montar (ver o CSS "app-pronta"), mesmo se o app falhar.
                 setTimeout(function () { document.body.classList.add("app-pronta"); }, 3000);
@@ -1504,9 +1639,6 @@ Uma vez por descanso, ilumina 9 m de raio por 1 hora.
                     marcar("acesso-rapido", "recolhida", true);
                     marcarSeta("#acesso-rapido-alternar");
                 }
-                var dados = ler("tabuleirinho.dados.recolhido") !== "0";
-                marcar("dados", "recolhida", dados);
-                if (dados) marcarSeta("#dados-alternar");
             })();
         </script>
         <script type="module" src="/src/main.ts"></script>

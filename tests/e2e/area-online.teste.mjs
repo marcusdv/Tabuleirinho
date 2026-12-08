@@ -19,7 +19,7 @@ const proc = spawn(process.execPath, ["servidor/servidor.ts"], { cwd: RAIZ, env:
 let saida = "";
 proc.stdout.on("data", (x) => (saida += x));
 proc.stderr.on("data", (x) => (saida += x));
-await new Promise((res) => { const t = setInterval(() => { if (saida.includes("escutando")) { clearInterval(t); res(); } }, 30); });
+await new Promise((res) => { const t = setInterval(() => { if (/escutando|Ligado em/.test(saida)) { clearInterval(t); res(); } }, 30); });
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 function cliente(papel, apelido) {
     return new Promise((resolver) => {
@@ -101,7 +101,7 @@ try {
     await esperar(300);
     ok("11) o MESTRE apaga (e os dois recebem o aviso de apagada)", deTipo(mestre, m, "desenhos_apagados").length === 1 && deTipo(jogador, jogador.recebidos.length - 5, "desenhos_apagados").length >= 1);
 
-    // ----- a EMANAÇÃO de um TOKEN (a aura): o servidor confere, avisa os outros, copia para as peças e grava no arquivo do token
+    // ----- a EMANAÇÃO de um TOKEN (a aura): o servidor confere, avisa os outros e grava no arquivo do token (é de CADA token: as peças não copiam a do modelo, 08/12/2026)
     const mestre2 = await cliente("mestre", "Caio");
     await esperar(300);
     let m2 = mestre2.recebidos.length;
@@ -140,7 +140,8 @@ try {
     jogador.enviar({ tipo: "editar_token", id: peca.id, mudancas: { emanacao: { casas: 4, cor: 0x43a047, alfa: 0.4 } } });
     await esperar(500);
     const noMestre = deTipo(mestre, m, "token_editado").map((e) => e.token);
-    ok("20) um JOGADOR (sem nenhuma permissão) põe emanação na peça: o mestre recebe a peça e o modelo com a aura", noMestre.some((t) => t.id === peca.id && t.emanacao?.casas === 4) && noMestre.some((t) => t.id === idDoToken && t.emanacao?.casas === 4), JSON.stringify(noMestre.map((t) => [t.id, t.emanacao?.casas])));
+    // (08/12/2026, pedido do dono: a aura é SÓ da peça clicada; o modelo e as outras peças dele não ganham)
+    ok("20) um JOGADOR (sem nenhuma permissão) põe emanação na peça: o mestre recebe a PEÇA com a aura, e o modelo continua sem", noMestre.some((t) => t.id === peca.id && t.emanacao?.casas === 4) && !noMestre.some((t) => t.id === idDoToken && t.emanacao), JSON.stringify(noMestre.map((t) => [t.id, t.emanacao?.casas])));
     j = jogador.recebidos.length;
     jogador.enviar({ tipo: "editar_token", id: peca.id, mudancas: { nome: "Trocado" } });
     await esperar(400);

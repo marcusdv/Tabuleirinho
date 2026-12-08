@@ -1,14 +1,14 @@
 /* O CHAT: a coluna fixa da direita, as abas Chat/Bolsa e o aviso de mensagens não lidas. (Parte do antigo base.css: um trecho CONTÍGUO; a ORDEM importa, ver src/estilos.css.) */
 /* ===================================================================
-         CHAT: uma COLUNA fixa na borda DIREITA da tela, da altura toda (menos as folgas de 12 px). As mensagens correm de CIMA para BAIXO:
+         CHAT: uma COLUNA fixa COLADA na borda DIREITA da tela, da altura toda (sem folga desde 08/12/2026, pedido do dono, para ganhar espaço). As mensagens correm de CIMA para BAIXO:
          a mais NOVA fica EMBAIXO (como num aplicativo de conversa), o campo de digitar fica no pé da coluna e a roda do mouse rola para as antigas.
          Ele não é arrastável: as outras caixas (Desenho, Dados, Ferramentas e a bolsa) ficam à ESQUERDA dele (ver --largura-chat).
          =================================================================== */
 :root {
     --largura-chat: 320px;
     --recuo-chat: calc(
-        12px + var(--largura-chat) + 8px
-    ); /* o que as outras caixas deixam livre na direita: folga + chat + vão */
+        var(--largura-chat) + 8px
+    ); /* o que as outras caixas deixam livre na direita: chat + vão (o chat é colado na parede: sem folga antes dele) */
 }
 /* As ABAS da coluna ("Chat" e "Bolsa"), no alto: uma linha de botões; só um painel fica à vista (a classe aba-bolsa do #chat escolhe). */
 #lateral-abas {
@@ -69,7 +69,7 @@
     position: fixed;
     top: var(--topo-chat, 0px); /* COLADO na página, em cima e embaixo (pedido do dono); a pessoa pode DIMINUIR a coluna pelo canto de cima à esquerda (`--topo-chat`) */
     bottom: 0;
-    right: 12px;
+    right: 0; /* COLADO na parede direita (era 12 px até 08/12/2026) */
     z-index: 10;
     width: var(--largura-chat);
     box-sizing: border-box;
@@ -80,8 +80,9 @@
     background: rgba(34, 34, 42, 0.94);
     border: 1px solid #3a3a45;
     border-top: 0;
+    border-right: 0;
     border-bottom: 0;
-    border-radius: 0; /* encostado nas bordas de cima e de baixo: sem cantos arredondados */
+    border-radius: 0; /* encostado nas bordas de cima, de baixo e da direita: sem cantos arredondados */
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 

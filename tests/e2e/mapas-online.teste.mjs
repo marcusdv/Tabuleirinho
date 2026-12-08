@@ -23,7 +23,7 @@ const servidor = spawn(process.execPath, ["servidor/servidor.ts"], { cwd: RAIZ, 
 let saida = "";
 servidor.stdout.on("data", (d) => (saida += d));
 servidor.stderr.on("data", (d) => (saida += d));
-for (let i = 0; i < 200 && !saida.includes("escutando") && !saida.includes("já está em uso"); i++) await new Promise((r) => setTimeout(r, 50));
+for (let i = 0; i < 200 && !/escutando|Ligado em/.test(saida) && !saida.includes("já está em uso"); i++) await new Promise((r) => setTimeout(r, 50));
 const desligar = () => new Promise((r) => { servidor.once("exit", r); servidor.kill("SIGINT"); });
 
 const nav = await lancar();

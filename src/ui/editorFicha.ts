@@ -35,7 +35,7 @@
 
 import { abrirMenuDeRolagem } from "./menuRolagem";
 import { pintarDisco } from "./aparenciaToken";
-import { DURACAO_CARTAO_MS, MAX_ABAS_FICHA, MAX_ICONES_TOKENS_NA_FICHA, MAX_CARACTERES_NOME_ABA_FICHA, MAX_CARACTERES_NOME_FICHA, MAX_CARACTERES_TEXTO_FICHA, MAX_FICHAS_FIXADAS } from "../config";
+import { DURACAO_CARTAO_MS, MAX_ABAS_FICHA, MAX_ICONES_TOKENS_NA_FICHA, MAX_CARACTERES_NOME_ABA_FICHA, MAX_CARACTERES_NOME_FICHA, MAX_CARACTERES_TEXTO_FICHA, MAX_FICHAS_FIXADAS, TEMPO_TOAST_FICHA_ERRO_MS, TEMPO_TOAST_FICHA_MS } from "../config";
 import { limitar } from "../coordenadas";
 import {
     abasIguais,
@@ -91,6 +91,8 @@ export interface OpcoesEditorFicha {
     aoAjustarValor(id: number, nome: string, delta: number): void;
     /** As fichas abertas mudaram (abriu, trocou ou fechou uma janela): a lista dos ids das que estão abertas agora. A bolsa usa isto para destacar o nome delas. */
     aoMudarAbertas(ids: number[]): void;
+    /** Tentou FECHAR (✕ ou "Fechar") uma ficha FIXADA: ela não fecha; quem chama mostra o aviso na tela (pedido do dono, 08/12/2026). */
+    avisar(texto: string): void;
 }
 
 /** O que cada JANELA recebe: tudo o que o editor recebe, menos o aviso das fichas abertas (quem junta as janelas é o gerente). */
@@ -184,7 +186,6 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
     const campoTexto = pegar<HTMLTextAreaElement>("editor-ficha-texto");
     const avisoUnica = pegar("editor-ficha-aviso-unica"); // o aviso VERMELHO: ficha única com vários tokens ligados
     const fileiraDeTokens = pegar("editor-ficha-tokens"); // os ÍCONES dos tokens ligados a esta ficha, à esquerda do nome (some se não há nenhum)
-    const rotuloNaoSalvo = pegar("editor-ficha-nao-salvo"); // "alterações não salvas" (só aparece quando há; a versão da ficha não é mais mostrada no alto)
     const aviso = pegar("editor-ficha-aviso");
     const caixaConflito = pegar("editor-ficha-conflito");
     const textoConflito = pegar("editor-ficha-conflito-texto");
@@ -501,20 +502,34 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
 
     function atualizarTela(): void {
         if (!base) return;
-        rotuloNaoSalvo.textContent = sujo() ? "alterações não salvas" : "";
         painel.dataset.versao = String(base.versao); // (não aparece na tela: só serve para os testes conferirem em que versão o editor está)
         botaoNovaAba.disabled = rascunho.length >= MAX_ABAS_FICHA;
         botaoNovaAba.title = rascunho.length >= MAX_ABAS_FICHA ? `Limite de ${MAX_ABAS_FICHA} páginas` : "Nova página";
         botaoSalvar.disabled = !sujo() || salvando || maisNova !== null || excluida;
         botaoSalvar.textContent = salvando ? "Salvando…" : "Salvar";
+        // Há alterações? O botão Salvar fica VERDE (css: :not(:disabled)) e a dica diz isso (o texto "alterações não salvas" do alto saiu em 08/12/2026, pedido do dono).
+        botaoSalvar.title = sujo() ? "Há alterações não salvas: salvar a ficha (Ctrl+S)" : "Nada para salvar (Ctrl+S)";
         caixaConflito.hidden = maisNova === null && !excluida;
         botaoRecarregar.hidden = excluida; // (uma ficha excluída não tem "versão atual" para carregar)
     }
 
+    /**
+     * O AVISO da ficha é um TOAST (08/12/2026, pedido do dono): aparece flutuando no pé da área de texto e SOME SOZINHO depois de alguns segundos
+     * (`TEMPO_TOAST_FICHA_MS`; erros ficam `TEMPO_TOAST_FICHA_ERRO_MS`). Um aviso novo troca o texto e recomeça a contagem; um texto VAZIO esconde na hora.
+     * Quem mostra/esconde é o atributo `data-visivel` (o CSS faz a animação). O texto CONTINUA no elemento depois de sumir (os testes o leem).
+     */
+    let relogioDoAviso: number | undefined;
     function mostrarAviso(texto: string, ehErro = false): void {
+        window.clearTimeout(relogioDoAviso);
         aviso.textContent = texto;
         if (ehErro) aviso.dataset.erro = "";
         else delete aviso.dataset.erro;
+        if (texto === "") {
+            delete aviso.dataset.visivel;
+            return;
+        }
+        aviso.dataset.visivel = "";
+        relogioDoAviso = window.setTimeout(() => delete aviso.dataset.visivel, ehErro ? TEMPO_TOAST_FICHA_ERRO_MS : TEMPO_TOAST_FICHA_MS);
     }
 
     // --- O painel lateral: variáveis e rolagens que o texto define (tudo entra por textContent, nunca como HTML) ---
@@ -1597,7 +1612,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         fixada = valor;
         painel.classList.toggle("fixada", valor);
         botaoFixar.setAttribute("aria-pressed", String(valor));
-        botaoX.title = valor ? "Minimizar a ficha (ela está fixada: para fechar de verdade, solte-a clicando no alfinete)" : "Fechar a ficha (Esc)";
+        botaoX.title = valor ? "A ficha está fixada e não fecha: para fechar, solte-a clicando no alfinete" : "Fechar a ficha (Esc)";
         // (O botão é só o ALFINETE desenhado, desde 06/12/2026: fixada, ele fica cheio de dourado; quem diz o estado é o aria-pressed, o title e o aria-label.)
         botaoFixar.setAttribute("aria-label", valor ? "Soltar a ficha (está fixada)" : "Fixar a ficha");
         botaoFixar.title = valor
@@ -1780,9 +1795,11 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
     botaoSalvar.addEventListener("click", () => salvar(true));
     // O ✕ do alto e o botão Fechar fazem o mesmo que o Esc: fecham a ficha (com a pergunta, se há alterações não salvas). EXCETO numa ficha FIXADA: ali só MINIMIZAM (ela nunca fecha sem antes ser solta,
     // clicando em "Fixada"; o botão de fixar continua à vista na barrinha).
+    // O ✕ e o "Fechar" de uma ficha FIXADA não fecham nem minimizam: só AVISAM por quê (pedido do dono, 08/12/2026; antes minimizavam sem dizer nada). Para
+    // minimizar há o botão –; para fechar, solte-a no alfinete. (No celular não há fixar: o ✕ fecha de verdade.)
     const pedirFechar = (): void => {
-        if (fixada && !telaPequena.matches) definirMinimizada(true);
-        else void fechar(); // (no celular não há fixar nem barrinha: o ✕ fecha de verdade)
+        if (fixada && !telaPequena.matches) opcoes.avisar(`A ficha "${campoNome.value.trim() || "sem nome"}" está FIXADA e não pode ser fechada. Para fechar, solte-a no alfinete.`);
+        else void fechar();
     };
     botaoFechar.addEventListener("click", pedirFechar);
     botaoX.addEventListener("click", pedirFechar);
@@ -1831,11 +1848,11 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
                 mostrarPrevia(false, false);
                 if (!semFoco) campoTexto.focus();
             } else if (semFoco) {
-                mostrarPrevia(token ? true : temFormatacao(), false); // (restaurando uma fixada ao carregar a página: não rouba o foco de quem está usando o jogo)
+                mostrarPrevia(true, false); // (restaurando uma fixada ao carregar a página: não rouba o foco de quem está usando o jogo)
             } else {
                 // Aberta por um TOKEN (duplo clique): SEMPRE na leitura (pedido do dono), mesmo sem formatação: a pessoa quer consultar/rolar, não editar. Para editar: duplo clique
-                // no texto ou o botão "Editar". Aberta pela lista da bolsa: no modo que o texto pede.
-                mostrarPrevia(token ? true : temFormatacao(), false);
+                // no texto ou o botão "Editar". Pela lista da bolsa TAMBÉM na leitura (08/12/2026, pedido do dono: sem formatação ela abria editando).
+                mostrarPrevia(true, false);
                 painel.focus({ preventScroll: true });
                 window.setTimeout(() => {
                     if (!janela.hidden && !janela.contains(document.activeElement)) painel.focus({ preventScroll: true }); // (o navegador ainda pode mover o foco para o fundo com o fim do clique)

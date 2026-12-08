@@ -16,7 +16,7 @@
 @import "./css/notas.css" layer(componentes);
 @import "./css/fontesNotas.css" layer(componentes); /* as FONTES das notas (@font-face de public/fontes/; só as notas as usam) */
 @import "./css/acessoRapido.css" layer(componentes); /* a BARRA DE ACESSO RÁPIDO (rolagens nas teclas 1 a 9), no pé do mapa */ /* A aba NOTAS da coluna (lista, leitura com o papel do tipo, edição). */
-@import "./css/dados.css" layer(componentes); /* O painel de DADOS (no pé da coluna) e o comportamento da coluna em janelas estreitas e no celular. */
+@import "./css/dados.css" layer(componentes); /* O painel de DADOS (na pilha da esquerda) e o comportamento da coluna em janelas estreitas e no celular. */
 @import "./css/chatMensagens.css" layer(componentes); /* As MENSAGENS do chat: cartões de rolagem (dados e ficha), peças em forma de dado, lista e campo de enviar. */
 @import "./css/canto.css" layer(componentes); /* O canto inferior direito (calibragem) e o conteúdo criado pelo app. */
 @import "./css/bolsa.css" layer(componentes); /* A BOLSA: cabeçalho, tamanhos, fichinhas dos tokens, o disco e a prévia. */
@@ -43,6 +43,7 @@
 @import "./css/iniciativa.css" layer(componentes); /* a 3ª gaveta da pilha: a ordem de combate */
 @import "./css/iconesSvg.css" layer(componentes); /* os ícones SVG do dono (pincel e borracha), pintados com a cor do botão */
 @import "./css/fog.css" layer(componentes); /* o painel do Fog (só do mestre) */
+@import "./css/painelVisao.css" layer(componentes); /* o painel Visão: paredes e área visível (só do mestre) */
 @import "./css/area.css" layer(componentes); /* o painel de ÁREA (cone, linha, esfera, cubo, emanação) */
 @import "./css/transparencia.css" layer(componentes); /* o controle de transparência (a grade do mapa usa o deslizante) */
 @import "./css/seletorDeCor.css" layer(componentes); /* o seletor de cor próprio, com a transparência dentro da caixa */

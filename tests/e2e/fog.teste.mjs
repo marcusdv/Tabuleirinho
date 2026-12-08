@@ -14,25 +14,27 @@ p.on("pageerror", (e) => erros.push(String(e)));
 await abrirPagina(p);
 await recolherDados(p);
 const fog = () => p.evaluate(() => { const f = window.__tabuleirinho.estado.fog; return { ativo: f.ativo, tem: !!f.mascara, colunas: f.mascara?.colunas, linhas: f.mascara?.linhas }; });
-// Sem o botão "Cobrir tudo" (o checkbox "Fog neste mapa" já tira e põe o fog), o teste volta tudo ao coberto pelo estado da página (só para preparar o cenário).
+// Para preparar cenários, o teste volta tudo ao coberto pelo estado da página (o botão "Resetar fog" é testado à parte, no passo 6).
 const cobrirTudo = async () => { await p.evaluate(() => { const m = window.__tabuleirinho.estado.fog.mascara; m.bits.fill(0xff); }); await p.waitForTimeout(100); };
-// Ligar/desligar o "Fog neste mapa" pede confirmação: o helper clica na caixinha e confirma.
-const alternarFog = async () => { await p.click("#fog-ativo"); await p.waitForTimeout(250); await p.click("#confirmar-ok"); await p.waitForTimeout(250); };
+// Ativar, resetar e remover o fog pedem confirmação: o helper clica no botão (#fog-ativar, #fog-resetar ou #fog-remover) e confirma.
+const clicarEConfirmar = async (id) => { await p.click(id); await p.waitForTimeout(250); await p.click("#confirmar-ok"); await p.waitForTimeout(250); };
 const coberto = (col, row) => p.evaluate(([c, r]) => { const m = window.__tabuleirinho.estado.fog.mascara; if (!m) return null; const sub = 8; const i = Math.floor(r * sub) * m.colunas * sub + Math.floor(c * sub); return (m.bits[i >> 3] & (1 << (i & 7))) !== 0; }, [col, row]);
 
-ok("1a) o painel 'Fog' existe na pilha da esquerda (a 3ª barra, depois de Desenho e Área; a pilha tem 4)", (await p.locator("#fog .cabecalho h1").textContent()) === "Fog" && (await p.locator("#pilha .caixa-pilha").count()) === 4 && (await p.locator("#fog").evaluate((e) => e.style.order)) === "2");
+ok("1a) o painel 'Fog' existe na pilha da esquerda (a 3ª barra, depois de Desenho e Área; a pilha tem 5, com a Visão)", (await p.locator("#fog .cabecalho h1").textContent()) === "Fog" && (await p.locator("#pilha .caixa-pilha").count()) === 5 && (await p.locator("#fog").evaluate((e) => e.style.order)) === "3");
 ok("1b) começa sem fog", !(await fog()).ativo);
-await p.click("#fog .cabecalho");
+await p.click(`#barra-paineis [data-painel="fog"]`); // (abre pelo ÍCONE do topo, 08/12/2026)
 await p.waitForTimeout(450);
 ok("1c) o pincel só funciona com o fog ligado (os botões começam desabilitados)", await p.locator('#fog-botoes button[data-fog="revelar"]').isDisabled());
 
-await p.click("#fog-ativo");
+ok("1c2) desligado, só aparece 'Ativar fog' (Resetar e Remover escondidos)", (await p.locator("#fog-ativar").isVisible()) && !(await p.locator("#fog-resetar").isVisible()) && !(await p.locator("#fog-remover").isVisible()));
+await p.click("#fog-ativar");
 await p.waitForTimeout(300);
-ok("1d) ligar o fog PEDE CONFIRMAÇÃO (e cancelar deixa o fog desligado e a caixinha desmarcada)", (await p.locator("#confirmar-titulo").textContent()) === "Ligar o fog neste mapa?");
+ok("1d) ativar o fog PEDE CONFIRMAÇÃO", (await p.locator("#confirmar-titulo").textContent()) === "Ativar o fog neste mapa?");
 await p.click("#confirmar-cancelar");
 await p.waitForTimeout(300);
-ok("1e) cancelar mantém o fog desligado", !(await fog()).ativo && !(await p.locator("#fog-ativo").isChecked()));
-await alternarFog();
+ok("1e) cancelar mantém o fog desligado (e o 'Ativar fog' continua lá)", !(await fog()).ativo && (await p.locator("#fog-ativar").isVisible()));
+await clicarEConfirmar("#fog-ativar");
+ok("1f) ligado, aparecem 'Resetar fog' e 'Remover fog' (e o 'Ativar' some)", !(await p.locator("#fog-ativar").isVisible()) && (await p.locator("#fog-resetar").isVisible()) && (await p.locator("#fog-remover").isVisible()));
 const f = await fog();
 ok("2a) ligar 'Fog neste mapa' cria a máscara do tamanho do tabuleiro (18×10), toda COBERTA", f.ativo && f.colunas === 18 && f.linhas === 10 && (await coberto(5, 5)) === true && (await coberto(1, 1)) === true, JSON.stringify(f));
 ok("2b) os botões do pincel passam a valer", !(await p.locator('#fog-botoes button[data-fog="revelar"]').isDisabled()));
@@ -82,24 +84,10 @@ await p.waitForTimeout(300);
 ok("4h) o pincel redondo NÃO revela o mesmo canto", (await coberto(6.3, 6.3)) === true);
 
 ok("4m0) a PRÉVIA do pincel existe no painel e mostra o tamanho (1 × 1 depois do 'pronto' de 0,5; aqui, o formato e as casas)", (await p.locator("#fog-previa svg").count()) === 1 && /casas/.test(await p.locator("#fog-previa-texto").innerText()));
-// largura × altura independentes
-await p.click('#fog-alinhamento button[data-alinhamento="livre"]');
-await p.click("#fog-proporcional");
-await p.click('#fog-tamanhos button[data-raio="1"]');
-await p.fill("#fog-altura", posicao(4));
-ok("4m) sem 'Proporcional', largura e altura são independentes (1 × 4)", (await p.locator("#fog-raio-valor").innerText()) === "1" && (await p.locator("#fog-altura-valor").innerText()) === "4");
-await p.click("#fog-altura-mais");
-ok("4n) o + da altura só mexe na altura (4 → 5, um passo da escala)", (await p.locator("#fog-altura-valor").innerText()) === "5" && (await p.locator("#fog-raio-valor").innerText()) === "1");
-await p.click('#fog-formas button[data-forma="quadrado"]');
-await cobrirTudo();
-// (clicar no pincel que já está ligado o DESLIGA: só clica se o Revelar não estiver selecionado)
-if ((await p.locator('#fog-botoes button[data-fog="revelar"]').getAttribute("aria-pressed")) !== "true") await p.click('#fog-botoes button[data-fog="revelar"]');
-const h = casa(13, 5);
-await p.mouse.click(h.x, h.y);
-await p.waitForTimeout(300);
-ok("4o) um pincel 1 × 4,5 revela uma faixa ALTA e estreita", (await coberto(13.5, 8.2)) === false && (await coberto(13.5, 1.8)) === false && (await coberto(15.2, 5.5)) === true);
-await p.click("#fog-proporcional");
-ok("4p) religar 'Proporcional' iguala a altura à largura", (await p.locator("#fog-altura-valor").innerText()) === "1");
+// O pincel é sempre PROPORCIONAL (08/12/2026): sem o deslizante vertical da altura e sem o botão "Proporcional"; só 4 tamanhos prontos.
+ok("4m) sem deslizante de altura nem 'Proporcional'; 4 tamanhos prontos", (await p.locator("#fog-altura").count()) === 0 && (await p.locator("#fog-proporcional").count()) === 0 && (await p.locator("#fog-tamanhos button").count()) === 4);
+await p.fill("#fog-raio", posicao(4));
+ok("4n) o deslizante muda largura E altura juntas (4 × 4)", (await p.locator("#fog-raio-valor").innerText()) === "4" && (await p.locator("#fog-altura-valor").innerText()) === "4");
 
 // modo "Área": arrastar uma caixa
 await cobrirTudo();
@@ -118,13 +106,8 @@ for (let i = 1; i <= 8; i++) await p.mouse.move(a1.x - 20 + ((a2.x - a1.x) * i) 
 await p.mouse.up();
 await p.waitForTimeout(300);
 ok("4q3) na Área com CÍRCULO, o centro da caixa é revelado e o canto dela continua coberto", (await coberto(4.19, 3.19)) === false && (await coberto(2.4, 2.4)) === true);
-await cobrirTudo();
-await p.click('#fog-formas button[data-forma="triangulo"]');
-await p.mouse.move(a1.x - 20, a1.y - 20); await p.mouse.down();
-for (let i = 1; i <= 8; i++) await p.mouse.move(a1.x - 20 + ((a2.x - a1.x) * i) / 8, a1.y - 20 + ((a2.y - a1.y) * i) / 8);
-await p.mouse.up();
-await p.waitForTimeout(300);
-ok("4q4) na Área com TRIÂNGULO, a base é larga e o topo estreito (o canto de cima fica coberto)", (await coberto(2.6, 4.0)) === false && (await coberto(2.6, 2.4)) === true);
+// (4q4, o triângulo: saiu, o fog ficou só com círculo e quadrado, pedido do dono, 07/12/2026)
+ok("4q4) o fog não oferece mais o formato triângulo", (await p.locator('#fog-formas button[data-forma="triangulo"]').count()) === 0);
 await p.click('#fog-alinhamento button[data-alinhamento="livre"]');
 
 // sem pincel escolhido, clicar num modo (Livre/Por casa/Área) liga o Revelar
@@ -138,7 +121,7 @@ await p.click('#fog-alinhamento button[data-alinhamento="livre"]');
 ok("4i) o padrão é 'Livre'", (await p.locator('#fog-alinhamento button[aria-pressed="true"]').getAttribute("data-alinhamento")) === "livre");
 await cobrirTudo();
 await p.click('#fog-alinhamento button[data-alinhamento="casa"]');
-ok("4j) por casa, os botões de formato continuam valendo (círculo, quadrado e triângulo)", !(await p.locator('#fog-formas button[data-forma="triangulo"]').isDisabled()) && !(await p.locator('#fog-formas button[data-forma="circulo"]').isDisabled()));
+ok("4j) por casa, os botões de formato continuam valendo (círculo e quadrado)", !(await p.locator('#fog-formas button[data-forma="quadrado"]').isDisabled()) && !(await p.locator('#fog-formas button[data-forma="circulo"]').isDisabled()));
 await p.click('#fog-formas button[data-forma="quadrado"]');
 await p.click('#fog-tamanhos button[data-raio="0.5"]');
 const t = casa(10, 6);
@@ -148,7 +131,7 @@ ok("4k) por casa, um clique revela a casa INTEIRA (10, 6) e só ela", (await cob
 // por casa com CÍRCULO: a caixa é de casas inteiras (2 × 2) e o círculo fica dentro dela (o canto da caixa continua coberto)
 await cobrirTudo();
 await p.click('#fog-formas button[data-forma="circulo"]');
-await p.click('#fog-tamanhos button[data-raio="1"]'); // (raio 1 = 2 × 2 casas)
+await p.fill("#fog-raio", posicao(1)); // (raio 1 = 2 × 2 casas; não é mais um tamanho pronto)
 const c2 = casa(10, 6);
 await p.mouse.click(c2.x + 32, c2.y + 32); // (no canto entre as casas 10-11 × 6-7)
 await p.waitForTimeout(300);
@@ -161,10 +144,14 @@ await p.waitForTimeout(150);
 ok("5a) Esc volta a 'Mover' (o pincel desliga)", (await p.locator('#fog-botoes button[aria-pressed="true"]').count()) === 0);
 // a camada
 const camadaVisivel = () => p.evaluate(() => window.__tabuleirinho.fogVisivel?.() ?? null);
-await alternarFog();
-ok("6a) desligar o fog o remove (a máscara some)", !(await fog()).ativo && !(await fog()).tem);
-await alternarFog();
-ok("6b) ligar de novo põe um fog NOVO, todo coberto", (await fog()).ativo && (await coberto(1, 1)) === true && (await coberto(9.5, 4.5)) === true);
+// RESETAR: revela um pedaço pelo estado e confere que o botão cobre tudo de novo (o fog continua ligado).
+await p.evaluate(() => { window.__tabuleirinho.estado.fog.mascara.bits.fill(0); });
+await clicarEConfirmar("#fog-resetar");
+ok("6a) 'Resetar fog' cobre o mapa inteiro de novo (e o fog continua ligado)", (await fog()).ativo && (await coberto(1, 1)) === true && (await coberto(9.5, 4.5)) === true);
+await clicarEConfirmar("#fog-remover");
+ok("6b) 'Remover fog' o desliga (a máscara some) e o 'Ativar fog' volta", !(await fog()).ativo && !(await fog()).tem && (await p.locator("#fog-ativar").isVisible()));
+await clicarEConfirmar("#fog-ativar");
+ok("6c) ativar de novo põe um fog NOVO, todo coberto", (await fog()).ativo && (await coberto(1, 1)) === true && (await coberto(9.5, 4.5)) === true);
 
 // o jogador não vê o painel
 await p.evaluate(() => document.body.classList.add("jogador"));

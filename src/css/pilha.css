@@ -5,7 +5,10 @@
          Uma gaveta aberta por vez. A ordem das barras é o `order` de cada uma (o ui/pilha.ts o define; é FIXA, não se arrasta mais a ordem).
          =================================================================== */
 :root {
-    --largura-barra: 156px;
+    --largura-barra: 172px; /* (08/12/2026: + 10%, pedido do dono; era 156) */
+    /* A PILHA INTEIRA (caixas, botões, textos e espaços) desenhada em escala (pedido do dono, 07/12/2026: as caixas de ferramentas menores). É um `zoom` só no #pilha,
+       então as medidas daqui continuam as de sempre; quem calcula a largura OCUPADA na tela multiplica por esta escala (ex.: a barra de acesso rápido). */
+    --escala-pilha: 0.95; /* (08/12/2026: + 10%, pedido do dono; era 0,86. 07/12/2026: 0,8 ficou pequeno demais) */
 }
 #pilha {
     position: fixed;
@@ -16,6 +19,7 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+    zoom: var(--escala-pilha);
 }
 /* O zoom rápido: uma mini-barra fixa no topo da pilha, com o visual das barras. */
 #zoom-rapido {
@@ -37,28 +41,47 @@
 #zoom-rapido span {
     font-size: 13px;
 }
-/* O acesso rápido (régua, lápis, borracha): a mesma mini-barra do zoom, logo abaixo dele; a ferramenta LIGADA fica destacada. */
+/* O TOPO (08/12/2026, pedido do dono): à direita do zoom, fora da coluna (posição em relação à pilha), DUAS mini-barras lado a lado: os ÍCONES DOS PAINÉIS e o
+   ACESSO RÁPIDO às ferramentas (ponteiro, régua, lápis, borracha; antes ficava embaixo do zoom). As duas com o mesmo visual do zoom e os mesmos botões. */
+#barra-topo {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 8px);
+    display: flex;
+    gap: 8px;
+}
+#barra-paineis,
 #atalhos-rapidos {
     box-sizing: border-box;
     height: 40px;
-    padding: 0 8px;
+    padding: 0 6px;
     gap: 4px;
-    justify-content: space-between;
     background: rgba(34, 34, 42, 0.94);
     border: 1px solid #3a3a45;
     border-radius: 10px;
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
     user-select: none;
 }
+#barra-paineis button,
 #atalhos-rapidos button {
-    flex: 1;
-    height: 28px;
-    font-size: 15px;
+    width: 34px;
+    height: 30px;
     padding: 0;
 }
+/* O DESENHO do ícone MAIOR dentro de um botão pequeno (pedido do dono, 08/12/2026: "diminua o quadrado e aumente o ícone dentro dele"). O tamanho vai DIRETO no
+   ícone: a regra `.controle span` (fonte de 14 px) o encolhia, e o ícone mede 1,15 × a fonte. */
+#barra-paineis .icone-svg,
+#atalhos-rapidos .icone-svg {
+    flex: none;
+    width: 24px;
+    height: 24px;
+}
+/* O painel aberto e a ferramenta LIGADA ficam destacados (cinza claro). */
+#barra-paineis button.ativo,
 #atalhos-rapidos button.ativo {
     border-color: #9a9aab;
     background: #454556;
+    color: #ffffff;
 }
 .caixa-pilha {
     position: relative; /* a gaveta (.conteudo) é posicionada em relação à barra */
@@ -79,12 +102,18 @@
    A altura é limitada pelo espaço da tela e o conteúdo rola por dentro. */
 .caixa-pilha > .conteudo {
     box-sizing: border-box;
-    max-height: calc(100vh - 220px);
+    max-height: var(--altura-gaveta, calc(100vh - 220px)); /* (o ui/pilha.ts mede o espaço até o pé da tela; sem a medida ainda, o valor antigo) */
     margin: 0;
     padding: 0 0 10px;
     overflow-y: auto;
+    scrollbar-width: thin; /* (só aparece quando o conteúdo não cabe) */
+    scrollbar-color: #4a4a58 transparent;
 }
 .caixa-pilha.recolhida > .conteudo {
+    display: none;
+}
+/* Com os ÍCONES do topo (08/12/2026), o painel FECHADO nem aparece na coluna: só o aberto, com o cabeçalho (título e o botão de fechar). */
+.caixa-pilha.recolhida {
     display: none;
 }
 /* O cabeçalho de cada barra abre e fecha a gaveta (a ordem das barras é fixa: não dá mais para arrastá-las). */
@@ -114,7 +143,7 @@
     position: fixed;
     left: 12px;
     bottom: 100px; /* (acima da barra de acesso rápido e da aba de ocultar dela) */
-    z-index: 40; /* (06/12/2026: era 30. Acima da BOLSONA aberta (35), onde se exclui um mapa: o "Desfazer" precisa aparecer por cima dela; abaixo das janelas de ficha (50) e da caixa de confirmar (60)) */
+    z-index: 58; /* (08/12/2026: era 40. Acima das JANELAS DE FICHA (50 a 55), das instruções (56) e da telinha do tipo (57): o aviso "ficha fixada não fecha" precisa aparecer por cima delas; abaixo do menu das abas da ficha (59) e da caixa de confirmar (60). Antes, 06/12: acima da BOLSONA, 35) */
     display: flex;
     align-items: center;
     gap: 14px;
@@ -173,24 +202,21 @@
     transform: translate(-50%, -60%) rotate(var(--giro));
     transition: transform 260ms cubic-bezier(0.4, 0, 0.2, 1);
 }
-/* Dados: o cabeçalho "DADOS" fica EM CIMA e o conteúdo aparece EMBAIXO dele (a coluna cresce para cima, mas o conteúdo abre para baixo do cabeçalho). Aberta ▾ (aponta para o conteúdo); recolhida ‹ (aponta para a própria barra). */
-#dados-alternar .seta {
-    --giro: 45deg;
-}
-#dados-alternar.recolhido .seta {
-    --giro: 135deg;
-}
 /* Os botões da pilha da esquerda: a gaveta abre para BAIXO. Aberta ▾ (aponta para o conteúdo); recolhida ‹ (aponta para a própria barra). */
 #desenho-alternar .seta,
 #area-alternar .seta,
 #iniciativa-alternar .seta,
-#fog-alternar .seta {
+#fog-alternar .seta,
+#visao-alternar .seta,
+#dados-alternar .seta {
     --giro: 45deg;
 }
 #desenho-alternar.recolhido .seta,
 #area-alternar.recolhido .seta,
 #iniciativa-alternar.recolhido .seta,
-#fog-alternar.recolhido .seta {
+#fog-alternar.recolhido .seta,
+#visao-alternar.recolhido .seta,
+#dados-alternar.recolhido .seta {
     --giro: 135deg;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -200,7 +226,9 @@
 }
 #area-alternar,
 #iniciativa-alternar,
-#fog-alternar {
+#fog-alternar,
+#visao-alternar,
+#dados-alternar {
     width: 26px;
     height: 26px;
     border: 1px solid #4a4a58;
@@ -213,7 +241,9 @@
 }
 #area-alternar:hover,
 #iniciativa-alternar:hover,
-#fog-alternar:hover {
+#fog-alternar:hover,
+#visao-alternar:hover,
+#dados-alternar:hover {
     background: #3b3b49;
 }
 

@@ -164,12 +164,6 @@
     background: #2f2f3a;
     cursor: pointer;
 }
-#area-dica {
-    font-size: 11px;
-    line-height: 1.35;
-    color: #9a9aa8;
-    text-align: center;
-}
 #area-limpar {
     margin: 0;
     border-color: #7a3a3a;

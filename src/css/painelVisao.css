@@ -1,0 +1,203 @@
+/* O PAINEL VISÃO (só do mestre; sistema de visão, 07/12/2026): área visível, paredes, colunas, desfazer e "Resetar visão dos jogadores".
+   As medidas copiam as do painel do Fog (css/fog.css): botões cinza, linhas de botões em grade, tamanho com − e +. */
+
+/* (A barra de rolagem escondida saiu, 07/12/2026: numa tela baixa o fim do painel ficava escondido sem aviso. Agora a gaveta vai até o pé da tela e, se não couber,
+   mostra a barra fina de todas as gavetas da pilha, ver css/pilha.css.) */
+#visao .conteudo {
+    gap: 12px;
+    overflow-x: hidden; /* (sem rolagem LATERAL, pedido do dono, 08/12/2026; a de cima a baixo continua) */
+}
+#visao section,
+#visao .visao-grupo {
+    display: flex;
+    flex-direction: column;
+    gap: 8px; /* (08/12/2026: era 4; "está tudo colado", pedido do dono) */
+    /* (o respiro e a borda existem sempre, transparentes, para o destaque abaixo não empurrar nada. Sem margem negativa: ela fazia a ROLAGEM LATERAL, 08/12/2026) */
+    padding: 8px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+/* Os GRUPOS que abrem e fecham (pedido do dono, 08/12/2026): o título é o botão, com uma setinha (▸ fechado, ▾ aberto). */
+#visao .visao-grupo {
+    border-color: #3a3a48;
+}
+#visao .visao-grupo > summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+#visao .visao-grupo > summary::-webkit-details-marker {
+    display: none;
+}
+#visao .visao-grupo > summary::before {
+    content: "▸";
+    color: #9a9aab;
+    font-size: 11px;
+}
+#visao .visao-grupo[open] > summary::before {
+    content: "▾";
+}
+#visao .visao-grupo > summary h2 {
+    margin: 0;
+}
+#visao .visao-grupo[open] > summary {
+    margin-bottom: 4px;
+}
+/* Os botões LIMPAR ficam num bloco à parte, um pouco afastados das ferramentas (08/12/2026). */
+#visao-limpar-area,
+#visao-limpar-luzes,
+#visao-limpar-paredes {
+    margin-top: 6px;
+}
+/* O GRUPO DA FERRAMENTA EM USO fica em destaque (pedido do dono, 08/12/2026): Área visível, Paredes e colunas ou Luzes. Cinza claro (nada dourado). */
+#visao .visao-grupo.em-uso {
+    background: rgb(255 255 255 / 0.1);
+    border-color: rgb(255 255 255 / 0.35);
+}
+#visao .conteudo h2 {
+    margin: 0 0 2px;
+}
+#visao .botao-largo {
+    margin: 0;
+    min-width: 0;
+    padding-inline: 0;
+    justify-content: center;
+    white-space: nowrap;
+}
+
+/* As linhas de botões: 2 ou 3 lado a lado, do mesmo tamanho. */
+.visao-linha {
+    display: grid;
+    gap: 6px; /* (08/12/2026: era 4) */
+}
+.visao-1 {
+    grid-template-columns: 1fr;
+}
+.visao-2 {
+    grid-template-columns: repeat(2, 1fr);
+}
+/* Os 4 ÍCONES de Paredes e colunas (Parede, Porta, Janela, Coluna; 08/12/2026), lado a lado. */
+.visao-4 {
+    grid-template-columns: repeat(4, 1fr);
+}
+.visao-4 .botao-largo {
+    display: flex;
+    align-items: center;
+    height: 32px; /* (08/12/2026, pedido do dono: o QUADRADO menor e o ícone maior dentro dele) */
+}
+.visao-4 .icone-svg {
+    width: 26px; /* (08/12/2026: os ÍCONES em si maiores, pedido do dono; eram 18, depois 21) */
+    height: 26px;
+}
+.visao-3 {
+    grid-template-columns: repeat(3, 1fr);
+    font-size: 11px;
+}
+
+/* O topo: Desfazer, Refazer e o "?" das dicas. */
+.visao-topo {
+    display: grid;
+    grid-template-columns: 1fr 1fr 30px;
+    gap: 4px;
+    margin-top: 2px;
+}
+#visao-ajuda {
+    font-weight: 700;
+}
+#visao-ajuda[aria-expanded="true"] {
+    border-color: #9a9aab;
+    color: #ffffff;
+}
+#visao-dicas {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid #3a3a48;
+    border-radius: 6px;
+    background: #23232d;
+    color: #9a9aab;
+    font-size: 11px;
+    line-height: 1.45;
+}
+#visao-dicas p {
+    margin: 0;
+}
+#visao-dicas b {
+    color: #d8d8e2;
+}
+
+/* Formato (círculo e quadrado) numa linha e tamanho (− valor +) na de baixo (a coluna da pilha é estreita). */
+.visao-forma-tamanho {
+    grid-template-columns: 1fr;
+}
+.visao-formas {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+}
+.visao-formas .botao-largo {
+    display: flex;
+    align-items: center;
+    height: 28px;
+}
+.visao-formas .icone-svg {
+    width: 16px;
+    height: 16px;
+}
+.visao-tamanho {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.visao-tamanho button {
+    width: 26px;
+    height: 26px;
+    flex: none;
+    padding: 0;
+    border: 1px solid #3a3a48;
+    border-radius: 6px;
+    background: #23232d;
+    color: #e6e6ee;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+.visao-tamanho button:hover {
+    border-color: #6a6a7a;
+}
+.visao-tamanho button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+.visao-tamanho-valor {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+    color: #e8e8f0;
+    font-size: 12px;
+    white-space: nowrap;
+}
+#visao-limpar-area,
+#visao-limpar-luzes,
+#visao-limpar-paredes,
+#visao-limpar-colunas,
+#visao-resetar {
+    width: 100%;
+}
+#visao-desfazer,
+#visao-refazer,
+#visao [data-visao$="apagar"] {
+    display: flex;
+    align-items: center;
+}
+#visao-desfazer .icone-svg,
+#visao-refazer .icone-svg,
+#visao [data-visao$="apagar"] .icone-svg {
+    width: 19px; /* (08/12/2026: era 16) */
+    height: 19px;
+}

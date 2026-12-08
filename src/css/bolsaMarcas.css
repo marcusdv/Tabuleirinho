@@ -93,7 +93,7 @@
 #mapas-tabuleiro {
     position: fixed;
     top: 64px;
-    right: calc(var(--largura-chat, 320px) + 28px);
+    right: calc(var(--largura-chat, 320px) + 16px); /* (o chat é colado na parede: largura dele + o vão; era + 28 px com a folga de 12 px antiga) */
     z-index: 40;
     width: 300px;
     max-height: calc(100vh - 90px);

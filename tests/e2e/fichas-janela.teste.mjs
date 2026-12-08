@@ -65,7 +65,9 @@ ok("4e) a barra de dados continua visível e à mão", dado);
 await escolherAba(p, "bolsa"); // (daqui em diante o teste usa a lista de fichas da bolsa)
 
 // ================= arrastar pela barra do título
-const titulo = await caixa("#editor-ficha-nao-salvo");
+// A ALÇA: o vão entre o campo do nome e os botões da barra de cima (o texto "alterações não salvas", que servia de alça, saiu em 08/12/2026). x + 10 cai 4 px antes dos botões.
+const alcaDoTopo = async () => { const f = await caixa("#editor-ficha-ferramentas"); return { x: f.x - 14, y: f.y, width: 8, height: f.height }; };
+const titulo = await alcaDoTopo();
 const antes = await caixa("#editor-ficha-painel");
 await p.mouse.move(titulo.x + 10, titulo.y + titulo.height / 2);
 await p.mouse.down();
@@ -81,16 +83,16 @@ await p.mouse.move(salvar.x + 5, salvar.y + 5); await p.mouse.down(); await p.mo
 const p1 = await caixa("#editor-ficha-painel");
 ok("5c) só a BARRA DO TÍTULO arrasta (puxar por um botão não move a janela)", Math.abs(p1.x - p0.x) < 1 && Math.abs(p1.y - p0.y) < 1);
 // limites
-const t2 = await caixa("#editor-ficha-nao-salvo");
+const t2 = await alcaDoTopo();
 await p.mouse.move(t2.x + 10, t2.y + 8); await p.mouse.down(); await p.mouse.move(-3000, -3000, { steps: 6 }); await p.mouse.up();
 const cantoSE = await caixa("#editor-ficha-painel");
 ok("6a) arrastar para além do canto superior esquerdo: a janela para na borda (y >= 0) e sobra um pedaço (>= 80 px) para puxar de volta", cantoSE.y >= 0 && cantoSE.x + cantoSE.width >= 80 - 0.5, JSON.stringify(cantoSE));
-const t3 = await caixa("#editor-ficha-nao-salvo");
+const t3 = await alcaDoTopo();
 await p.mouse.move(Math.max(t3.x + 10, 30), t3.y + 8); // (a janela pode estar quase toda fora da tela: agarra pela parte que sobrou) await p.mouse.down(); await p.mouse.move(9000, 9000, { steps: 6 }); await p.mouse.up();
 const fundo = await caixa("#editor-ficha-painel");
 ok("6b) arrastar para além do canto inferior direito: a barra do título continua à vista", fundo.x <= 1400 - 80 + 0.5 && fundo.y <= 800 - 44 + 0.5, JSON.stringify(fundo));
 // reposicionar bem e lembrar
-const t4 = await caixa("#editor-ficha-nao-salvo");
+const t4 = await alcaDoTopo();
 const pegaX = Math.max(t4.x + 10, 30); await p.mouse.move(pegaX, t4.y + 8); await p.mouse.down(); await p.mouse.move(300 + (pegaX - t4.x), 60, { steps: 6 }); await p.mouse.up();
 const marcada = await caixa("#editor-ficha-painel");
 await p.focus("#editor-ficha-texto");

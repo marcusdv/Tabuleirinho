@@ -8,14 +8,14 @@
 // =====================================================================
 
 import { Container, Graphics, Sprite, Texture, type PointData } from "pixi.js";
-import { TAMANHO_CASA } from "../config";
+import { ALFA_ESCURO_EXPLORADO, ALFA_FOG_MESTRE, ALFA_FOG_MESTRE_EXPLORADO, ALFA_FOG_MESTRE_VISTO, ESCALA_SOMBRA_LISA, MARGEM_DA_BORDA_DA_LUZ, MAX_PIXELS_SOMBRA_LISA, TAMANHO_CASA } from "../config";
 import { estado } from "../estado";
 import { casasDaForma, contornoDasCasas, pintarTraco, RAIO_MAX_FOG, RAIO_MIN_FOG, SUB_FOG, type FormaDeFog, type MascaraDeFog, type TracoDeFog } from "../fog";
 import type { Camera } from "./camera";
+import { escalaDaSuavizacao, suavizarAlfa } from "./suavizarFog";
 import type { FerramentaDeArrasto } from "./ferramenta";
 
 const COR_DO_FOG = [11, 11, 18]; // (quase preto, levemente azulado)
-const ALPHA_PARA_O_MESTRE = 0.55;
 const MS_ENTRE_LOTES = 80; // as pinceladas são mandadas ao servidor em lotes, a cada tanto
 
 export interface OpcoesFog {
@@ -54,6 +54,7 @@ export function criarFog(camera: Camera, opcoes: OpcoesFog): FogDoTabuleiro {
     camera.mundo.addChild(anel);
 
     let canvas: HTMLCanvasElement | null = null;
+    let canvasDaLuz: HTMLCanvasElement | null = null; // (onde os polígonos de visão são pintados: ver luzDosPoligonos)
     let textura: Texture | null = null;
     let pedidoDeDesenho = 0;
     let modo: "cobrir" | "revelar" | null = null;
@@ -69,7 +70,7 @@ export function criarFog(camera: Camera, opcoes: OpcoesFog): FogDoTabuleiro {
     let lote: TracoDeFog[] = [];
     let temporizador: number | undefined;
 
-    /** Desenha a máscara toda no canvas (um pontinho por pixel) e atualiza a textura. */
+    /** Desenha a máscara toda no canvas (ampliada e com a borda alisada: tabuleiro/suavizarFog.ts) e atualiza a textura. */
     function desenhar(): void {
         pedidoDeDesenho = 0;
         const { ativo, mascara } = estado.fog;
@@ -77,33 +78,107 @@ export function criarFog(camera: Camera, opcoes: OpcoesFog): FogDoTabuleiro {
         if (!ativo || !mascara) return;
         const w = mascara.colunas * SUB_FOG;
         const h = mascara.linhas * SUB_FOG;
-        if (!canvas || canvas.width !== w || canvas.height !== h) {
+        // SOMBRAS LISAS (08/12/2026): a imagem é AMPLIADA `escala` vezes e a borda alisada (0 = mapa enorme demais: um pontinho por pixel, como antes).
+        const escala = escalaDaSuavizacao(w, h, ESCALA_SOMBRA_LISA, MAX_PIXELS_SOMBRA_LISA);
+        const W = escala > 0 ? w * escala : w;
+        const H = escala > 0 ? h * escala : h;
+        if (!canvas || canvas.width !== W || canvas.height !== H) {
             canvas = document.createElement("canvas");
-            canvas.width = w;
-            canvas.height = h;
+            canvas.width = W;
+            canvas.height = H;
             textura?.destroy(true);
             textura = Texture.from(canvas);
             imagem.texture = textura;
         }
         const contexto = canvas.getContext("2d");
         if (!contexto) return;
-        const dados = contexto.createImageData(w, h);
-        const px = dados.data;
+        const alfas = new Uint8Array(w * h); // (a transparência de cada pontinho; a cor é sempre COR_DO_FOG)
         const bits = mascara.bits;
+        // A VISÃO NO ESCURO do jogador (sistema de visão, 07/12/2026): sob o fog, onde ele VÊ agora fica limpo; onde JÁ VIU, um véu escuro transparente (ALFA_ESCURO_EXPLORADO);
+        // no resto, preto. O mestre não tem visão (vê tudo, com o fog translúcido). A visão só vale se é deste mesmo tabuleiro (o mesmo tamanho do fog).
+        const v = estado.visaoNoEscuro;
+        const visao = !estado.mestre && v && v.colunas === mascara.colunas && v.linhas === mascara.linhas ? v : null;
+        const alfaExplorado = Math.round(255 * ALFA_ESCURO_EXPLORADO);
+        // Os FILTROS DO MESTRE (07/12/2026): o mestre vê o fog translúcido, mais claro onde os jogadores já estiveram e mais claro ainda onde eles veem agora.
+        const vj = estado.visaoDosJogadores;
+        const filtros = estado.mestre && vj && vj.colunas === mascara.colunas && vj.linhas === mascara.linhas ? vj : null;
+        const alfaMestre = Math.round(255 * ALFA_FOG_MESTRE);
+        const alfaMestreExplorado = Math.round(255 * ALFA_FOG_MESTRE_EXPLORADO);
+        const alfaMestreVisto = Math.round(255 * ALFA_FOG_MESTRE_VISTO);
+        // A LUZ COM BORDA RETA (pedido do dono, 08/12/2026): com os POLÍGONOS de visão (vêm do servidor), o que se vê AGORA não sai da grade de pontinhos (que faria uma
+        // escadinha), e sim dos polígonos, recortados por cima no fim. Na grade, o que se vê agora conta como "já explorado". Sem polígonos, a grade decide, como antes.
+        const poligonos = (visao ? visao.poligonos : filtros?.poligonos) ?? [];
+        const comPoligonos = poligonos.length > 0;
         for (let i = 0; i < w * h; i++) {
-            if ((bits[i >> 3] & (1 << (i & 7))) !== 0) {
-                const k = i * 4;
-                px[k] = COR_DO_FOG[0];
-                px[k + 1] = COR_DO_FOG[1];
-                px[k + 2] = COR_DO_FOG[2];
-                px[k + 3] = 255;
+            const byte = i >> 3;
+            const bit = 1 << (i & 7);
+            if ((bits[byte] & bit) === 0) continue; // (revelado pelo mestre: limpo para todos)
+            let alfa = estado.mestre ? alfaMestre : 255;
+            if (filtros) {
+                if (!comPoligonos && (filtros.mascara.bits[byte] & bit) !== 0) alfa = alfaMestreVisto; // (algum jogador vê aqui agora)
+                else if ((filtros.explorado.bits[byte] & bit) !== 0) alfa = alfaMestreExplorado; // (algum jogador já esteve aqui)
             }
+            if (visao) {
+                if (!comPoligonos && (visao.mascara.bits[byte] & bit) !== 0) continue; // (os tokens dele veem aqui agora)
+                if ((visao.explorado.bits[byte] & bit) !== 0) alfa = alfaExplorado; // (já viu: conhece o terreno)
+            }
+            alfas[i] = alfa;
+        }
+        const final = escala > 0 ? suavizarAlfa(alfas, w, h, escala) : alfas;
+        if (comPoligonos) {
+            // O RECORTE DA LUZ: os polígonos pintados num canvas à parte (linhas retas, com a borda suave do próprio navegador). Onde há luz, o escuro some (jogador) ou
+            // fica no tom de "os jogadores veem aqui" (mestre).
+            const luz = luzDosPoligonos(poligonos, W, H, SUB_FOG * Math.max(1, escala));
+            for (let i = 0; i < final.length; i++) {
+                const l = luz[i * 4 + 3];
+                if (l === 0 || final[i] === 0) continue;
+                if (visao) final[i] = Math.round((final[i] * (255 - l)) / 255);
+                else if (final[i] > alfaMestreVisto) final[i] = Math.round(final[i] - ((final[i] - alfaMestreVisto) * l) / 255);
+            }
+        }
+        const dados = contexto.createImageData(W, H);
+        const px = dados.data;
+        for (let i = 0; i < final.length; i++) {
+            if (final[i] === 0) continue;
+            const k = i * 4;
+            px[k] = COR_DO_FOG[0];
+            px[k + 1] = COR_DO_FOG[1];
+            px[k + 2] = COR_DO_FOG[2];
+            px[k + 3] = final[i];
         }
         contexto.putImageData(dados, 0, 0);
         textura?.source.update();
         imagem.width = mascara.colunas * TAMANHO_CASA;
         imagem.height = mascara.linhas * TAMANHO_CASA;
-        imagem.alpha = estado.mestre ? ALPHA_PARA_O_MESTRE : 1;
+        imagem.alpha = 1; // (a transparência do mestre agora vai em cada pontinho: ALFA_FOG_MESTRE e os filtros)
+    }
+    /**
+     * Os POLÍGONOS DE VISÃO (em casas) pintados num canvas de W × H (`pixelsPorCasa` pixels por casa), ALARGADOS `MARGEM_DA_BORDA_DA_LUZ` (um traço em volta): a
+     * margem cobre a pequena ondulação do "já explorado" bem na beira da luz. Devolve os pixels (RGBA; vale o A).
+     */
+    function luzDosPoligonos(poligonos: readonly number[][], W: number, H: number, pixelsPorCasa: number): Uint8ClampedArray {
+        if (!canvasDaLuz || canvasDaLuz.width !== W || canvasDaLuz.height !== H) {
+            canvasDaLuz = document.createElement("canvas");
+            canvasDaLuz.width = W;
+            canvasDaLuz.height = H;
+        }
+        const c = canvasDaLuz.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.clearRect(0, 0, W, H);
+        c.setTransform(pixelsPorCasa, 0, 0, pixelsPorCasa, 0, 0); // (a partir daqui, as medidas são em CASAS)
+        c.fillStyle = "#fff";
+        c.strokeStyle = "#fff";
+        c.lineWidth = 2 * MARGEM_DA_BORDA_DA_LUZ;
+        c.lineJoin = "round";
+        for (const p of poligonos) {
+            c.beginPath();
+            c.moveTo(p[0], p[1]);
+            for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]);
+            c.closePath();
+            c.fill();
+            c.stroke();
+        }
+        return c.getImageData(0, 0, W, H).data;
     }
     /** Várias pinceladas seguidas pedem UM redesenho (no próximo quadro). */
     function pedirDesenho(): void {

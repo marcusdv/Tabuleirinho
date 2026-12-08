@@ -692,48 +692,70 @@ export function criarTokens(
             }
 
             // Um token que esta pessoa não pode usar (não é dele nem foi liberado) não se arrasta nem abre ficha: só dá para olhar. (O servidor recusa de qualquer jeito.)
-            if (!podeUsarToken(token)) return;
-
-            // DUPLO CLIQUE: o segundo aperto no MESMO token, logo depois e sem o mouse ter andado, abre a ficha (e não começa um arrasto).
-            const agora = performance.now();
-            const ehDuplo =
-                ultimoAperto.id === token.id && agora - ultimoAperto.t <= MS_DUPLO_CLIQUE && Math.hypot(evento.global.x - ultimoAperto.x, evento.global.y - ultimoAperto.y) <= PX_DUPLO_CLIQUE;
-            ultimoAperto = ehDuplo ? { id: -1, t: 0, x: 0, y: 0 } : { id: token.id, t: agora, x: evento.global.x, y: evento.global.y };
-            if (ehDuplo) {
-                opcoes.aoDuploClique(token);
+            // MAS (pedido do dono, 07/12/2026): se um token DELA estiver POR BAIXO, no mesmo ponto, o clique PASSA para ele. Antes, um token de jogador que ficava embaixo de
+            // um monstro (de outra pessoa) não podia mais ser pego: o PixiJS entrega o clique só ao token de cima.
+            if (!podeUsarToken(token)) {
+                const debaixo = tokenUsavelEm(evento.global);
+                const viewDebaixo = debaixo ? views.get(debaixo.id) : undefined;
+                if (debaixo && viewDebaixo) apertarToken(debaixo, viewDebaixo, evento);
                 return;
             }
-
-            if (!selecionadosIds.has(token.id)) selecionarSo(token.id);
-
-            // --- INÍCIO DO ARRASTO ---
-            opcoes.aoIniciarArrasto();
-            arrastando = { token, view };
-            grupo = [];
-            if (selecionadosIds.size > 1) {
-                for (const id of selecionadosIds) {
-                    const outro = buscarToken(id);
-                    const v = views.get(id);
-                    if (id !== token.id && outro && v && naCenaAtual(outro)) grupo.push({ token: outro, view: v, dx: v.raiz.x - raiz.x, dy: v.raiz.y - raiz.y });
-                }
-            }
-            for (const m of grupo) mundo.addChild(m.view.raiz); // (todos passam por cima dos outros enquanto andam)
-            // O ponteiro de AGORA. `ultimoPonto` só era atualizado quando o mouse SE MOVIA durante o arrasto; um clique sem mover (ou um duplo clique) usava a posição VELHA do arrasto
-            // anterior. Depois de clicar num token da bolsa, essa posição estava em cima da bolsa: ao clicar num token do tabuleiro, `soltar` achava que ele tinha sido solto na bolsa e o REMOVIA.
-            ultimoPonto = { x: evento.global.x, y: evento.global.y };
-
-            const ponto = camera.telaParaMundo(evento.global);
-            deslocamentoX = raiz.x - ponto.x;
-            deslocamentoY = raiz.y - ponto.y;
-
-            // Re-adicionar ao container move o token para o topo da ordem de desenho,
-            // assim ele passa por cima dos outros tokens enquanto arrasta.
-            mundo.addChild(raiz);
-            raiz.cursor = "grabbing";
-
-            // O destaque assume o tamanho do token e já começa na casa atual dele.
-            grade.mostrarDestaque(token.size, token.col, token.row);
+            apertarToken(token, view, evento);
         });
+    }
+    /** O token MAIS DE CIMA, no ponto da tela, que esta pessoa pode usar (o mesmo critério de `tokenEm`: os menores ficam por cima). null = nenhum. */
+    function tokenUsavelEm(ponto: PointData): Token | null {
+        const noMundo = camera.telaParaMundo(ponto);
+        let achado: Token | null = null;
+        for (const [id, v] of views) {
+            const t = buscarToken(id);
+            if (!t || !naCenaAtual(t) || !v.raiz.visible || !podeUsarToken(t)) continue;
+            if (Math.hypot(noMundo.x - v.raiz.x, noMundo.y - v.raiz.y) > raioDoToken(t.size)) continue;
+            if (!achado || t.size < achado.size || (t.size === achado.size && t.id > achado.id)) achado = t;
+        }
+        return achado;
+    }
+    /** O botão esquerdo apertou um token que a pessoa PODE usar: duplo clique abre a ficha; senão começa o arrasto (dele ou da seleção inteira). */
+    function apertarToken(token: Token, view: ViewToken, evento: FederatedPointerEvent): void {
+        // DUPLO CLIQUE: o segundo aperto no MESMO token, logo depois e sem o mouse ter andado, abre a ficha (e não começa um arrasto).
+        const agora = performance.now();
+        const ehDuplo =
+            ultimoAperto.id === token.id && agora - ultimoAperto.t <= MS_DUPLO_CLIQUE && Math.hypot(evento.global.x - ultimoAperto.x, evento.global.y - ultimoAperto.y) <= PX_DUPLO_CLIQUE;
+        ultimoAperto = ehDuplo ? { id: -1, t: 0, x: 0, y: 0 } : { id: token.id, t: agora, x: evento.global.x, y: evento.global.y };
+        if (ehDuplo) {
+            opcoes.aoDuploClique(token);
+            return;
+        }
+
+        if (!selecionadosIds.has(token.id)) selecionarSo(token.id);
+
+        // --- INÍCIO DO ARRASTO ---
+        opcoes.aoIniciarArrasto();
+        arrastando = { token, view };
+        grupo = [];
+        if (selecionadosIds.size > 1) {
+            for (const id of selecionadosIds) {
+                const outro = buscarToken(id);
+                const v = views.get(id);
+                if (id !== token.id && outro && v && naCenaAtual(outro)) grupo.push({ token: outro, view: v, dx: v.raiz.x - view.raiz.x, dy: v.raiz.y - view.raiz.y });
+            }
+        }
+        for (const m of grupo) mundo.addChild(m.view.raiz); // (todos passam por cima dos outros enquanto andam)
+        // O ponteiro de AGORA. `ultimoPonto` só era atualizado quando o mouse SE MOVIA durante o arrasto; um clique sem mover (ou um duplo clique) usava a posição VELHA do arrasto
+        // anterior. Depois de clicar num token da bolsa, essa posição estava em cima da bolsa: ao clicar num token do tabuleiro, `soltar` achava que ele tinha sido solto na bolsa e o REMOVIA.
+        ultimoPonto = { x: evento.global.x, y: evento.global.y };
+
+        const ponto = camera.telaParaMundo(evento.global);
+        deslocamentoX = view.raiz.x - ponto.x;
+        deslocamentoY = view.raiz.y - ponto.y;
+
+        // Re-adicionar ao container move o token para o topo da ordem de desenho,
+        // assim ele passa por cima dos outros tokens enquanto arrasta.
+        mundo.addChild(view.raiz);
+        view.raiz.cursor = "grabbing";
+
+        // O destaque assume o tamanho do token e já começa na casa atual dele.
+        grade.mostrarDestaque(token.size, token.col, token.row);
     }
     /** Apaga o desenho de UM token (o token já deve ter saído do estado, ou ser recriado em seguida). */
     function destruirView(id: number): void {

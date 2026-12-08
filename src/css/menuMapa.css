@@ -111,3 +111,33 @@
 .menu-mapa-extras button {
     white-space: nowrap;
 }
+/* O "Outro" do submenu do FOCO DE LUZ: o campo em metros, a unidade e o Ok, numa linha (08/12/2026). */
+.menu-mapa-luz-outro {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px;
+}
+.menu-mapa-luz-outro input {
+    flex: 1;
+    min-width: 0;
+    width: 70px;
+    height: 26px;
+    box-sizing: border-box;
+    padding: 0 6px;
+    border: 1px solid #4a4a58;
+    border-radius: 6px;
+    background: #1c1c24;
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+}
+.menu-mapa-luz-outro span {
+    color: #9a9aab;
+    font-size: 12px;
+}
+#menu-mapa .menu-mapa-luz-outro button {
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid #4a4a58;
+}

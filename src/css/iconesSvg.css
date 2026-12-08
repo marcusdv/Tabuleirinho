@@ -60,6 +60,10 @@
     -webkit-mask-image: url("/images/svgs/linha.svg");
     mask-image: url("/images/svgs/linha.svg");
 }
+.icone-porta {
+    -webkit-mask-image: url("/images/svgs/porta.svg");
+    mask-image: url("/images/svgs/porta.svg");
+}
 .icone-emanacao {
     -webkit-mask-image: url("/images/svgs/emanacao.svg");
     mask-image: url("/images/svgs/emanacao.svg");
@@ -67,4 +71,56 @@
 .icone-ping {
     -webkit-mask-image: var(--icone); /* (o caminho vem do ui/iconePing.ts, um por tipo de ping) */
     mask-image: var(--icone);
+}
+.icone-desfazer {
+    -webkit-mask-image: url("/images/svgs/desfazer.svg");
+    mask-image: url("/images/svgs/desfazer.svg");
+}
+.icone-refazer {
+    -webkit-mask-image: url("/images/svgs/refazer.svg");
+    mask-image: url("/images/svgs/refazer.svg");
+}
+
+/* Os ÍCONES DOS PAINÉIS (a barra do topo, ao lado do zoom; pedido do dono, 08/12/2026): arquivos do dono em public/images/svgs/ferramentas/. */
+.icone-painel-desenho {
+    -webkit-mask-image: url("/images/svgs/ferramentas/desenho.svg");
+    mask-image: url("/images/svgs/ferramentas/desenho.svg");
+}
+.icone-painel-iniciativa {
+    -webkit-mask-image: url("/images/svgs/ferramentas/iniciativa.svg");
+    mask-image: url("/images/svgs/ferramentas/iniciativa.svg");
+}
+.icone-painel-area {
+    -webkit-mask-image: url("/images/svgs/ferramentas/area.svg");
+    mask-image: url("/images/svgs/ferramentas/area.svg");
+}
+.icone-painel-fog {
+    -webkit-mask-image: url("/images/svgs/ferramentas/fog.svg");
+    mask-image: url("/images/svgs/ferramentas/fog.svg");
+}
+.icone-painel-visao {
+    -webkit-mask-image: url("/images/svgs/ferramentas/visao.svg");
+    mask-image: url("/images/svgs/ferramentas/visao.svg");
+}
+/* Os ÍCONES das ferramentas de PAREDES E COLUNAS do painel Visão (08/12/2026; arquivos do dono em public/images/svgs/ferramentas/). */
+.icone-visao-parede {
+    -webkit-mask-image: url("/images/svgs/ferramentas/parede.svg");
+    mask-image: url("/images/svgs/ferramentas/parede.svg");
+}
+.icone-visao-porta {
+    -webkit-mask-image: url("/images/svgs/ferramentas/porta.svg");
+    mask-image: url("/images/svgs/ferramentas/porta.svg");
+}
+.icone-visao-janela {
+    -webkit-mask-image: url("/images/svgs/ferramentas/janela.svg");
+    mask-image: url("/images/svgs/ferramentas/janela.svg");
+}
+.icone-visao-coluna {
+    -webkit-mask-image: url("/images/svgs/ferramentas/coluna.svg");
+    mask-image: url("/images/svgs/ferramentas/coluna.svg");
+}
+.icone-painel-dados {
+    /* (08/12/2026: um d20 desenhado pelo Claude; o dono pode trocar o arquivo) */
+    -webkit-mask-image: url("/images/svgs/ferramentas/dados.svg");
+    mask-image: url("/images/svgs/ferramentas/dados.svg");
 }

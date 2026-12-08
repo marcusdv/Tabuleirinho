@@ -5,6 +5,7 @@
 }
 @media (max-width: 700px) {
     :root {
+        --escala-pilha: 1; /* (no celular a pilha fica no tamanho normal: os botões já são pequenos para o dedo) */
         --altura-barra-celular: 52px;
     }
     #barra-celular {
@@ -63,6 +64,39 @@
         bottom: calc(var(--altura-barra-celular) + 8px);
         overflow-y: auto;
         z-index: 45;
+    }
+    /* QUEM ESTÁ ONLINE: no celular, o pé da tela é da barra de navegação; a lista vai para o canto de CIMA, à esquerda. */
+    #rede-status {
+        top: 8px;
+        bottom: auto;
+        left: 8px;
+    }
+    /* (em cima, a aba fica EMBAIXO da lista e a seta aponta para cima; oculta, a lista some e a aba encosta no topo da tela) */
+    #rede-status-alternar {
+        top: 100%;
+        bottom: auto;
+        border: 1px solid #3a3a45;
+        border-top: none;
+        border-radius: 0 0 8px 8px;
+    }
+    #rede-status-alternar .seta {
+        --giro: -135deg;
+    }
+    #rede-status-alternar.recolhido .seta {
+        --giro: 45deg;
+    }
+    #rede-status.recolhida {
+        top: 0;
+        bottom: auto;
+    }
+    /* (no celular, os ícones dos painéis e o acesso rápido às ferramentas entram NA coluna, logo abaixo do zoom, um embaixo do outro: ao lado dela sairiam da tela) */
+    #barra-topo {
+        position: static;
+        flex-direction: column;
+    }
+    #barra-paineis,
+    #atalhos-rapidos {
+        justify-content: space-between;
     }
     /* A barra de ACESSO RÁPIDO: a largura toda, logo acima da barra de baixo, com espaços menores (9 de 34 px cabem em 360 px). Só na vista do mapa. */
     #acesso-rapido {

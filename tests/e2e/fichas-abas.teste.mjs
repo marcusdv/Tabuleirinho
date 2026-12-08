@@ -76,7 +76,7 @@ await p.locator("#editor-ficha-abas-lista .aba-ficha-nome").nth(1).dblclick();
 await p.fill(".aba-ficha-campo", "Ações");
 await p.keyboard.press("Enter");
 ok("B8) Enter confirma o novo nome ('Ações') e a ficha continua aberta", (await nomesAbas()).join() === "Página 1,Ações" && (await p.locator("#editor-ficha").isVisible()));
-ok("B9) renomear conta como alteração não salva", /alterações não salvas/.test(await p.locator("#editor-ficha-nao-salvo").textContent()) && !(await p.isDisabled("#editor-ficha-salvar")));
+ok("B9) renomear conta como alteração não salva (o Salvar habilita)", !(await p.isDisabled("#editor-ficha-salvar")));
 
 // ----- salvar: UM documento com as duas abas
 await p.locator("#editor-ficha-texto").focus();
@@ -84,7 +84,7 @@ await p.keyboard.press("Control+s");
 await p.waitForTimeout(150);
 const salva = await fichaNaMesa();
 ok("B10) salvar guarda as DUAS abas no mesmo documento (versão 2)", salva.versao === 2 && salva.abas.length === 2 && salva.abas[1].nome === "Ações" && salva.abas[1].texto === "(Dano)[1d8 + MOD]" && salva.abas[0].texto.startsWith("FOR:: 16"), JSON.stringify(salva));
-ok("B11) continua na aba que estava aberta (Ações, a que foi renomeada) e sem alterações pendentes", (await abaAtiva()) === "Ações" && !/não salvas/.test(await p.locator("#editor-ficha-nao-salvo").textContent()));
+ok("B11) continua na aba que estava aberta (Ações, a que foi renomeada) e sem alterações pendentes", (await abaAtiva()) === "Ações" && (await p.isDisabled("#editor-ficha-salvar")));
 
 // ----- rolar na Página 2 (usa o MOD escrito na Página 1)
 await p.locator("#editor-ficha-abas-lista .aba-ficha-nome").nth(1).click();

@@ -10,6 +10,8 @@ export const CHAVE_FILTROS_OCULTOS = "tabuleirinho.bolsa.filtrosOcultos"; // "1"
 export const CHAVE_CRIAR_TOKEN_OCULTO = "tabuleirinho.bolsa.criarTokenOculto"; // "1" = a coluna "Criar token" da bolsona escondida pelo botão "+ Criar token" (os tokens tomam a largura toda)
 export const CHAVE_INICIATIVA_RECOLHIDA = "tabuleirinho.iniciativa.recolhida"; // "1" = a gaveta da Iniciativa está recolhida
 export const CHAVE_FOG_RECOLHIDO = "tabuleirinho.fog.recolhido"; // "1" = a gaveta do Fog está recolhida
+export const MARGEM_GAVETA_PILHA = 16; // (px da tela) o espaço que a gaveta aberta da pilha deixa até o pé da tela (o resto do conteúdo rola por dentro)
+export const CHAVE_VISAO_RECOLHIDA = "tabuleirinho.visao.recolhida"; // "1" = a gaveta da Visão (paredes e área visível) está recolhida
 /**
  * A ESCALA do tamanho do pincel do Fog (pedido do dono, 18/11/2026): os deslizantes de largura e altura andam por ESTA lista, e não de forma linear: os tamanhos pequenos (que mais se
  * usam) ficam juntos e bem espaçados no começo, e no fim ela salta bastante. Cada valor é a METADE do lado, em casas (0,5 = 1 casa de lado). Precisa estar em ordem crescente, ter
@@ -52,7 +54,7 @@ export const CHAVE_ORDEM_FICHAS = "tabuleirinho.bolsa.ordem.fichas"; // idem na 
 export const CHAVE_STATUS_AJUDA = "tabuleirinho.status.ajuda.v2"; // "1" = a pessoa deixou à MOSTRA as instruções dos status (o "?"); sem escolha guardada: OCULTAS (pedido do dono; a chave é nova de propósito: a escolha antiga, de quando o padrão era à mostra, não vale mais)
 export const CHAVE_ABA_LATERAL = "tabuleirinho.lateral.aba"; // "chat" ou "bolsa": a aba da coluna da direita (sem escolha guardada: "bolsa"; o index.html repete a regra)
 export const CHAVE_COLUNA_MINIMIZADA = "tabuleirinho.lateral.minimizada"; // "1" = a coluna da direita (chat e bolsa) está minimizada: só sobra a linha das abas (sem escolha guardada: aberta)
-export const CHAVE_DADOS_RECOLHIDO = "tabuleirinho.dados.recolhido"; // "1" = a barra de dados está recolhida, "0" = aberta (sem valor: abre, salvo em janela baixa)
+export const CHAVE_DADOS_RECOLHIDO = "tabuleirinho.dadosPainel.recolhido"; // "1" = o PAINEL de dados (pilha da esquerda) está fechado. (08/12/2026: chave NOVA; a antiga, da barra em cima do chat, guardava "0" para quase todos e abriria o painel sozinho)
 // (O index.html repete estas chaves num script que roda ANTES da primeira pintura: se mudar uma aqui, mude lá também.)
 
 // --- Tabuleiro ---
@@ -88,6 +90,70 @@ export const MAPA_INICIAL: string | null = "/images/maps/caverna.png";
 
 // --- Régua ---
 export const METROS_POR_CASA = 1.5; // cada casa do tabuleiro vale 1,5 m (5 pés do livro)
+// --- VISÃO NO ESCURO (etapa 1 do sistema de visão, 07/12/2026; ver src/visao.ts) ---
+// A ficha diz o alcance da visão no escuro numa VARIÁVEL, em METROS: `VISAO_NOTURNA:: 18` (18 m = 12 casas). Sem a linha, o token não enxerga no escuro.
+export const VARIAVEL_VISAO_NOTURNA = "VISAO_NOTURNA";
+export const MAX_VISAO_NOTURNA_METROS = 120; // (um valor maior na ficha vale este; protege a conta do servidor)
+// O ESCURO para o jogador (o fog): onde nunca viu, preto (opaco); onde JÁ VIU (explorado) mas não vê agora, um véu escuro TRANSPARENTE: ele conhece o terreno, mas não vê quem está lá.
+export const ALFA_ESCURO_EXPLORADO = 0.72; // (08/12/2026, pedido do dono: um pouco mais escuro; antes 0,6)
+// SOMBRAS LISAS (08/12/2026, pedido do dono): o escuro do fog e da visão é desenhado AMPLIADO (até esta escala) e com a borda alisada (tabuleiro/suavizarFog.ts).
+// Um mapa enorme, cuja imagem ampliada passaria de MAX_PIXELS_SOMBRA_LISA, fica com o desenho antigo (rápido, mas "quadrado").
+export const ESCALA_SOMBRA_LISA = 4;
+export const MARGEM_DA_BORDA_DA_LUZ = 0.1; // (em casas) quanto o polígono de visão é alargado no desenho (cobre a ondulação do "já explorado" na beira da luz)
+export const MAX_PIXELS_SOMBRA_LISA = 3_000_000; // (~10 ms num mapa de 25 × 25 casas, ~25 ms num de 50 × 50 com 4 vezes; um de 100 × 100 é ampliado só 2 vezes)
+// O FOG PARA O MESTRE (filtros do mestre, 07/12/2026): ele vê tudo, com o fog translúcido, em CAMADAS. Quanto menor, mais claro:
+// (Pedido do dono, 07/12/2026: primeiro os tons estavam próximos demais e foram afastados (0,78 / 0,42 / 0,08); depois o fog ficou escuro demais e voltou ao 0,55 de antes,
+// com os outros dois degraus mais claros para continuarem bem separados.)
+export const ALFA_FOG_MESTRE = 0.55; // onde nenhum jogador esteve (o fog de sempre do mestre)
+export const ALFA_FOG_MESTRE_EXPLORADO = 0.27; // onde algum jogador JÁ ESTEVE (explorado), mas ninguém vê agora
+export const ALFA_FOG_MESTRE_VISTO = 0.04; // o que algum jogador VÊ AGORA (com os tokens dele que enxergam no escuro): quase limpo
+// PAREDES E ÁREA VISÍVEL (sistema de visão, etapas 3 e 4, 07/12/2026): o mestre desenha paredes e pinta a área visível no painel "Visão". Limites (o servidor confere):
+export const MAX_PAREDES_POR_MAPA = 3000;
+export const MAX_COLUNAS_POR_MAPA = 1000; // as COLUNAS (pilares que bloqueiam a visão)
+// LUZES (sistema de visão, etapa 2, 07/12/2026): a luz de um TOKEN (temporária, pelo botão direito: dá visão ao dono e ao mestre) e as luzes do MAPA (só o mestre põe: dão visão a todos).
+// O alcance é em METROS, contado do centro da luz (no token, da borda dele, como a visão no escuro). Sem luz forte e penumbra separadas: o alcance é o total (tocha: 6 m + 6 m = 12 m).
+export const MAX_LUZES_POR_MAPA = 300;
+export const MAX_METROS_DE_LUZ = 60;
+export const LUZES_DO_TOKEN: readonly { metros: number; nome: string }[] = [
+    { metros: 3, nome: "Vela" },
+    { metros: 6, nome: "Pequena" },
+    { metros: 9, nome: "Média" },
+    { metros: 12, nome: "Tocha / magia Luz" },
+    { metros: 18, nome: "Lanterna" },
+    { metros: 24, nome: "Forte" },
+];
+export const ESCALA_DA_LUZ_DO_MAPA: readonly number[] = [1.5, 3, 4.5, 6, 9, 12, 15, 18, 24, 30, 45, 60]; // os passos do − e + da luz do mapa (em metros)
+// O CÍRCULO do foco de luz (semitransparente; quem o criou o arrasta por ele; a borracha do mestre apaga o foco clicando nele). O tamanho ACOMPANHA o alcance
+// (pedido do dono, 08/12/2026): cresce em linha reta do mínimo (luz de 0 m) até o máximo (luz de METROS_DO_PONTO_MAXIMO ou mais). Ver raioDoPontoDeLuz em visao.ts.
+export const RAIO_DO_PONTO_DE_LUZ = 0.4; // (em casas) o raio MÁXIMO do círculo
+export const RAIO_MINIMO_DO_PONTO_DE_LUZ = 0.15; // (em casas) o raio do círculo de uma luz bem pequena
+export const METROS_DO_PONTO_MAXIMO = 24; // a partir deste alcance (em metros), o círculo tem o raio máximo
+export const MAX_FOCOS_POR_JOGADOR = 5; // (por mapa) quantos focos de luz cada JOGADOR pode criar (o mestre só tem o limite do mapa)
+export const METROS_DO_FOCO = 9; // o alcance de um foco criado pelo botão direito do mapa (depois se muda no botão direito do próprio foco)
+export const PASSOS_DESFAZER_VISAO = 50; // quantas mudanças do painel Visão o Ctrl+Z (e o botão Desfazer) guarda
+export const MAX_BYTES_DESFAZER_AREA = 180000; // uma área maior que isto (em texto) não cabe numa mensagem de "desfazer" (mapas enormes): o desfazer avisa em vez de mandar
+export const MAX_PONTOS_DA_LINHA_DE_PAREDE = 200; // (um pedido de "criar paredes" traz no máximo esta quantidade de pontos)
+export const TOLERANCIA_APAGAR_PAREDE = 0.35; // a borracha de paredes apaga as que passam a menos disto (em casas) do clique
+export const PONTA_QUE_BLOQUEIA = 0.12; // (em casas; 08/12/2026, pedido do dono) quanto cada parede, porta fechada ou janela fica MAIS COMPRIDA nas duas pontas na conta da visão: a bolinha da ponta também tapa, e a fresta onde duas linhas quase se encontram fica fechada
+export const GRUDE_NA_PONTA = 0.3; // (em casas; 08/12/2026) ao desenhar, um clique a menos disto da PONTA de uma parede, porta ou janela que já existe usa EXATAMENTE aquela ponta (as junções ficam fechadas)
+export const GRUDE_DA_PAREDE = 0.25; // (07/12/2026: nas pontas, no meio E entre os dois; antes 0,5) encaixe "Grade": as pontas das paredes vão para o ponto mais perto da grade a cada 1/4 de casa
+// Como o MESTRE vê as paredes e a área com o painel Visão aberto (os jogadores nunca as veem):
+// PAREDES e COLUNAS parecem PEDRA, algo SÓLIDO que corta a visão (pedido do dono, 08/12/2026; antes eram ciano, a mesma cor da área visível): miolo cinza de pedra com
+// CONTORNO escuro (aparece tanto em mapa claro quanto escuro); a coluna é quase opaca, como um bloco.
+export const COR_PAREDE = 0xa8a49b; // o miolo: COR DE CIMENTO (08/12/2026, pedido do dono; era cinza de pedra 0x8e8e98). Vale para paredes e colunas
+export const COR_CONTORNO_PAREDE = 0x1c1c22; // o contorno escuro em volta
+export const ALFA_COLUNA = 0.9; // a opacidade do preenchimento da coluna
+// PORTAS e JANELAS (08/12/2026): a porta é um traço cinza CLARO (aberta: bem transparente); a janela, azul de vidro e mais fina. As duas com o contorno escuro.
+export const COR_PORTA = 0x8b5a2b; // MARROM, de madeira (08/12/2026, pedido do dono; era cinza claro)
+export const ALFA_PORTA_ABERTA = 0.35;
+export const COR_JANELA = 0xc4ecf7; // COR DE VIDRO (08/12/2026, pedido do dono): azul bem claro, com o miolo um pouco transparente (ALFA_JANELA)
+export const ALFA_JANELA = 0.7;
+export const TOLERANCIA_PORTA = 0.5; // (em casas) o botão direito a menos disto de uma porta oferece "Abrir porta" / "Fechar porta"
+export const COR_AREA_VISIVEL = 0x3ec7e0;
+export const COR_LUZ = 0xffe066; // os FOCOS DE LUZ: amarelo claro de lâmpada (pedido do dono, 08/12/2026; antes cinza claro 0xf2f2f6)
+export const ALFA_AREA_VISIVEL = 0.2;
+export const TOLERANCIA_DO_CONTORNO = 0.5; // (em pontinhos, 1/8 de casa) o quanto a beira da área visível pode se afastar da escadinha ao virar linhas retas (tabuleiro/contornos.ts)
+export const ALFA_BORDA_AREA_VISIVEL = 0.9; // o CONTORNO da área visível (forte; pedido do dono, 08/12/2026): uma linha de verdade sobre a beira (tabuleiro/contornos.ts)
 export const RAJADA_PINGS = 3; // LIMITE ANTI-SPAM dos pings: quantos cabem de uma vez... (19/11/2026: o dono achou que "5 por segundo" parecia SEM limite; apertado para 3 de rajada)
 // --- MOVER O TOKEN PELA RÉGUA (19/11/2026): o token desliza pelo caminho medido, com uma paradinha em cada ponto fixado com o botão direito ---
 export const MS_DESLIZE_PADRAO = 240; // quanto dura o deslize de um token quando a posição dele muda por fora (outro jogador o moveu)
@@ -304,10 +370,13 @@ export const MAX_BYTES_TOTAL_MAPAS = 400 * 1024 * 1024; // bytes: a soma de todo
 export const MAX_CARACTERES_NOME_MAPA = 40; // o nome que se dá a um mapa (só texto)
 export const MAX_FICHAS = 200; // quantas fichas a mesa aceita
 export const MAX_CARACTERES_NOME_FICHA = 40; // o nome da ficha é cortado a este tamanho
-export const MAX_ABAS_FICHA = 6; // quantas ABAS (páginas) uma ficha pode ter: continua sendo UM arquivo só em dados/fichas
+export const MAX_ABAS_FICHA = 8; // quantas ABAS (páginas) uma ficha pode ter (era 6 até 08/12/2026, pedido do dono): continua sendo UM arquivo só em dados/fichas
 export const MAX_FICHAS_FIXADAS = 5; // quantas janelas de ficha podem estar FIXADAS ao mesmo tempo (fora elas, ainda cabe mais uma janela solta, que troca de ficha)
 /** Quantos ÍCONES de tokens a janela da ficha mostra ao lado do nome (os tokens ligados a ela); passando disso, os primeiros e um "+N". */
 export const MAX_ICONES_TOKENS_NA_FICHA = 4;
+// O AVISO da janela da ficha é um TOAST dentro do texto, que some sozinho (08/12/2026, pedido do dono). Os ERROS ficam mais tempo: costumam ser mais longos de ler.
+export const TEMPO_TOAST_FICHA_MS = 3500; // aviso comum ("Ficha salva.", "rolada: veja o resultado no chat")
+export const TEMPO_TOAST_FICHA_ERRO_MS = 6000; // aviso de erro (em vermelho)
 export const MAX_CARACTERES_NOME_ABA_FICHA = 20; // o nome de uma aba é cortado a este tamanho (vazio vira "Página N")
 export const MAX_CARACTERES_TEXTO_FICHA = 25000; // o texto de uma ficha (cerca de 8 páginas de Word) é a SOMA de todas as abas; passar disto é recusado (não é cortado, para não perder o fim sem avisar)
 export const TAMANHO_MAX_ARQUIVO_TOKEN = 262144; // bytes (256 KB): ao ligar, o servidor ignora arquivos de token maiores que isto. Tem de caber a imagem máxima (150 mil caracteres) e o resto
@@ -429,6 +498,7 @@ export const MS_SEGURAR_TOQUE = 550; // segurar o dedo parado por este tempo no 
 export const PX_TOLERANCIA_SEGURAR = 10; // se o dedo andar mais que isto, não é "segurar" (é arrastar)
 export const MAX_PESSOAS_NOTA = 50; // quantos jogadores, um a um, podem ganhar acesso a uma nota
 export const MAX_ACESSO_RAPIDO = 9; // quantas rolagens cabem no ACESSO RÁPIDO (pedido do dono, 06/12/2026)
+export const CHAVE_ONLINE_OCULTO = "tabuleirinho.onlineOculto"; // "1" = a lista de QUEM ESTÁ ONLINE oculta (só a aba da seta, no pé da tela; 08/12/2026)
 export const CHAVE_ACESSO_RAPIDO_OCULTO = "tabuleirinho.acessoRapidoOculto"; // "1" = a barra de acesso rápido OCULTA (só o botão da seta); o script do index.html lê a mesma chave antes da 1ª pintura
 export const CHAVE_ACESSO_RAPIDO = "tabuleirinho.acessoRapido"; // + "." + o usuário: as rolagens do acesso rápido de cada conta, neste navegador
 export const CORES_ACESSO_RAPIDO = [0xe5484d, 0xff7a45, 0xf5b83d, 0x9bd448, 0x2fc28a, 0x1fb5c9, 0x4f8cff, 0x7c6cf6, 0xb05ce8, 0xf06aa8]; // as cores FIXAS de um espaço do acesso rápido (as de CORES_TOKEN, sem o branco e o preto)

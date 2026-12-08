@@ -1,60 +1,221 @@
-/* O painel de DADOS (no pé da coluna) e o comportamento da coluna em janelas estreitas e no celular. (Parte do antigo base.css: um trecho CONTÍGUO; a ORDEM importa, ver src/estilos.css.) */
+/* O painel de DADOS (na pilha da esquerda, desde 08/12/2026) e o comportamento da coluna em janelas estreitas e no celular. (Parte do antigo base.css: um trecho CONTÍGUO; a ORDEM importa, ver src/estilos.css.) */
 /* ===================================================================
-         PAINEL DE DADOS: uma BARRA da coluna da direita ("Dados" + uma setinha), ENTRE as mensagens do chat e o campo de mensagem (na aba Bolsa, no pé da coluna).
-         Clicar em qualquer ponto da barra expande a caixa de dados ali mesmo, empurrando as mensagens para cima; clicar de novo recolhe. Não é mais uma caixa flutuante nem arrastável.
-         =================================================================== */
-#dados {
-    flex: none;
-    box-sizing: border-box;
-    padding: 0 14px;
-    border-top: 1px solid #3a3a45;
-    user-select: none;
+   PAINEL DE DADOS (08/12/2026, pedido do dono): um painel da PILHA da esquerda, aberto pelo ícone de dado da barra do topo (a caixa, o cabeçalho e a gaveta vêm de
+   css/pilha.css, como os outros). Antes era uma barra em cima do campo de mensagem do chat. Aqui: Livre/Secreta, a ROLAGEM RÁPIDA (dados, quantidade e modificador),
+   o campo da FÓRMULA, Rolar e as RECENTES.
+   =================================================================== */
+#dados .conteudo {
+    gap: 8px;
 }
-#dados > .cabecalho {
-    height: 40px;
-    cursor: pointer; /* a barra inteira é o botão */
+/* Os rótulos ("FÓRMULA", "RECENTES"): o mesmo título pequeno dos outros painéis (.conteudo h2, css/pilha.css). */
+#dados .dados-rotulo {
+    display: block;
+    margin: 0;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #9a9aa8;
 }
-#dados > .cabecalho:hover h1 {
-    color: #e8e8f0;
+#dados h2.dados-rotulo,
+#dados .dados-rotulo-secao {
+    margin-top: 6px;
 }
-#dados-alternar {
-    width: 26px;
-    height: 26px;
+/* ROLAGEM RÁPIDA (08/12/2026): os dados numa grade de colunas de no MÍNIMO 40 px (o "d1000" cabe até com fonte larga, como a monoespaçada): no painel
+   estreito ficam 3 por fileira; num painel mais largo, mais. Cinza como os outros botões dos painéis. */
+#dados-rapidos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+    gap: 4px;
+}
+#dados .dados-rapido {
+    min-width: 0;
+    height: 30px;
+    padding: 0;
     border: 1px solid #4a4a58;
     border-radius: 6px;
     background: #2f2f3a;
-    color: inherit;
-    font-size: 16px;
-    line-height: 1;
+    color: #e8e8f0;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     cursor: pointer;
 }
-#dados-alternar:hover {
+#dados .dados-rapido:hover {
+    border-color: #6a6a7a;
     background: #3b3b49;
 }
-#dados.recolhida #dados-conteudo {
-    display: none; /* recolhido sobram só o nome e o botão (a largura não muda) */
+/* QUANTIDADE e MODIFICADOR lado a lado; cada um com − [número] +. */
+#dados-ajustes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
 }
-/* HORIZONTAL: à esquerda os dados (em 2 linhas de 4) com quantidade e modificador EMBAIXO deles; à direita o Rolar, na altura toda. */
-#dados-conteudo {
-    display: flex;
-    gap: 10px;
-    padding-bottom: 14px; /* (a barra do alto tem 40 px de altura: o conteúdo começa logo embaixo dela) */
-}
-#dados-coluna-dados {
-    flex: 0 0 auto;
+.dados-ajuste {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 3px;
+    min-width: 0;
 }
-#dados-lados {
+/* "Quantidade" e "Modificador" dividem a largura: sem caixa alta nem espaçamento (senão não cabem lado a lado); se ainda faltar lugar, as reticências. */
+#dados .dados-ajuste .dados-rotulo {
+    overflow: hidden;
+    font-size: 10px;
+    letter-spacing: 0;
+    text-transform: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.dados-passo {
+    display: flex;
+    min-width: 0;
+    height: 28px;
+    border: 1px solid #3a3a45;
+    border-radius: 6px;
+    background: #26262f;
+    overflow: hidden;
+}
+.dados-passo button {
+    flex: none;
+    width: 24px;
+    padding: 0;
+    border: 0;
+    background: #2f2f3a;
+    color: #c9c9d4;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+.dados-passo button:hover {
+    background: #3b3b49;
+    color: #ffffff;
+}
+.dados-passo input {
+    flex: 1;
+    min-width: 0;
+    width: 0; /* (o campo numérico tem uma largura mínima própria: assim ele encolhe para caber entre o − e o +) */
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #e8e8f0;
+    font: inherit;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    appearance: textfield; /* sem as setinhas nativas: o − e o + fazem esse papel */
+}
+.dados-passo input::-webkit-inner-spin-button,
+.dados-passo input::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+}
+.dados-passo:focus-within {
+    border-color: #9a9aab;
+}
+.dados-passo input:focus {
+    outline: none;
+}
+#dados-formula {
+    box-sizing: border-box;
+    width: 100%;
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid #3a3a45;
+    border-radius: 6px;
+    background: #26262f;
+    color: #e8e8f0;
+    font: inherit;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+#dados-formula:focus {
+    outline: none;
+    border-color: #9a9aab;
+}
+#dados-formula[aria-invalid="true"] {
+    border-color: #ff6b6b;
+}
+#dados-erro {
+    margin: -2px 0 0;
+    color: #ff9a9a;
+    font-size: 11px;
+    line-height: 1.35;
+}
+/* Livre e Secreta lado a lado; o escolhido fica destacado (.botao-largo.ativo, cinza). */
+#dados .dados-modo {
     display: grid;
-    grid-template-columns: repeat(4, 44px);
-    grid-auto-rows: 38px;
-    gap: 4px;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
 }
-/* MINIMIZAR a coluna do chat/bolsa (pedido do dono, em TODAS as telas): um botão no fim da linha das abas, no alto da coluna. Minimizada, sobra só a linha das
-   abas (o chat, a bolsa e a barra de Dados somem; o contador de mensagens não lidas continua na aba "Chat"). Em janela larga a barra fica no ALTO (a coluna
-   cresce para baixo ao reabrir); em janela estreita ela fica no PÉ da tela (cresce para cima: ver o @media abaixo). */
+#dados .botao-largo {
+    margin: 0;
+}
+#dados-rolar {
+    height: 32px;
+    font-size: 13px;
+    font-weight: 600;
+}
+/* As 5 RECENTES: cada uma é um botão (clicar põe a fórmula de volta no campo); a fórmula à esquerda e o total à direita. */
+#dados-historico {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+#dados-historico:empty {
+    display: none;
+}
+#dados .dados-recente {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid #3a3a45;
+    border-radius: 6px;
+    background: #23232d;
+    color: #d8d8e2;
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+}
+#dados .dados-recente:hover {
+    border-color: #6a6a7a;
+    background: #2f2f3a;
+}
+.dados-recente-formula {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.dados-recente-secreta {
+    flex: none;
+    color: #9a9aab;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.dados-recente-total {
+    flex: none;
+    min-width: 2ch;
+    color: #ffffff;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+#dados-historico-vazio {
+    margin: 0;
+    color: #8a8a9a;
+    font-size: 11px;
+}
+/* O minimizar da coluna da direita e a janela estreita (não são dos dados: ficaram neste arquivo por causa da ordem do antigo base.css). */
 #lateral-minimizar {
     flex: none;
     align-self: center;
@@ -114,11 +275,6 @@
         border-top: 1px solid #3a3a45;
         border-bottom: 0;
     }
-    #dados-lados {
-        grid-template-columns: repeat(4, 36px);
-        grid-auto-rows: 34px;
-        gap: 3px;
-    }
 }
 /* CELULAR (pedido do dono): o chat/bolsa se EXPANDE POR TODA A LARGURA da tela e fica MAIS BAIXO (40% da altura, e não 60%): o mapa aparece acima dele. Encostado no pé da tela, com os cantos de cima
    arredondados. A barra minimizada também ocupa a largura toda. */
@@ -139,132 +295,4 @@
         width: auto;
         border-radius: 14px 14px 0 0;
     }
-}
-.dado {
-    padding: 0;
-    font: inherit;
-    font-size: 12px;
-    font-weight: 600;
-    color: inherit;
-    background: #2f2f3a;
-    border: 1px solid #4a4a58;
-    border-radius: 6px;
-    cursor: pointer;
-}
-.dado:hover {
-    background: #3b3b49;
-}
-.dado.escolhido {
-    background: #454556;
-    border-color: #9a9aab;
-}
-/* Coluna do Rolar: o texto ROLAR em cima e, embaixo, um quadrado grande com SÓ a fórmula. */
-#dados-coluna-rolar {
-    flex: 1 1 110px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-#dados-rolar-rotulo {
-    display: block;
-    padding: 4px 0; /* respiro em cima e embaixo do texto */
-    font-size: 13px;
-    font-weight: 700;
-    line-height: 13px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    text-align: center;
-    color: #e8e8f0;
-    cursor: pointer; /* clicar no texto também rola (é o rótulo do botão) */
-}
-/* A fórmula: o tamanho da letra é ajustado pelo painelDados.ts para ela caber inteira no quadrado. */
-#dados-rolar .rolar-formula {
-    display: inline-block;
-    flex-shrink: 0;
-    white-space: nowrap;
-    font-weight: 700;
-    line-height: 1;
-    color: #fff;
-}
-#dados-rolar {
-    flex: 1 1 auto;
-    min-height: 0;
-    min-width: 0;
-    margin: 0;
-    padding: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 8px;
-    border-color: #5a5a68;
-    overflow: hidden;
-}
-#dados-coluna-valores {
-    display: flex;
-    gap: 8px;
-}
-.dados-campo {
-    flex: 1 1 0;
-    min-width: 0;
-}
-.dados-campo label {
-    display: block;
-    margin-bottom: 2px;
-    font-size: 10px;
-    line-height: 12px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #9a9aa8;
-}
-.dados-linha {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-.dados-linha button {
-    width: 24px;
-    height: 32px;
-    padding: 0;
-    border: 1px solid #4a4a58;
-    border-radius: 6px;
-    background: #2f2f3a;
-    color: #e6e6ea;
-    font-size: 15px;
-    line-height: 1;
-    cursor: pointer;
-}
-.dados-linha button:hover:not(:disabled) {
-    background: #3b3b49;
-}
-.dados-linha button:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
-}
-.dados-linha input {
-    flex: 1;
-    width: 0;
-    min-width: 0;
-    height: 32px;
-    box-sizing: border-box;
-    padding: 0 2px;
-    text-align: center;
-    font: inherit;
-    font-size: 14px;
-    color: #e6e6ea;
-    background: #26262f;
-    border: 1px solid #3a3a45;
-    border-radius: 6px;
-    appearance: textfield;
-    -moz-appearance: textfield;
-}
-.dados-linha input:focus {
-    outline: none;
-    border-color: #9a9aab;
-}
-.dados-linha input::-webkit-inner-spin-button,
-.dados-linha input::-webkit-outer-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
 }

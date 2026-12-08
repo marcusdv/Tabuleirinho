@@ -1,6 +1,6 @@
 // =====================================================================
 // CONTAS E JOGADORES (HTML): a aba "Contas" da bolsa (o código ainda chama de "jogadores") e a janela "Compartilhar" (SÓ do MESTRE; para os jogadores esses controles nem aparecem, e o servidor recusa os pedidos de qualquer jeito).
-//   - Aba "Contas" (23/11/2026; antes "Jogadores"): as CONTAS da mesa (online ou não, último acesso), o papel de cada uma, e por conta: Redefinir senha, Encerrar sessões, Tirar acessos,
+//   - Aba "Contas" (23/11/2026; antes "Jogadores"): as CONTAS da mesa (online ou não, último acesso), o papel de cada uma, e por conta (os jogadores não têm senha própria desde 08/12/2026): Encerrar sessões, Tirar acessos,
 //     Apagar conta, Tornar/Tirar mestre e Banir; mais "Limpar todos os acessos", os banidos, o backup e a CONFIGURAÇÃO DA MESA (limites de tokens e de fichas por jogador).
 //     SÓ abre no computador do servidor (conexão direta): um mestre que veio de fora vê o aviso no lugar. O servidor recusa os pedidos de qualquer jeito.
 //   - Janela "Compartilhar": para UM token, UMA ficha ou UM grupo, escolhe para cada jogador "Sem acesso", "Leitor" ou "Editor" (o dono, quando há, aparece fixo).
@@ -19,8 +19,6 @@ export interface OpcoesJogadores {
     aoBanir(usuario: string, nome: string, banir: boolean): void;
     /** Pergunta antes de uma ação séria (tornar mestre, banir): devolve true se a pessoa confirmou. */
     confirmar(pergunta: { titulo: string; mensagem: string; confirmar: string }): Promise<boolean>;
-    /** Redefinir a senha de uma conta para uma provisória (a pessoa escolhe a dela no próximo acesso). */
-    aoRedefinirSenha(usuario: string, senha: string): void;
     /** Encerrar todas as sessões de uma conta (ela é desconectada e precisa entrar de novo). */
     aoEncerrarSessoes(usuario: string): void;
     /** Apagar uma conta. */
@@ -84,8 +82,6 @@ export function criarJogadores(opcoes: OpcoesJogadores): Jogadores {
     let contas: ResumoDaConta[] = [];
     let direto = true; // (sem a informação do servidor, não esconde nada: ele recusa de qualquer jeito)
     let expandido: string | null = null; // a linha cujas AÇÕES estão abertas
-    let redefinindo: string | null = null; // a conta cuja senha provisória está sendo digitada
-    let valorDaSenha = "";
     let aberto: { item: TipoDeItem | "grupos" | "pastas"; id: number; nome: string; grupos: number[] } | null = null;
 
     /** Todos os usuários que o mestre conhece: os conectados e os que aparecem no documento (donos, liberados, mestres). */
@@ -156,34 +152,10 @@ export function criarJogadores(opcoes: OpcoesJogadores): Jogadores {
         const caixa = document.createElement("div");
         caixa.className = "conta-acoes";
         const ehDono = permissoes?.dono === c.usuario;
-        if (redefinindo === c.usuario) {
-            const campo = document.createElement("input");
-            campo.type = "text";
-            campo.placeholder = "Senha provisória (mín. 4)";
-            campo.maxLength = 100;
-            campo.autocomplete = "off";
-            campo.value = valorDaSenha;
-            campo.setAttribute("aria-label", `Senha provisória de ${c.nome}`);
-            campo.addEventListener("input", () => (valorDaSenha = campo.value));
-            const enviar = (): void => {
-                if (valorDaSenha.length < 4) return void campo.setCustomValidity("Mínimo de 4 caracteres");
-                opcoes.aoRedefinirSenha(c.usuario, valorDaSenha);
-                redefinindo = null;
-                valorDaSenha = "";
-                desenharLista();
-            };
-            campo.addEventListener("keydown", (e) => {
-                if (e.key === "Enter") enviar();
-            });
-            caixa.append(campo, botao("Definir", enviar), botao("Cancelar", () => ((redefinindo = null), (valorDaSenha = ""), desenharLista())));
-            queueMicrotask(() => campo.focus());
-            return caixa;
-        }
         if (c.conta && !c.conta.mestre) {
-            caixa.append(botao("Redefinir senha", () => ((redefinindo = c.usuario), (valorDaSenha = ""), desenharLista()), "", "Cria uma senha provisória; a pessoa escolhe a dela ao entrar"));
             if (c.conta.sessoes > 0)
                 caixa.append(
-                    botao("Encerrar sessões", () => void opcoes.confirmar({ titulo: "Encerrar as sessões?", mensagem: `${c.nome} será desconectado e precisará entrar de novo com a senha.`, confirmar: "Encerrar" }).then((sim) => sim && opcoes.aoEncerrarSessoes(c.usuario))),
+                    botao("Encerrar sessões", () => void opcoes.confirmar({ titulo: "Encerrar as sessões?", mensagem: `${c.nome} será desconectado e precisará entrar de novo.`, confirmar: "Encerrar" }).then((sim) => sim && opcoes.aoEncerrarSessoes(c.usuario))),
                 );
         }
         caixa.append(
@@ -246,11 +218,11 @@ export function criarJogadores(opcoes: OpcoesJogadores): Jogadores {
                 }
                 const papel = document.createElement("span");
                 papel.className = `papel ${c.mestre ? "mestre" : ""}`;
-                papel.textContent = c.conta?.banida ? "Banido" : permissoes?.dono === c.usuario ? "Dono" : c.mestre ? "Mestre" : c.conta?.trocarSenha ? "Senha provisória" : "Jogador";
+                papel.textContent = c.conta?.banida ? "Banido" : permissoes?.dono === c.usuario ? "Dono" : c.mestre ? "Mestre" : "Jogador";
                 item.append(rosto, texto, papel);
                 if (!c.eu && permissoes?.dono !== c.usuario) {
                     const aberta = expandido === c.usuario;
-                    const mais = botao(aberta ? "Fechar" : "Ações", () => ((expandido = aberta ? null : c.usuario), (redefinindo = null), desenharLista()));
+                    const mais = botao(aberta ? "Fechar" : "Ações", () => ((expandido = aberta ? null : c.usuario), desenharLista()));
                     mais.setAttribute("aria-expanded", String(aberta));
                     item.append(mais);
                 }

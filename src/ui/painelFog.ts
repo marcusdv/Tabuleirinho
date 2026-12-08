@@ -10,8 +10,12 @@ import { casasDaForma, contornoDasCasas, type FormaDeFog } from "../fog";
 export type ModoDoPincel = "cobrir" | "revelar";
 
 export interface OpcoesPainelFog {
-    /** Ligou ou desligou o fog do mapa atual. */
-    aoAlternar(ativo: boolean): void;
+    /** Clicou em "Ativar fog" (o fog estava desligado). */
+    aoAtivar(): void;
+    /** Clicou em "Resetar fog": cobrir o mapa inteiro de novo. */
+    aoResetar(): void;
+    /** Clicou em "Remover fog": desligar o fog do mapa. */
+    aoRemover(): void;
     /** Escolheu o pincel (ou null: voltou a Mover). */
     aoEscolher(modo: ModoDoPincel | null): void;
     /** Escolheu o formato do pincel. */
@@ -23,7 +27,7 @@ export interface OpcoesPainelFog {
 }
 
 export interface PainelFog {
-    /** Refaz o que depende do estado (a caixa "Fog neste mapa" e se os botões do pincel podem ser usados). */
+    /** Refaz o que depende do estado (quais botões de Ativar/Resetar/Remover aparecem e se os botões do pincel podem ser usados). */
     atualizar(): void;
     /** Destaca o pincel escolhido (null = nenhum). */
     marcar(modo: ModoDoPincel | null): void;
@@ -32,7 +36,9 @@ export interface PainelFog {
 const pegar = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
 export function criarPainelFog(opcoes: OpcoesPainelFog): PainelFog {
-    const ativo = pegar<HTMLInputElement>("fog-ativo");
+    const ativar = pegar<HTMLButtonElement>("fog-ativar");
+    const resetar = pegar<HTMLButtonElement>("fog-resetar");
+    const remover = pegar<HTMLButtonElement>("fog-remover");
     const raio = pegar<HTMLInputElement>("fog-raio");
     const raioValor = pegar("fog-raio-valor");
     const botoes = [...document.querySelectorAll<HTMLButtonElement>("#fog-botoes button")];
@@ -50,19 +56,17 @@ export function criarPainelFog(opcoes: OpcoesPainelFog): PainelFog {
     const mais = pegar<HTMLButtonElement>("fog-raio-mais");
     const ESCALA = ESCALA_DO_PINCEL;
 
-    ativo.addEventListener("change", () => opcoes.aoAlternar(ativo.checked));
-    const altura = pegar<HTMLInputElement>("fog-altura");
+    ativar.addEventListener("click", () => opcoes.aoAtivar());
+    resetar.addEventListener("click", () => opcoes.aoResetar());
+    remover.addEventListener("click", () => opcoes.aoRemover());
     const alturaValor = pegar("fog-altura-valor");
-    const proporcional = pegar<HTMLButtonElement>("fog-proporcional");
-    let juntos = true; // largura e altura mudam juntas (padrão)
-    // Os deslizantes guardam só a POSIÇÃO na escala (0 a N−1); o tamanho de verdade (a metade do lado, em casas) fica nestas duas variáveis.
+    // O pincel é sempre PROPORCIONAL (pedido do dono, 08/12/2026: saíram o deslizante vertical da altura e o botão "Proporcional"): a altura acompanha a largura.
+    // O deslizante guarda só a POSIÇÃO na escala (0 a N−1); o tamanho de verdade (a metade do lado, em casas) fica nestas duas variáveis.
     let larguraAtual = 2;
     let alturaAtual = 2;
-    for (const campo of [raio, altura]) {
-        campo.min = "0";
-        campo.max = String(ESCALA.length - 1);
-        campo.step = "1";
-    }
+    raio.min = "0";
+    raio.max = String(ESCALA.length - 1);
+    raio.step = "1";
     /** A posição, na escala, do valor mais perto de `v`. */
     const indiceDe = (v: number): number => {
         let melhor = 0;
@@ -173,32 +177,20 @@ export function criarPainelFog(opcoes: OpcoesPainelFog): PainelFog {
         larguraAtual = l;
         alturaAtual = a;
         raio.value = String(indiceDe(l));
-        altura.value = String(indiceDe(a));
         // (o valor do campo é só a posição na escala: quem usa leitor de tela ouve o tamanho de verdade, em casas)
-        raio.setAttribute("aria-valuetext", `${texto(l * 2)} casas de largura`);
-        altura.setAttribute("aria-valuetext", `${texto(a * 2)} casas de altura`);
+        raio.setAttribute("aria-valuetext", `${texto(l * 2)} casas de lado`);
         raioValor.textContent = texto(l);
         alturaValor.textContent = texto(a);
         for (const b of predefinidos) b.classList.toggle("ativo", Number(b.dataset.raio) === l && l === a);
         opcoes.aoMudarRaio(l, a);
         desenharPrevia();
     }
-    /** Mudou a LARGURA (ou a ALTURA) para `v`: com "Proporcional" ligado a outra acompanha. */
-    const mudouLargura = (v: number): void => pôrTamanho(v, juntos ? v : alturaAtual);
-    const mudouAltura = (v: number): void => pôrTamanho(juntos ? v : larguraAtual, v);
-    raio.addEventListener("input", () => mudouLargura(ESCALA[Number(raio.value)]));
-    altura.addEventListener("input", () => mudouAltura(ESCALA[Number(altura.value)]));
-    menos.addEventListener("click", () => mudouLargura(passo(larguraAtual, -1)));
-    mais.addEventListener("click", () => mudouLargura(passo(larguraAtual, 1)));
-    pegar("fog-altura-menos").addEventListener("click", () => mudouAltura(passo(alturaAtual, -1)));
-    pegar("fog-altura-mais").addEventListener("click", () => mudouAltura(passo(alturaAtual, 1)));
-    for (const b of predefinidos) b.addEventListener("click", () => pôrTamanho(Number(b.dataset.raio), Number(b.dataset.raio))); // (os tamanhos prontos valem para os dois)
-    proporcional.addEventListener("click", () => {
-        juntos = !juntos;
-        proporcional.classList.toggle("ativo", juntos);
-        proporcional.setAttribute("aria-pressed", String(juntos));
-        if (juntos) pôrTamanho(larguraAtual, larguraAtual); // (ao religar, a altura volta a igualar a largura)
-    });
+    /** Mudou o TAMANHO para `v`: largura e altura iguais. */
+    const mudouTamanho = (v: number): void => pôrTamanho(v, v);
+    raio.addEventListener("input", () => mudouTamanho(ESCALA[Number(raio.value)]));
+    menos.addEventListener("click", () => mudouTamanho(passo(larguraAtual, -1)));
+    mais.addEventListener("click", () => mudouTamanho(passo(larguraAtual, 1)));
+    for (const b of predefinidos) b.addEventListener("click", () => mudouTamanho(Number(b.dataset.raio)));
     const alinhamentos = [...document.querySelectorAll<HTMLButtonElement>("#fog-alinhamento button")];
     for (const b of alinhamentos) {
         b.addEventListener("click", () => {
@@ -210,7 +202,7 @@ export function criarPainelFog(opcoes: OpcoesPainelFog): PainelFog {
             const modo = b.dataset.alinhamento as "livre" | "casa" | "area";
             modoDeRevelar = modo;
             desenharPrevia();
-                        opcoes.aoEscolherAlinhamento(modo);
+            opcoes.aoEscolherAlinhamento(modo);
             if (atual === null && estado.fog.ativo) opcoes.aoEscolher("revelar"); // (sem pincel escolhido, usar um modo já liga o Revelar)
         });
     }
@@ -231,18 +223,11 @@ export function criarPainelFog(opcoes: OpcoesPainelFog): PainelFog {
     }
     pôrTamanho(larguraAtual, alturaAtual);
 
-    // O deslizante da ALTURA é vertical (o próprio <input type="range"> girado por `writing-mode`). Se o navegador for antigo e não girar, ele ficaria DEITADO dentro de uma coluna
-    // estreita: nesse caso a altura vira uma segunda linha horizontal, embaixo da largura (a classe `altura-deitada` refaz o encaixe no css/fog.css).
-    const testeVertical = document.createElement("input");
-    testeVertical.type = "range";
-    testeVertical.style.cssText = "writing-mode:vertical-lr;position:absolute;left:-9999px;visibility:hidden"; // (só para medir; sai logo)
-    document.body.appendChild(testeVertical);
-    const giraSozinho = testeVertical.offsetHeight > testeVertical.offsetWidth;
-    testeVertical.remove();
-    pegar("fog-previa-grade").classList.toggle("altura-deitada", !giraSozinho);
-
     function atualizar(): void {
-        ativo.checked = estado.fog.ativo;
+        // Desligado: só "Ativar fog". Ligado: "Resetar fog" e "Remover fog".
+        ativar.hidden = estado.fog.ativo;
+        resetar.hidden = !estado.fog.ativo;
+        remover.hidden = !estado.fog.ativo;
         for (const b of botoes) b.disabled = !estado.fog.ativo;
     }
     atualizar();

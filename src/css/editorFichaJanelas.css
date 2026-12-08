@@ -19,18 +19,18 @@
 }
 
 /* ===== A DIVISÓRIA entre o texto e o painel de variáveis e rolagens ===== */
-/* Aberta: uma faixa fina (10 px, o espaço de antes) com um "puxador" no meio que fica dourado ao passar o mouse; arrastar muda a largura do painel. */
+/* Aberta: uma faixa fina (8 px; era 10 px até 08/12/2026) com um "puxador" no meio que fica dourado ao passar o mouse; arrastar muda a largura do painel. */
 #editor-ficha-divisoria {
     flex: none;
     position: relative;
-    width: 10px;
+    width: 8px;
     cursor: col-resize;
     touch-action: none;
 }
 #editor-ficha-divisoria::before {
     content: "";
     position: absolute;
-    left: 4px;
+    left: 3px; /* (o puxador de 2 px no meio da faixa de 8 px) */
     top: 50%;
     width: 2px;
     height: 48px;
@@ -185,11 +185,11 @@
         box-shadow: none;
         cursor: auto;
     }
-    /* Os ícones dos tokens acompanham o padding e o topo maiores do celular (36 + 8 + 32). */
+    /* Os ícones dos tokens acompanham o padding e a barra de cima maiores do celular (os botões de toque têm 36 px). */
     #editor-ficha-painel {
         --ficha-tokens-topo: 10px;
         --ficha-tokens-esquerda: 12px;
-        --ficha-tokens-altura: 76px;
+        --ficha-tokens-altura: 36px;
     }
     /* Botões de TOQUE: maiores que os do desktop. */
     #editor-ficha-ferramentas button {

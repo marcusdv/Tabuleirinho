@@ -18,7 +18,7 @@ export const IMAGEM_GOBLIN = "data:image/webp;base64,UklGRpgbAABXRUJQVlA4WAoAAAA
 // (O Goblin acima é de monstro: o HP dele nasce quando a peça entra no tabuleiro.) Duas páginas: a ficha e os itens mágicos.
 export const NOME_THORIN = "Thorin Escudo-de-Carvalho";
 export const ABAS_THORIN: { nome: string; texto: string }[] = [
-    { nome: "Ficha", texto: "# Thorin Escudo-de-Carvalho\nAnão, Guerreiro nível 5\n\nFOR:: 16\nDES:: 12\nCON:: 15\nNIVEL:: 5\nPROF:: 3\nMOD_FOR:: (FOR - 10) / 2\nMOD_DES:: (DES - 10) / 2\nMOD_CON:: (CON - 10) / 2\nCA:: 18\nPV_MAX:: (10 + MOD_CON) + (NIVEL - 1) * (6 + MOD_CON)\n\n## Recursos\n(mín:inicial:máx; uma conta vai ENTRE PARÊNTESES e não leva dados)\nPV::0:(PV_MAX):(PV_MAX)\nFLECHAS::0:20:20\nOURO::0:150:999999999\nEXAUSTAO::0:0:6\n\n## Ataques\n(Ataque com machado)[1d20 + MOD_FOR + PROF](Dano do machado)[1d12 + MOD_FOR]{dano}\n(Tiro com arco)[1d20 + MOD_DES + PROF]\n\n## Testes\n(Iniciativa)[1d20 + MOD_DES]\n" },
+    { nome: "Ficha", texto: "# Thorin Escudo-de-Carvalho\nAnão, Guerreiro nível 5\n\nFOR:: 16\nDES:: 12\nCON:: 15\nNIVEL:: 5\nPROF:: 3\nVISAO_NOTURNA:: 9\nMOD_FOR:: (FOR - 10) / 2\nMOD_DES:: (DES - 10) / 2\nMOD_CON:: (CON - 10) / 2\nCA:: 18\nPV_MAX:: (10 + MOD_CON) + (NIVEL - 1) * (6 + MOD_CON)\n\n## Recursos\n(mín:inicial:máx; uma conta vai ENTRE PARÊNTESES e não leva dados)\nPV::0:(PV_MAX):(PV_MAX)\nFLECHAS::0:20:20\nOURO::0:150:999999999\nEXAUSTAO::0:0:6\n\n## Ataques\n(Ataque com machado)[1d20 + MOD_FOR + PROF](Dano do machado)[1d12 + MOD_FOR]{dano}\n(Tiro com arco)[1d20 + MOD_DES + PROF]\n\n## Testes\n(Iniciativa)[1d20 + MOD_DES]\n" },
     { nome: "Itens mágicos", texto: "# Itens mágicos\nVeja que os recursos e as variáveis da outra página valem aqui também.\n\n## Machado Flamejante +1\nBONUS_MACHADO:: 1\n(Ataque flamejante)[1d20 + MOD_FOR + PROF + BONUS_MACHADO](Dano flamejante)[1d12 + MOD_FOR + BONUS_MACHADO]{dano}(Chamas)[1d6]{dano}\nRolagens ENCADEADAS: role o ataque e o chat mostra o botão do dano cortante; o cartão do dano mostra o botão das chamas (de fogo).\n\n## Anel de Proteção\nConcede +1 na CA e nos testes de resistência.\n\n## Poções de Cura\nPOCOES::0:3:3\nCada poção recupera (Poção de Cura)[2d4 + 2] pontos de vida. Gaste uma diminuindo o recurso POCOES no painel.\n\n## Botas Élficas\nSeus passos não fazem barulho: **vantagem** em testes de Furtividade.\n\n## Capa da Sorte\nUma vez por descanso longo, role de novo um d20: (Re-rolagem da capa)[1d20].\n\n## Pergaminho de Bola de Fogo\nUm CARTÃO: clique no nome para mandar o texto ao chat. Os [ ] de dentro são calculados ou rolados na hora (a CD e o dano).\n(Bola de Fogo)\"\"\"\n# Bola de Fogo\nEvocação de 3º nível, alcance 45 m.\nCada criatura na esfera de 6 m faz uma salvaguarda de Destreza, CD [8 + PROF + MOD_DES].\nDano: [8d6] de fogo, ou metade se passar.\n\"\"\"\n" },
 ];
 
@@ -35,6 +35,7 @@ export const TEXTO_CLERIGA = [
     "PROF:: 2",
     "MOD_SAB:: (SAB - 10) / 2",
     "PV:: 22",
+    "VISAO_NOTURNA:: 9", // (visão no escuro, em metros: sistema de visão, 07/12/2026)
     "",
     "## Cura",
     "O número vai para um coração: arraste-o até uma criatura para curá-la.",

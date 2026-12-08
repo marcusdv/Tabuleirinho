@@ -34,7 +34,7 @@ const proc = spawn(process.execPath, ["servidor/servidor.ts"], { cwd: RAIZ, env:
 let saida = "";
 proc.stdout.on("data", (x) => (saida += x));
 proc.stderr.on("data", (x) => (saida += x));
-await new Promise((res) => { const t = setInterval(() => { if (saida.includes("escutando")) { clearInterval(t); res(); } }, 30); });
+await new Promise((res) => { const t = setInterval(() => { if (/escutando|Ligado em/.test(saida)) { clearInterval(t); res(); } }, 30); });
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 function cliente(apelido) {
     return new Promise((resolver) => {
