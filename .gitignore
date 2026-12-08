@@ -16,6 +16,8 @@
 !/dados/pastas/.gitkeep
 /dados/notas/*
 !/dados/notas/.gitkeep
+/dados/notas-imagens/*
+!/dados/notas-imagens/.gitkeep
 /dados/mesa.json
 /dados/permissoes.json
 /dados/desenhos.json
@@ -26,6 +28,8 @@
 /dados/usuarios.json
 # As CONTAS e as sessões (hashes das senhas): nunca vão para o git nem para o pacote.
 /dados/contas.json
+# As CONFIGURAÇÕES do dono (a SENHA DA MESA): nunca vão para o git nem para o pacote.
+/dados/config.txt
 
 # Dependências e site gerado: NÃO vão para o git (cada pessoa roda `npm install` e `npm run build`). O que se DISTRIBUI será outro: um pacote com o `dist` e uma `dados/` com arquivos iniciais de boas-vindas (ver TODO.md, "PACOTE DE DOWNLOAD"). Ignorar só vale para arquivos que ainda NÃO estão no git:
 # o que já foi versionado antes (ver TODO.md, "HIGIENE DO GIT") continua versionado até sair do índice com `git rm -r --cached`.
@@ -33,3 +37,6 @@
 /dist/
 
 /dados/paredes.json
+
+# O PACOTE para distribuir (npm run pacote: scripts/empacotar.ts); vai para uma Release do GitHub, não para o git
+/pacote-pronto/

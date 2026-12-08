@@ -10,19 +10,49 @@
 // Além disso, JOGADORES INDIVIDUAIS (`pessoas`, pedido do dono, 06/12/2026): cada um pode ganhar "leitor" ou "editor" naquela nota (ex.: o mestre passa
 // uma carta só para a Ana). Vale somado ao `acesso` (uma nota privada com a Ana como leitora: só o dono, o mestre e a Ana leem).
 // Excluir e mudar o acesso ou as pessoas: só o dono e o mestre. Uma nota criada pelo mestre tem dono `null` ("do mestre").
+// A NOTA DE IMAGEM (08/12/2026, pedido do dono): uma IMAGEM com o texto AO LADO, para o mestre apresentar paisagens, personagens, reinos, cidades, itens...
+// Só o MESTRE cria uma nota desse tipo e escolhe a imagem (`imagem`): uma das de EXEMPLO (IMAGENS_DE_EXEMPLO_NOTA, em public/images/notas/) ou uma ENVIADA
+// por ele ao servidor (dados/notas-imagens/; só quem pode ler a nota recebe a imagem: servidor/imagensNotas.ts).
 // =====================================================================
 
-import { ALTURA_DESENHO_NOTA, ESPESSURA_BORRACHA_NOTA, ESPESSURA_LAPIS_NOTA, ESPESSURA_MAX_NOTA, LARGURA_DESENHO_NOTA, MAX_NUMEROS_DESENHO_NOTA, MAX_PESSOAS_NOTA, MAX_TEXTO_NOTA, MAX_TITULO_NOTA, MAX_TRACOS_NOTA, TAMANHO_FONTE_PADRAO_NOTA, TAMANHOS_FONTE_NOTA } from "./config.ts";
+import { ALTURA_DESENHO_NOTA, ESPESSURA_BORRACHA_NOTA, ESPESSURA_LAPIS_NOTA, ESPESSURA_MAX_NOTA, LARGURA_DESENHO_NOTA, MAX_NUMEROS_DESENHO_NOTA, MAX_PESSOAS_NOTA, MAX_TEXTO_NOTA, MAX_NOME_NOTA, MAX_TITULO_NOTA, MAX_TRACOS_NOTA, TAMANHO_FONTE_PADRAO_NOTA, TAMANHOS_FONTE_NOTA } from "./config.ts";
 import { idDeUsuarioValido } from "./permissoes.ts";
 
-/** O TIPO da nota muda só o VISUAL (o papel). O 1º da lista é o da nota NOVA: o PAPEL TIMBRADO (5º ajuste de 06/12/2026, pedido do dono). */
-export type TipoDeNota = "timbrado" | "anotacao" | "carta" | "pergaminho";
-export const TIPOS_DE_NOTA: readonly { id: TipoDeNota; nome: string }[] = [
+/** O TIPO da nota muda o VISUAL (o papel); o da IMAGEM também mostra uma imagem ao lado do texto. O 1º da lista é o da nota NOVA. `soMestre`: só o mestre cria (e escolhe). */
+export type TipoDeNota = "timbrado" | "anotacao" | "carta" | "pergaminho" | "imagem";
+export const TIPOS_DE_NOTA: readonly { id: TipoDeNota; nome: string; soMestre?: boolean }[] = [
     { id: "pergaminho", nome: "Pergaminho" }, // (o 1º, o da nota nova, a pedido do dono, 07/12/2026; antes o papel timbrado)
     { id: "timbrado", nome: "Papel timbrado" },
     { id: "anotacao", nome: "Anotação" },
     { id: "carta", nome: "Carta" },
+    { id: "imagem", nome: "Imagem", soMestre: true }, // (08/12/2026: uma imagem com o texto ao lado; só o mestre)
 ];
+
+/** Esta pessoa pode CRIAR (ou passar uma nota para) este tipo? A IMAGEM é só do mestre. */
+export const podeUsarTipoDeNota = (tipo: TipoDeNota, quem: { mestre: boolean }): boolean => quem.mestre || !TIPOS_DE_NOTA.find((t) => t.id === tipo)?.soMestre;
+
+/**
+ * As IMAGENS DE EXEMPLO das notas de imagem (pedido do dono, 08/12/2026: ele pôs os arquivos em public/images/notas/). LISTA FECHADA: o servidor só aceita estes ids.
+ * Na nota, a imagem é guardada como TEXTO: "" (sem imagem), "exemplo:<id>" (uma destas) ou "enviada:<16 caracteres hexadecimais>" (uma enviada pelo mestre).
+ */
+export const IMAGENS_DE_EXEMPLO_NOTA = [
+    { id: "castelo", nome: "Castelo", arquivo: "castelo.png" },
+    { id: "feira", nome: "Feira", arquivo: "feira.png" },
+    { id: "procurado", nome: "Procurado", arquivo: "procurado.png" },
+] as const;
+/** O id de uma imagem ENVIADA (o servidor gera: 16 caracteres hexadecimais). */
+export const ID_IMAGEM_NOTA = /^[0-9a-f]{16}$/;
+/** A imagem é um valor ACEITO? ("" = sem imagem; "exemplo:<id da lista>"; "enviada:<id>"). */
+export function eImagemDeNota(v: unknown): v is string {
+    if (v === "") return true;
+    if (typeof v !== "string" || v.length > 40) return false;
+    if (v.startsWith("exemplo:")) return IMAGENS_DE_EXEMPLO_NOTA.some((i) => i.id === v.slice(8));
+    return v.startsWith("enviada:") && ID_IMAGEM_NOTA.test(v.slice(8));
+}
+/** O id da imagem ENVIADA que a nota usa (para o servidor achar o arquivo), ou null (sem imagem ou de exemplo). */
+export const idDaImagemEnviada = (imagem: string): string | null => (imagem.startsWith("enviada:") && ID_IMAGEM_NOTA.test(imagem.slice(8)) ? imagem.slice(8) : null);
+/** A imagem de exemplo que a nota usa, ou undefined. */
+export const imagemDeExemplo = (imagem: string) => (imagem.startsWith("exemplo:") ? IMAGENS_DE_EXEMPLO_NOTA.find((i) => i.id === imagem.slice(8)) : undefined);
 
 /**
  * A LETRA da nota (4º ajuste de 06/12/2026, pedido do dono: as fontes de `public/fontes/`, SÓ para as notas; a padrão é a MedievalSharp). LISTA FECHADA: o servidor
@@ -83,6 +113,7 @@ export interface TracoDaNota {
 export interface Nota {
     id: number;
     titulo: string;
+    nome: string; // o NOME da nota na LISTA (pedido do dono, 08/12/2026: "para não depender do título"); "" = vale o título. Arquivos antigos ficam com ""
     tipo: TipoDeNota;
     fonte: FonteDaNota; // a LETRA do título e do texto (FONTES_DE_NOTA)
     tamanhoFonte: number; // o TAMANHO da letra do texto, em pixels (TAMANHOS_FONTE_NOTA); o título e os títulos internos crescem junto
@@ -92,6 +123,7 @@ export interface Nota {
     acesso: AcessoDaNota;
     pessoas: PessoaDaNota[]; // jogadores com acesso INDIVIDUAL (leitor ou editor), somado ao `acesso`
     desenho: TracoDaNota[]; // o DESENHO (lápis e borracha), embaixo do texto; vazio = sem desenho
+    imagem: string; // a IMAGEM da nota de imagem (eImagemDeNota): "", "exemplo:<id>" ou "enviada:<id>". As outras notas ficam com "" (desde 08/12/2026)
     atualizada: number; // quando mudou pela última vez (milissegundos): a lista mostra as mais recentes primeiro
 }
 
@@ -160,12 +192,16 @@ export function limparNota(bruto: unknown): Nota | null {
     if (!desenho) return null;
     const fonte = eFonteDeNota(b.fonte) ? b.fonte : FONTE_PADRAO_NOTA; // (arquivos de antes do 4º ajuste de 06/12/2026 não têm a fonte: ficam com a padrão)
     const tamanhoFonte = eTamanhoDeFonteDaNota(b.tamanhoFonte) ? b.tamanhoFonte : TAMANHO_FONTE_PADRAO_NOTA; // (idem para o tamanho, desde o 5º ajuste)
-    return { id: b.id, titulo: b.titulo, tipo: b.tipo, fonte, tamanhoFonte, texto: b.texto, dono: b.dono, donoNome: eTexto(b.donoNome, 200) ? b.donoNome : "", acesso: b.acesso, pessoas, desenho, atualizada };
+    const imagem = eImagemDeNota(b.imagem) ? b.imagem : ""; // (arquivos de antes de 08/12/2026 não têm imagem; um valor estranho vira "sem imagem")
+    const nome = eTexto(b.nome, MAX_NOME_NOTA) ? b.nome : ""; // (arquivos de antes de 08/12/2026 não têm nome)
+    return { id: b.id, titulo: b.titulo, nome, tipo: b.tipo, fonte, tamanhoFonte, texto: b.texto, dono: b.dono, donoNome: eTexto(b.donoNome, 200) ? b.donoNome : "", acesso: b.acesso, pessoas, desenho, imagem, atualizada };
 }
 
 /** O título da nota, sem espaços nas pontas. VAZIO quando ela não tem título: aí a interface simplesmente não mostra o título
  *  (pedido do dono, 07/12/2026: nada de "Pergaminho sem título"; antes, inventava-se um). */
 export const tituloDaNota = (nota: Pick<Nota, "titulo">): string => nota.titulo.trim();
+/** Como a nota aparece na LISTA: o NOME, se tiver; senão, o título (08/12/2026). */
+export const nomeDaNota = (nota: Pick<Nota, "titulo" | "nome">): string => nota.nome.trim() || tituloDaNota(nota);
 
 /** Quem é a pessoa para as regras: o id do usuário e se tem poder de mestre. */
 export interface QuemNaNota {
@@ -188,6 +224,7 @@ export const podeGerenciarNota = (nota: Nota, quem: QuemNaNota): boolean => quem
 /** As mudanças pedidas numa nota (todas opcionais). Já LIMPAS pelo protocolo. */
 export interface MudancasDaNota {
     titulo?: string;
+    nome?: string;
     tipo?: TipoDeNota;
     fonte?: FonteDaNota;
     tamanhoFonte?: number;
@@ -195,6 +232,7 @@ export interface MudancasDaNota {
     acesso?: AcessoDaNota;
     pessoas?: PessoaDaNota[];
     desenho?: TracoDaNota[];
+    imagem?: string; // (já conferida por eImagemDeNota no protocolo)
 }
 
 /**
@@ -206,11 +244,15 @@ export function mudarNota(nota: Nota, mudancas: MudancasDaNota, quem: QuemNaNota
     const mudaPessoas = mudancas.pessoas !== undefined && JSON.stringify(mudancas.pessoas) !== JSON.stringify(nota.pessoas);
     if (((mudancas.acesso !== undefined && mudancas.acesso !== nota.acesso) || mudaPessoas) && !podeGerenciarNota(nota, quem))
         return { ok: false, erro: "Só quem criou a nota (ou o mestre) muda quem tem acesso." };
+    // A NOTA DE IMAGEM é do mestre: só ele passa uma nota para esse tipo e escolhe a imagem (08/12/2026).
+    if (mudancas.tipo !== undefined && mudancas.tipo !== nota.tipo && !podeUsarTipoDeNota(mudancas.tipo, quem)) return { ok: false, erro: "Só o mestre cria notas de imagem." };
+    if (mudancas.imagem !== undefined && mudancas.imagem !== nota.imagem && !quem.mestre) return { ok: false, erro: "Só o mestre escolhe a imagem da nota." };
     return {
         ok: true,
         nota: {
             ...nota,
             ...(mudancas.titulo !== undefined && { titulo: mudancas.titulo.slice(0, MAX_TITULO_NOTA) }),
+            ...(mudancas.nome !== undefined && { nome: mudancas.nome.slice(0, MAX_NOME_NOTA) }),
             ...(mudancas.tipo !== undefined && { tipo: mudancas.tipo }),
             ...(mudancas.fonte !== undefined && { fonte: mudancas.fonte }),
             ...(mudancas.tamanhoFonte !== undefined && eTamanhoDeFonteDaNota(mudancas.tamanhoFonte) && { tamanhoFonte: mudancas.tamanhoFonte }),
@@ -218,6 +260,7 @@ export function mudarNota(nota: Nota, mudancas: MudancasDaNota, quem: QuemNaNota
             ...(mudancas.acesso !== undefined && { acesso: mudancas.acesso }),
             ...(mudancas.pessoas !== undefined && { pessoas: mudancas.pessoas.filter((p) => p.usuario !== nota.dono).slice(0, MAX_PESSOAS_NOTA) }), // (o dono não precisa estar na lista)
             ...(mudancas.desenho !== undefined && { desenho: mudancas.desenho }), // (já LIMPO por limparDesenhoDaNota: o protocolo confere antes)
+            ...(mudancas.imagem !== undefined && eImagemDeNota(mudancas.imagem) && { imagem: mudancas.imagem }),
             atualizada: agora,
         },
     };
@@ -227,6 +270,7 @@ export function mudarNota(nota: Nota, mudancas: MudancasDaNota, quem: QuemNaNota
 export const novaNota = (id: number, tipo: TipoDeNota, dono: string | null, donoNome: string, agora: number): Nota => ({
     id,
     titulo: "",
+    nome: "",
     tipo,
     fonte: FONTE_PADRAO_NOTA,
     tamanhoFonte: TAMANHO_FONTE_PADRAO_NOTA,
@@ -236,8 +280,12 @@ export const novaNota = (id: number, tipo: TipoDeNota, dono: string | null, dono
     acesso: "privada",
     pessoas: [],
     desenho: [],
+    imagem: "",
     atualizada: agora,
 });
 
-/** A lista em ordem para a aba: as mudadas mais recentemente primeiro. */
-export const notasEmOrdem = (notas: readonly Nota[]): Nota[] => [...notas].sort((a, b) => b.atualizada - a.atualizada || b.id - a.id);
+/**
+ * A lista em ordem para a aba: como uma PILHA (08/12/2026, pedido do dono): a nota CRIADA por último fica em cima, e mexer numa nota (o texto, o acesso, o nome) NÃO
+ * a tira do lugar. (Antes, a mais recém-mudada subia: mudar quem vê uma nota a fazia pular, como se a lista fosse ordenada pela visibilidade.) O id só cresce: ele é a ordem de criação.
+ */
+export const notasEmOrdem = (notas: readonly Nota[]): Nota[] => [...notas].sort((a, b) => b.id - a.id);

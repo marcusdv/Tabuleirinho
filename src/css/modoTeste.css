@@ -1,24 +1,24 @@
-/* O AVISO DO MODO DE TESTE (ui/avisoModoTeste.ts): uma faixa no ALTO da tela, centralizada no espaço livre entre a pilha de barras (esquerda) e a coluna do chat (direita),
-   para não cobrir nenhuma das duas. Só aparece no modo local (sem servidor). O ✕ esconde (até recarregar a página). */
+/* O AVISO DO MODO DE TESTE (ui/avisoModoTeste.ts): uma faixa no ALTO da tela, ENCOSTADA À DIREITA (junto da coluna do chat), para não cobrir a barra de
+   ferramentas do topo (que vai da esquerda até ~600 px). Antes ficava centralizada e cobria a barra (corrigido em 08/12/2026, pedido do dono). Em janela
+   mais estreita (abaixo), desce para baixo da linha da barra. Só aparece no modo local (sem servidor). O ✕ esconde (até recarregar a página). */
 #aviso-modo-teste {
     position: fixed;
     top: 12px;
-    left: 50%;
+    right: calc(var(--recuo-chat) + 4px);
     z-index: 40; /* (acima do tabuleiro e das barras; abaixo das janelas de ficha e das caixas de confirmar) */
-    transform: translateX(calc(-50% - var(--largura-chat) / 2)); /* (o centro do espaço à esquerda da coluna do chat) */
     display: flex;
     align-items: center;
     gap: 10px;
     box-sizing: border-box;
     width: max-content;
-    max-width: min(620px, calc(100vw - var(--recuo-chat) - 300px));
+    max-width: min(620px, calc(100vw - var(--recuo-chat) - 610px)); /* (o que sobra à direita da barra de ferramentas do topo) */
     padding: 7px 8px 7px 10px;
-    color: #f3e6bf;
+    color: #e8e8f0;
     font-size: 12px;
     line-height: 1.35;
-    background: rgba(48, 40, 18, 0.72); /* (um pouco TRANSPARENTE: o mapa aparece por trás, desfocado para o texto continuar legível) */
+    background: rgba(34, 34, 42, 0.78); /* (um pouco TRANSPARENTE: o mapa aparece por trás, desfocado para o texto continuar legível; cinza: nada dourado) */
     backdrop-filter: blur(3px);
-    border: 1px solid rgba(138, 111, 34, 0.8);
+    border: 1px solid #4a4a58;
     border-radius: 10px;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
@@ -41,7 +41,7 @@
     width: 24px;
     height: 24px;
     padding: 0;
-    color: #c9b77a;
+    color: #9a9aab;
     font: inherit;
     font-size: 12px;
     background: none;
@@ -53,6 +53,13 @@
 #aviso-modo-teste-fechar:hover {
     color: #fff;
     background: rgba(255, 255, 255, 0.12);
+}
+/* Janela MÉDIA: ao lado da barra de ferramentas não sobra lugar; a faixa desce para LOGO ABAIXO dela (a barra tem 40 px de altura), à direita da pilha de painéis. */
+@media (max-width: 1300px) {
+    #aviso-modo-teste {
+        top: 60px;
+        max-width: min(620px, calc(100vw - var(--recuo-chat) - var(--largura-barra, 172px) - 32px));
+    }
 }
 /* Janela estreita (o chat vira uma faixa embaixo, ou a tela é pequena): a faixa ocupa a largura toda do alto, com folga dos lados. */
 @media (max-width: 900px) {

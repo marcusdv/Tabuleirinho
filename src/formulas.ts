@@ -21,6 +21,7 @@
 // =====================================================================
 
 import {
+    CORES_CARTAO,
     DADOS_DISPONIVEIS,
     MAX_CARACTERES_CARTAO,
     MAX_CARACTERES_FORMULA,
@@ -387,6 +388,10 @@ export interface CartaoFicha {
     posTotal: PosicaoNoTexto;
     /** As [expressões] de dentro, na ordem em que aparecem. */
     expressoes: ExpressaoDoCartao[];
+    /** A COR escrita no cartão (`{vermelho}`, uma das CORES_CARTAO; 08/12/2026), em 0xRRGGBB; null = o verde-água padrão. */
+    cor: number | null;
+    /** Onde está a marca da cor, COM as chaves; null = sem marca (uma cor nova entra logo depois de `posNome`). */
+    posCor: PosicaoNoTexto | null;
 }
 
 export interface AnaliseDaFicha {
@@ -411,7 +416,8 @@ const ROLAGEM = /(?:\(([^()[\]\n]{1,200})\)[ \t]*)?\[([^[\]\n]{1,400})\](?:\{[ \
 const TEM_DADO = /(?:^|[^\p{L}\p{N}_])\d*[dD]\d+(?![\p{L}\p{N}_])/u;
 // CARTÃO: "(Nome)" colado a três aspas, o texto (pode ter várias linhas) e três aspas de novo. O texto tem um limite de tamanho (um caractere a mais que o máximo: assim um cartão comprido demais
 // é reconhecido e DÁ ERRO, em vez de virar texto comum sem ninguém perceber; além disso nem é procurado, o que também limita o trabalho do analisador).
-const CARTAO = new RegExp(`\\(([^()[\\]\\n]{1,200})\\)[ \\t]*"""([\\s\\S]{0,${MAX_CARACTERES_CARTAO + 1}}?)"""`, "dgu");
+// Entre o ")" e as aspas pode vir a COR do cartão: "{vermelho}" (grupo 2; 08/12/2026). O texto de dentro é o grupo 3.
+const CARTAO = new RegExp(`\\(([^()[\\]\\n]{1,200})\\)[ \\t]*(?:\\{[ \\t]*([^{}\\n]{0,20}?)[ \\t]*\\}[ \\t]*)?"""([\\s\\S]{0,${MAX_CARACTERES_CARTAO + 1}}?)"""`, "dgu");
 // As [expressões] de dentro de um cartão (nada de colchetes dentro, nem quebra de linha).
 // (com a ETIQUETA de efeito opcional logo depois do "]": "{cura}" ou "{dano}", grupo 2)
 const EXPRESSAO_DO_CARTAO = /\[([^[\]\n]{1,400})\](?:\{[ \t]*(cura|dano)[ \t]*\})?/giu;
@@ -616,12 +622,19 @@ export function analisarFicha(texto: string, atuais?: ReadonlyMap<string, number
     const cartoes: CartaoFicha[] = [];
     for (const achou of achadosDosCartoes) {
         const lugarDoNome = achou.indices?.[1];
-        const lugarDoTexto = achou.indices?.[2];
+        const lugarDoTexto = achou.indices?.[3];
         if (!lugarDoNome || !lugarDoTexto) continue;
-        const conteudo = achou[2];
+        const conteudo = achou[3];
         let erro: string | null = null;
+        // A COR: o nome escrito entre as chaves (sem diferença de maiúsculas); um nome fora da lista vira um ERRO do cartão, que diz quais valem.
+        const nomeDaCor = achou[2]?.trim().toLowerCase();
+        const lugarDaCor = achou.indices?.[2];
+        const cor = nomeDaCor ? (CORES_CARTAO.find((c) => c.nome === nomeDaCor)?.cor ?? null) : null;
+        if (nomeDaCor && cor === null) erro = `Cor desconhecida: "${achou[2]?.trim()}". Use uma destas: ${CORES_CARTAO.map((c) => c.nome).join(", ")}.`;
+        // (a marca inteira, com as chaves: do "{" ao "}". O grupo só tem o nome; as chaves ficam um caractere fora, com os espaços de dentro)
+        const posCor = lugarDaCor ? { inicio: texto.lastIndexOf("{", lugarDaCor[0]), fim: texto.indexOf("}", lugarDaCor[1]) + 1 } : null;
         const expressoes: ExpressaoDoCartao[] = [];
-        if (conteudo.length > MAX_CARACTERES_CARTAO) erro = `O cartão passa de ${MAX_CARACTERES_CARTAO} caracteres.`;
+        if (conteudo.length > MAX_CARACTERES_CARTAO) erro ??= `O cartão passa de ${MAX_CARACTERES_CARTAO} caracteres.`;
         else {
             for (const e of conteudo.matchAll(EXPRESSAO_DO_CARTAO)) {
                 const formula = e[1].trim();
@@ -658,6 +671,8 @@ export function analisarFicha(texto: string, atuais?: ReadonlyMap<string, number
             posTexto: { inicio: lugarDoTexto[0], fim: lugarDoTexto[1] },
             posTotal: { inicio: achou.index ?? 0, fim: (achou.index ?? 0) + achou[0].length },
             expressoes,
+            cor,
+            posCor,
         });
     }
     return { aba: 0, variaveis, rolagens, cartoes };
@@ -897,6 +912,8 @@ export interface CartaoRolado {
     ficha: string;
     /** O texto do cartão, em ordem, cortado nas [expressões]: o texto fica como foi escrito e cada expressão vira o seu resultado. */
     pedacos: PedacoDoCartao[];
+    /** A COR do cartão (uma das CORES_CARTAO; 08/12/2026); ausente = o verde-água padrão. O chat pinta o cartão com ela. */
+    cor?: number;
 }
 
 /**
@@ -950,5 +967,5 @@ export function rolarCartaoDaAnalise(analise: AnaliseDaFicha, indice: number, no
     if (primeiro?.tipo === "texto") primeiro.texto = primeiro.texto.replace(/^\s+/, "");
     const ultimo = pedacos[pedacos.length - 1];
     if (ultimo?.tipo === "texto") ultimo.texto = ultimo.texto.replace(/\s+$/, "");
-    return { ok: true, valor: { nome: cartao.nome, ficha: nomeDaFicha, pedacos: pedacos.filter((p) => p.tipo !== "texto" || p.texto !== "") } };
+    return { ok: true, valor: { nome: cartao.nome, ficha: nomeDaFicha, pedacos: pedacos.filter((p) => p.tipo !== "texto" || p.texto !== ""), ...(cartao.cor !== null && { cor: cartao.cor }) } };
 }

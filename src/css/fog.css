@@ -1,4 +1,15 @@
 /* O painel do FOG (4ª barra da pilha da esquerda, só do mestre; ui/painelFog.ts). */
+/* O aviso do SITE DE TESTE (modo local): o fog só funciona online. Cinza, discreto, como as dicas dos painéis. */
+#fog-aviso-local {
+    margin: 0;
+    padding: 6px 8px;
+    border: 1px solid #4a4a58;
+    border-radius: 6px;
+    background: #26262f;
+    color: #b8b8c6;
+    font-size: 11px;
+    line-height: 1.4;
+}
 /* Ativar / Resetar / Remover: desligado, "Ativar fog" ocupa a linha toda; ligado, "Resetar" e "Remover" dividem a linha (o [hidden] da camada de utilitários esconde o que não vale). */
 #fog-estado {
     display: grid;

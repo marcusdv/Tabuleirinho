@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ALTURA_DESENHO_NOTA, LARGURA_DESENHO_NOTA, MAX_NUMEROS_DESENHO_NOTA, MAX_TRACOS_NOTA } from "../../src/config.ts";
-import { FONTE_PADRAO_NOTA, FONTES_DE_NOTA, TIPOS_DE_NOTA, limparDesenhoDaNota, limparNota, mudarNota, novaNota, podeEditarNota, podeGerenciarNota, podeLerNota, tituloDaNota } from "../../src/notas.ts";
+import { FONTE_PADRAO_NOTA, FONTES_DE_NOTA, TIPOS_DE_NOTA, eImagemDeNota, nomeDaNota, notasEmOrdem, idDaImagemEnviada, limparDesenhoDaNota, limparNota, mudarNota, novaNota, podeEditarNota, podeGerenciarNota, podeLerNota, podeUsarTipoDeNota, tituloDaNota } from "../../src/notas.ts";
+import { lerPedido } from "../../src/protocolo.ts";
 
 const ana = { usuario: "ana", mestre: false };
 const beto = { usuario: "beto", mestre: false };
@@ -118,4 +119,59 @@ test("TAMANHO da letra e PAPEL TIMBRADO (5º ajuste de 06/12/2026): a nota nasce
     assert.equal(tituloDaNota(nota), "");
     const r = mudarNota(nota, { tamanhoFonte: 32 }, { usuario: "x", mestre: true }, 2);
     assert.ok(r.ok && r.nota.tamanhoFonte === 32);
+});
+
+test("NOTA DE IMAGEM (08/12/2026): só o mestre cria, passa uma nota para o tipo e escolhe a imagem; só imagens da lista ou ids enviados", () => {
+    // o tipo
+    assert.equal(podeUsarTipoDeNota("imagem", mestre), true);
+    assert.equal(podeUsarTipoDeNota("imagem", ana), false);
+    assert.equal(podeUsarTipoDeNota("carta", ana), true);
+    assert.ok(TIPOS_DE_NOTA.some((t) => t.id === "imagem"));
+    // os valores da imagem
+    assert.equal(eImagemDeNota(""), true);
+    assert.equal(eImagemDeNota("exemplo:feira"), true);
+    assert.equal(eImagemDeNota("exemplo:../../etc/passwd"), false, "exemplo fora da lista");
+    assert.equal(eImagemDeNota("enviada:0123456789abcdef"), true);
+    assert.equal(eImagemDeNota("enviada:0123456789ABCDEF"), false, "só hexadecimal minúsculo");
+    assert.equal(eImagemDeNota("enviada:../x"), false);
+    assert.equal(eImagemDeNota("https://exemplo.com/a.png"), false, "nada de endereço de fora");
+    assert.equal(idDaImagemEnviada("enviada:0123456789abcdef"), "0123456789abcdef");
+    assert.equal(idDaImagemEnviada("exemplo:feira"), null);
+    // as regras de mudarNota
+    const daAna = { ...novaNota(1, "carta", "ana", "Ana", 0), acesso: "edicao" as const };
+    assert.equal(mudarNota(daAna, { tipo: "imagem" }, ana, 1).ok, false, "jogador não passa a nota para imagem");
+    assert.equal(mudarNota(daAna, { imagem: "exemplo:feira" }, ana, 1).ok, false, "jogador não escolhe a imagem");
+    const feito = mudarNota(daAna, { tipo: "imagem", imagem: "exemplo:castelo" }, mestre, 1);
+    assert.ok(feito.ok);
+    assert.equal(feito.nota.imagem, "exemplo:castelo");
+    // um jogador que EDITA uma nota de imagem muda o texto (a imagem fica)
+    const texto = mudarNota(feito.nota, { texto: "Oi" }, beto, 2);
+    assert.ok(texto.ok);
+    assert.equal(texto.nota.imagem, "exemplo:castelo");
+    // arquivo antigo (sem o campo) fica sem imagem; um valor estranho também
+    const { imagem: _fora, ...antiga } = novaNota(4, "carta", null, "", 0);
+    assert.equal(limparNota(antiga)?.imagem, "");
+    assert.equal(limparNota({ ...novaNota(5, "imagem", null, "", 0), imagem: "javascript:alert(1)" })?.imagem, "");
+    // o protocolo recusa o pedido com uma imagem inválida
+    assert.equal(lerPedido({ tipo: "editar_nota", id: 1, imagem: "exemplo:nada" }), null);
+    assert.deepEqual(lerPedido({ tipo: "editar_nota", id: 1, imagem: "exemplo:feira" }), { tipo: "editar_nota", id: 1, imagem: "exemplo:feira" });
+});
+
+test("NOME da nota (08/12/2026): a lista mostra o nome ou, sem ele, o título; quem edita a nota muda o nome; arquivo antigo fica sem nome", () => {
+    const nota = { ...novaNota(1, "carta", "ana", "Ana", 0), titulo: "Para Thorin", acesso: "edicao" as const };
+    assert.equal(nomeDaNota(nota), "Para Thorin");
+    const feito = mudarNota(nota, { nome: "Carta da Ladina" }, beto, 1);
+    assert.ok(feito.ok);
+    assert.equal(nomeDaNota(feito.nota), "Carta da Ladina");
+    assert.equal(mudarNota(novaNota(2, "carta", "ana", "Ana", 0), { nome: "x" }, beto, 1).ok, false, "privada: beto não muda o nome");
+    const { nome: _fora, ...antiga } = novaNota(3, "carta", null, "", 0);
+    assert.equal(limparNota(antiga)?.nome, "");
+    assert.equal(lerPedido({ tipo: "editar_nota", id: 1, nome: "x".repeat(81) }), null, "nome comprido demais");
+    assert.deepEqual(lerPedido({ tipo: "editar_nota", id: 1, nome: "Cartaz" }), { tipo: "editar_nota", id: 1, nome: "Cartaz" });
+});
+
+test("ORDEM da lista (08/12/2026): como uma PILHA, a criada por último em cima; mexer numa nota não a tira do lugar", () => {
+    const velha = { ...novaNota(1, "carta", null, "", 0), atualizada: 999 }; // (mudada por último)
+    const nova = novaNota(2, "carta", null, "", 5);
+    assert.deepEqual(notasEmOrdem([velha, nova]).map((n) => n.id), [2, 1]);
 });

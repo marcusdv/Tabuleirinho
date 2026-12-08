@@ -8,10 +8,10 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { join, relative, sep } from "node:path";
-import { crc32 } from "node:zlib";
+import { crc32, deflateRawSync } from "node:zlib";
 
 /** Todos os arquivos de uma pasta (recursivo), com o caminho relativo usando "/" (como o ZIP exige). Pastas vazias não entram. */
-async function listarArquivos(raiz: string, pasta = raiz): Promise<string[]> {
+export async function listarArquivos(raiz: string, pasta = raiz): Promise<string[]> {
     const achados: string[] = [];
     for (const entrada of await readdir(pasta, { withFileTypes: true })) {
         const completo = join(pasta, entrada.name);
@@ -26,6 +26,83 @@ function dataDoZip(quando: Date): { hora: number; data: number } {
     return { hora: (quando.getHours() << 11) | (quando.getMinutes() << 5) | Math.floor(quando.getSeconds() / 2), data: ((Math.max(quando.getFullYear(), 1980) - 1980) << 9) | ((quando.getMonth() + 1) << 5) | quando.getDate() };
 }
 
+/** Um arquivo para o ZIP: o nome (relativo, com "/"), como ler o conteúdo (lido só na hora de escrever: um por vez na memória) e a data. */
+export interface ArquivoDoZip {
+    nome: string;
+    ler(): Promise<Buffer>;
+    quando: Date;
+    executavel?: boolean; // marca de "programa" do Linux/macOS (ex.: o iniciar_linux.sh do pacote): sem ela, descompactar dá "Permission denied"
+}
+
+/**
+ * Escreve um ZIP com estes arquivos, parte por parte, por `escrever` (a resposta HTTP do backup, ou um arquivo no disco: o pacote, scripts/empacotar.ts).
+ * `comprimir` (o pacote, 08/12/2026) guarda cada arquivo COMPRIMIDO ("deflate") quando isso diminui o tamanho; sem ele, tudo vai "guardado" (o backup:
+ * as imagens já são comprimidas). Um arquivo que some no meio do caminho fica de fora.
+ */
+export async function escreverZip(escrever: (parte: Buffer) => Promise<void>, arquivos: readonly ArquivoDoZip[], comprimir = false): Promise<void> {
+    const central: Buffer[] = [];
+    let deslocamento = 0;
+    let quantos = 0;
+    for (const arquivo of arquivos) {
+        let original: Buffer;
+        try {
+            original = await arquivo.ler();
+        } catch {
+            continue; // (o arquivo sumiu no meio do caminho: fica de fora)
+        }
+        const nomeBytes = Buffer.from(arquivo.nome, "utf8");
+        const { hora, data } = dataDoZip(arquivo.quando);
+        const soma = crc32(original);
+        const comprimido = comprimir ? deflateRawSync(original) : null;
+        const usarComprimido = comprimido !== null && comprimido.length < original.length;
+        const conteudo = usarComprimido ? comprimido : original;
+        const metodo = usarComprimido ? 8 : 0; // 8 = deflate; 0 = guardado, sem compressão
+        // Cabeçalho LOCAL + nome + conteúdo.
+        const local = Buffer.alloc(30);
+        local.writeUInt32LE(0x04034b50, 0); // assinatura do cabeçalho local
+        local.writeUInt16LE(20, 4); // versão necessária
+        local.writeUInt16LE(0x0800, 6); // nomes em UTF-8
+        local.writeUInt16LE(metodo, 8);
+        local.writeUInt16LE(hora, 10);
+        local.writeUInt16LE(data, 12);
+        local.writeUInt32LE(soma, 14);
+        local.writeUInt32LE(conteudo.length, 18); // tamanho no zip
+        local.writeUInt32LE(original.length, 22); // tamanho original
+        local.writeUInt16LE(nomeBytes.length, 26);
+        local.writeUInt16LE(0, 28);
+        await escrever(local);
+        await escrever(nomeBytes);
+        await escrever(conteudo);
+        // A entrada do DIRETÓRIO CENTRAL (vai no fim). "Feito no Unix" (3) e as permissões guardam a marca de executável.
+        const entrada = Buffer.alloc(46);
+        entrada.writeUInt32LE(0x02014b50, 0); // assinatura da entrada do diretório central
+        entrada.writeUInt16LE((3 << 8) | 20, 4); // feito por: Unix, versão 2.0
+        entrada.writeUInt16LE(20, 6);
+        entrada.writeUInt16LE(0x0800, 8);
+        entrada.writeUInt16LE(metodo, 10);
+        entrada.writeUInt16LE(hora, 12);
+        entrada.writeUInt16LE(data, 14);
+        entrada.writeUInt32LE(soma, 16);
+        entrada.writeUInt32LE(conteudo.length, 20);
+        entrada.writeUInt32LE(original.length, 24);
+        entrada.writeUInt16LE(nomeBytes.length, 28);
+        entrada.writeUInt32LE(((arquivo.executavel ? 0o100755 : 0o100644) << 16) >>> 0, 38); // permissões do Unix (arquivo comum)
+        entrada.writeUInt32LE(deslocamento, 42);
+        central.push(entrada, nomeBytes);
+        deslocamento += 30 + nomeBytes.length + conteudo.length;
+        quantos++;
+    }
+    const diretorio = Buffer.concat(central);
+    const fim = Buffer.alloc(22);
+    fim.writeUInt32LE(0x06054b50, 0); // assinatura do fim do diretório central
+    fim.writeUInt16LE(quantos, 8);
+    fim.writeUInt16LE(quantos, 10);
+    fim.writeUInt32LE(diretorio.length, 12);
+    fim.writeUInt32LE(deslocamento, 16);
+    await escrever(diretorio);
+    await escrever(fim);
+}
+
 /** Escreve o .zip da pasta `raiz` na resposta HTTP (com o nome de arquivo sugerido para o download). */
 export async function enviarBackup(resposta: ServerResponse, raiz: string, nomeDoArquivo: string, extras: { nome: string; texto: string }[] = []): Promise<void> {
     const arquivos = await listarArquivos(raiz);
@@ -36,62 +113,18 @@ export async function enviarBackup(resposta: ServerResponse, raiz: string, nomeD
         "x-content-type-options": "nosniff",
     });
     const escrever = (parte: Buffer): Promise<void> => new Promise((pronto) => (resposta.write(parte) ? pronto() : resposta.once("drain", () => pronto())));
-    const central: Buffer[] = [];
-    let deslocamento = 0;
-    /** Escreve UM arquivo no zip (cabeçalho local + nome + conteúdo) e guarda a entrada do diretório central. */
-    const adicionar = async (nome: string, conteudo: Buffer, quando: Date): Promise<void> => {
-        const nomeBytes = Buffer.from(nome, "utf8");
-        const { hora, data } = dataDoZip(quando);
-        const soma = crc32(conteudo);
-        const local = Buffer.alloc(30);
-        local.writeUInt32LE(0x04034b50, 0); // assinatura do cabeçalho local
-        local.writeUInt16LE(20, 4); // versão necessária
-        local.writeUInt16LE(0x0800, 6); // nomes em UTF-8
-        local.writeUInt16LE(0, 8); // método 0 = guardado, sem compressão
-        local.writeUInt16LE(hora, 10);
-        local.writeUInt16LE(data, 12);
-        local.writeUInt32LE(soma, 14);
-        local.writeUInt32LE(conteudo.length, 18);
-        local.writeUInt32LE(conteudo.length, 22);
-        local.writeUInt16LE(nomeBytes.length, 26);
-        local.writeUInt16LE(0, 28);
-        await escrever(local);
-        await escrever(nomeBytes);
-        await escrever(conteudo);
-        const entrada = Buffer.alloc(46);
-        entrada.writeUInt32LE(0x02014b50, 0); // assinatura da entrada do diretório central
-        entrada.writeUInt16LE(20, 4);
-        entrada.writeUInt16LE(20, 6);
-        entrada.writeUInt16LE(0x0800, 8);
-        entrada.writeUInt16LE(0, 10);
-        entrada.writeUInt16LE(hora, 12);
-        entrada.writeUInt16LE(data, 14);
-        entrada.writeUInt32LE(soma, 16);
-        entrada.writeUInt32LE(conteudo.length, 20);
-        entrada.writeUInt32LE(conteudo.length, 24);
-        entrada.writeUInt16LE(nomeBytes.length, 28);
-        entrada.writeUInt32LE(deslocamento, 42);
-        central.push(entrada, nomeBytes);
-        deslocamento += 30 + nomeBytes.length + conteudo.length;
-    };
-    // O arquivo de INSTRUÇÕES vai primeiro (quem abre o zip o vê logo).
-    for (const extra of extras) await adicionar(extra.nome, Buffer.from(extra.texto, "utf8"), new Date());
-    for (const nome of arquivos) {
-        try {
-            await adicionar(nome, await readFile(join(raiz, nome)), (await stat(join(raiz, nome))).mtime);
-        } catch {
-            continue; // (o arquivo sumiu no meio do caminho: fica de fora)
-        }
-    }
-    const diretorio = Buffer.concat(central);
-    const fim = Buffer.alloc(22);
-    fim.writeUInt32LE(0x06054b50, 0); // assinatura do fim do diretório central
-    fim.writeUInt16LE(central.length / 2, 8);
-    fim.writeUInt16LE(central.length / 2, 10);
-    fim.writeUInt32LE(diretorio.length, 12);
-    fim.writeUInt32LE(deslocamento, 16);
-    await escrever(diretorio);
-    await escrever(fim);
+    const agora = new Date();
+    await escreverZip(escrever, [
+        // O arquivo de INSTRUÇÕES vai primeiro (quem abre o zip o vê logo).
+        ...extras.map((extra) => ({ nome: extra.nome, ler: async () => Buffer.from(extra.texto, "utf8"), quando: agora })),
+        ...(await Promise.all(
+            arquivos.map(async (nome) => ({
+                nome,
+                ler: () => readFile(join(raiz, nome)),
+                quando: await stat(join(raiz, nome)).then((s) => s.mtime, () => agora),
+            })),
+        )),
+    ]);
     resposta.end();
 }
 

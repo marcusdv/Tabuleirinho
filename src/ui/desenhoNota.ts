@@ -7,6 +7,10 @@
 // largura da nota (o mesmo desenho em qualquer tela; a altura usa a mesma escala). A BORRACHA também é um traço (cor null): desenhado com "destination-out", ele APAGA o que está
 // por baixo, deixando ver o papel. Os traços são desenhados sempre na ordem em que foram feitos.
 //
+// NA NOTA DE IMAGEM (08/12/2026, pedido do dono: "ao salvar, a janela ocupa toda a imagem e o desenho feito é deslocado"): o desenho fica PRESO À IMAGEM
+// (`prenderNaImagem`). O canvas vai para dentro do quadro da imagem e cobre só a FIGURA à vista (descontando as faixas do `object-fit: contain`), e as
+// unidades passam a ser da LARGURA DA IMAGEM. Assim o traço fica no mesmo lugar da imagem em qualquer tamanho de janela (na edição, na leitura, ao redimensionar).
+//
 // Este módulo só desenha e junta os traços. Quem SALVA é o ui/notas.ts (o desenho vai junto com o texto no "Salvar", e o servidor confere tudo de novo).
 // =====================================================================
 
@@ -53,6 +57,8 @@ export interface DesenhoNota {
     mudou(): boolean;
     /** Fecha a caixa do seletor de cor (ao sair da edição). */
     fecharCor(): void;
+    /** PRENDE o desenho à IMAGEM da nota de imagem (o canvas cobre só a figura e as unidades são da largura dela), ou SOLTA (null: volta a cobrir a folha). */
+    prenderNaImagem(imagem: HTMLImageElement | null): void;
     /** Volta o desenho ao que era antes do último traço (ou do último "Limpar"). Devolve false se não havia o que desfazer. */
     desfazer(): boolean;
     /** Refaz o que o último "desfazer" tirou. Devolve false se não havia o que refazer. */
@@ -112,6 +118,7 @@ export function criarDesenhoNota(opcoes: OpcoesDesenhoNota): DesenhoNota {
     /** A ALTURA do canvas na tela: a da nota à vista (no mínimo), ou até o fim do texto, ou até o ponto mais baixo do desenho (o que for maior).
      *  Vai por uma variável CSS (--altura-desenho), como as outras medidas que o JavaScript muda. */
     function ajustarAltura(): void {
+        if (imagemPresa) return ajustarNaImagem(imagemPresa);
         const { folha, conteudo } = opcoes;
         const largura = Math.max(1, folha.clientWidth);
         const estiloFolha = getComputedStyle(folha);
@@ -167,6 +174,31 @@ export function criarDesenhoNota(opcoes: OpcoesDesenhoNota): DesenhoNota {
         contexto.clearRect(0, 0, canvas.width, canvas.height);
         for (const traco of tracos) desenharTraco(traco);
     }
+    // PRESO À IMAGEM: o canvas fica dentro do quadro da imagem (o <figure>, que é o "pai posicionado"), no retângulo da FIGURA à vista.
+    const casaDaFolha = canvas.parentElement; // (onde o canvas mora nas notas comuns: a folha)
+    let imagemPresa: HTMLImageElement | null = null;
+    /** Mede a FIGURA dentro do <img> (com `object-fit: contain`, a figura pode ter faixas dos lados ou em cima e embaixo) e põe o canvas exatamente em cima dela. */
+    function ajustarNaImagem(img: HTMLImageElement): void {
+        const caixaL = img.clientWidth;
+        const caixaA = img.clientHeight;
+        let largura = caixaL;
+        let altura = caixaA;
+        if (img.naturalWidth > 0 && img.naturalHeight > 0 && caixaL > 0 && caixaA > 0) {
+            const fator = Math.min(caixaL / img.naturalWidth, caixaA / img.naturalHeight);
+            largura = img.naturalWidth * fator;
+            altura = img.naturalHeight * fator;
+        }
+        const definir = (nome: string, px: number): void => {
+            const valor = `${Math.round(px * 100) / 100}px`;
+            if (canvas.style.getPropertyValue(nome) !== valor) canvas.style.setProperty(nome, valor);
+        };
+        definir("--desenho-x", img.offsetLeft + (caixaL - largura) / 2);
+        definir("--desenho-y", img.offsetTop + (caixaA - altura) / 2);
+        definir("--desenho-largura", Math.max(1, largura));
+        definir("--altura-desenho", Math.max(1, altura));
+    }
+    const aoCarregarImagem = (): void => redesenhar();
+
     // A nota mudou de tamanho (janela redimensionada) ou o texto cresceu: a altura e a escala do canvas acompanham, e o desenho é refeito.
     const observador = new ResizeObserver(redesenhar);
     observador.observe(canvas);
@@ -222,7 +254,9 @@ export function criarDesenhoNota(opcoes: OpcoesDesenhoNota): DesenhoNota {
         const caixa = canvas.getBoundingClientRect();
         const x = ((e.clientX - caixa.left) / Math.max(1, caixa.width)) * LARGURA_DESENHO_NOTA;
         const y = ((e.clientY - caixa.top) / Math.max(1, caixa.width)) * LARGURA_DESENHO_NOTA; // (a MESMA escala da largura)
-        return [Math.round(Math.min(LARGURA_DESENHO_NOTA, Math.max(0, x))), Math.round(Math.min(ALTURA_DESENHO_NOTA, Math.max(0, y)))];
+        // (preso à imagem, o ponto não passa da borda de baixo da figura)
+        const maxY = imagemPresa ? Math.min(ALTURA_DESENHO_NOTA, (caixa.height / Math.max(1, caixa.width)) * LARGURA_DESENHO_NOTA) : ALTURA_DESENHO_NOTA;
+        return [Math.round(Math.min(LARGURA_DESENHO_NOTA, Math.max(0, x))), Math.round(Math.min(maxY, Math.max(0, y)))];
     }
 
     /** Os LIMITES do desenho (os mesmos que o servidor confere): avisa uma vez e não deixa passar. */
@@ -290,6 +324,23 @@ export function criarDesenhoNota(opcoes: OpcoesDesenhoNota): DesenhoNota {
         tracos: () => tracos.map((t) => ({ ...t, pontos: [...t.pontos] })),
         mudou: () => mudou,
         fecharCor: () => seletorCor.fechar(),
+        prenderNaImagem(imagem) {
+            if (imagem === imagemPresa) return;
+            if (imagemPresa) {
+                observador.unobserve(imagemPresa);
+                imagemPresa.removeEventListener("load", aoCarregarImagem);
+            }
+            imagemPresa = imagem;
+            if (imagem) {
+                imagem.parentElement?.append(canvas); // (dentro do quadro: ele acompanha a imagem, inclusive a "presa" da imagem em pé)
+                observador.observe(imagem);
+                imagem.addEventListener("load", aoCarregarImagem);
+            } else {
+                casaDaFolha?.append(canvas);
+                for (const nome of ["--desenho-x", "--desenho-y", "--desenho-largura"]) canvas.style.removeProperty(nome);
+            }
+            redesenhar();
+        },
         desfazer: () => voltarPara(paraDesfazer, paraRefazer),
         refazer: () => voltarPara(paraRefazer, paraDesfazer),
     };

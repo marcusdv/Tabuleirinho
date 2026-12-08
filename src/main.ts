@@ -489,6 +489,7 @@ async function iniciar(): Promise<void> {
     let meuUsuario: string | null = null; // o id de usuário desta pessoa (o servidor o manda ao entrar; declarado aqui em cima porque as notas o leem já na criação)
     // A aba NOTAS (06/12/2026): online, cada pedido vai ao SERVIDOR e a nota volta pelo evento "nota" (nada muda antes); no modo local, as notas vivem só nesta aba do navegador.
     let notasLocais: Nota[] = [];
+    const imagensLocaisDeNotas = new Map<string, string>(); // MODO LOCAL: as imagens enviadas às notas de imagem (id -> endereço `blob:` desta aba)
     let proximaNotaLocal = 1;
     const quemNasNotas = () => ({ usuario: meuUsuario ?? "local", mestre: estado.mestre });
     const notas = criarNotas({
@@ -506,6 +507,7 @@ async function iniciar(): Promise<void> {
                     tipo: "editar_nota",
                     id,
                     ...(mudancas.titulo !== undefined && { titulo: mudancas.titulo }),
+                    ...(mudancas.nome !== undefined && { nome: mudancas.nome }),
                     ...(mudancas.tipo !== undefined && { tipoNota: mudancas.tipo }),
                     ...(mudancas.fonte !== undefined && { fonte: mudancas.fonte }),
                     ...(mudancas.tamanhoFonte !== undefined && { tamanhoFonte: mudancas.tamanhoFonte }),
@@ -513,6 +515,7 @@ async function iniciar(): Promise<void> {
                     ...(mudancas.acesso !== undefined && { acesso: mudancas.acesso }),
                     ...(mudancas.pessoas !== undefined && { pessoas: mudancas.pessoas }), // (faltava: online, os jogadores marcados um a um não eram salvos; consertado em 06/12/2026)
                     ...(mudancas.desenho !== undefined && { desenho: mudancas.desenho }),
+                    ...(mudancas.imagem !== undefined && { imagem: mudancas.imagem }), // (a NOTA DE IMAGEM, 08/12/2026: só o mestre; o servidor confere)
                 });
             const atual = notasLocais.find((n) => n.id === id);
             if (!atual) return;
@@ -527,6 +530,32 @@ async function iniciar(): Promise<void> {
             notas.remover(id);
         },
         avisar: (texto) => aviso.mostrar(texto, { duracaoMs: TEMPO_AVISO_MAPA_MS }), // (ex.: o desenho da nota chegou ao limite)
+        // MOSTRAR AOS JOGADORES (08/12/2026): online, o servidor abre a nota na tela de todos; no site de teste não há jogadores.
+        aoMostrar(id) {
+            if (!rede?.ativa) return aviso.mostrar("No site de teste não há jogadores. Online, esta nota abriria na tela de todos.", { duracaoMs: TEMPO_AVISO_MAPA_MS });
+            rede.enviar({ tipo: "mostrar_nota", id });
+            aviso.mostrar("Nota mostrada aos jogadores.", { duracaoMs: TEMPO_AVISO_MAPA_MS });
+        },
+        // A NOTA DE IMAGEM (08/12/2026): a imagem enviada vai por HTTP (como os mapas: nunca pelo WebSocket), e volta só para quem pode ler a nota.
+        // No MODO LOCAL não há servidor: a imagem fica só nesta aba (um endereço `blob:` do próprio navegador), com um id no mesmo formato dos do servidor.
+        async enviarImagem(arquivo) {
+            if (!rede?.ativa) {
+                if (!["image/png", "image/jpeg", "image/webp"].includes(arquivo.type)) return { ok: false, erro: "Só imagens PNG, JPEG ou WebP são aceitas." };
+                const id = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
+                imagensLocaisDeNotas.set(id, URL.createObjectURL(arquivo));
+                return { ok: true, id };
+            }
+            try {
+                const resposta = await fetch("/notas-imagens", { method: "POST", headers: cabecalhoDaSessao(), body: arquivo }); // (o servidor lê o TIPO pelos bytes)
+                const corpo = (await resposta.json().catch(() => null)) as { id?: unknown; erro?: string } | null;
+                if (!resposta.ok || typeof corpo?.id !== "string") return { ok: false, erro: corpo?.erro ?? `O servidor recusou a imagem (erro ${resposta.status}).` };
+                return { ok: true, id: corpo.id };
+            } catch {
+                return { ok: false, erro: "Não foi possível falar com o servidor." };
+            }
+        },
+        // (uma <img> não manda cabeçalhos: a sessão vai no endereço, como no WebSocket)
+        enderecoDaImagemEnviada: (id) => imagensLocaisDeNotas.get(id) ?? `/notas-imagens/${id}?token=${encodeURIComponent(lerSessao()?.token ?? "")}`,
     });
     // O chat (coluna da direita). Local: enviar guarda a mensagem no estado e refaz a lista. Online: o servidor cria e avisa.
     const chat = criarChat({
@@ -760,6 +789,39 @@ async function iniciar(): Promise<void> {
         return null;
     }
 
+    /** Usa um CARTÃO da ficha (o clique no nome dele, a lista lateral ou o acesso rápido): online, o SERVIDOR calcula e manda ao chat; no modo local, aqui mesmo. Devolve o motivo de não usar, ou null. */
+    function usarCartaoDeFicha(id: number, versao: number, aba: number, indice: number, token: number | null, secreta = false): string | null {
+        if (!podeRolarAgora()) return mensagemDeLimite; // (o limite anti-spam é o mesmo das rolagens)
+        if (rede?.ativa) {
+            comAtrasoDeRolagem(() =>
+                rede?.enviar({
+                    tipo: "usar_cartao",
+                    id,
+                    versao,
+                    aba,
+                    indice,
+                    token,
+                    ...(secreta && { secreta: true }),
+                }),
+            ); // o SERVIDOR calcula, rola e o cartão chega pelo chat (evento "mensagem")
+            return null;
+        }
+        const ficha = estado.fichas.find((f) => f.id === id);
+        if (!ficha) return "Essa ficha não existe.";
+        const analise = analisarAbas(
+            ficha.abas.map((a) => a.texto),
+            valoresAtuaisDaFicha(id),
+        )[aba];
+        if (!analise) return "Essa página não existe.";
+        const resultado = rolarCartaoDaAnalise(analise, indice, ficha.nome, Math.random); // modo local: calcula e rola aqui mesmo
+        if (!resultado.ok) return resultado.erro;
+        comAtrasoDeRolagem(() => {
+            adicionarCartaoDeFicha(AUTOR_PROVISORIO, resultado.valor, tokenDaRolagem(id, token), secreta);
+            chat.atualizar();
+        });
+        return null;
+    }
+
     // O ACESSO RÁPIDO (06/12/2026; ui/acessoRapido.ts): uma BARRA DE HABILIDADES no pé do mapa, com 9 espaços (teclas 1 a 9). Rolar usa o mesmo caminho da ficha (`rolarRolagemDeFicha`), com a versão ATUAL
     // da ficha e o NOME da rolagem (o servidor confere, ou acha a rolagem pelo nome se ela mudou de lugar).
     const acessoRapido = criarAcessoRapido({
@@ -769,6 +831,13 @@ async function iniciar(): Promise<void> {
         aoRolar: (item, secreta) => {
             const ficha = estado.fichas.find((f) => f.id === item.ficha);
             if (!ficha) return "Essa ficha não existe mais (ou não é sua).";
+            if (item.cartao) {
+                // Um CARTÃO (08/12/2026): achado pelo NOME na versão atual da página (ele pode ter mudado de lugar no texto).
+                const analise = analisarAbas(ficha.abas.map((a) => a.texto), valoresAtuaisDaFicha(ficha.id))[item.aba];
+                const indice = analise?.cartoes.findIndex((c) => c.nome === item.nome) ?? -1;
+                if (indice < 0) return `O cartão "${item.nome}" não está mais nessa página da ficha.`;
+                return usarCartaoDeFicha(ficha.id, ficha.versao, item.aba, indice, item.token, secreta);
+            }
             return rolarRolagemDeFicha(ficha.id, ficha.versao, item.aba, item.indice, item.token, secreta, item.nome);
         },
         avisar: (texto) => aviso.mostrar(texto, { duracaoMs: TEMPO_AVISO_MAPA_MS }),
@@ -797,39 +866,9 @@ async function iniciar(): Promise<void> {
             if (ajustarValorDaFicha(id, nome, delta).ok) aplicarValoresDaFicha(id); // modo local: tudo aqui
         },
         aoRolar: (id, versao, aba, indice, token, secreta = false) => rolarRolagemDeFicha(id, versao, aba, indice, token, secreta),
-        estaNoAcessoRapido: (ficha, aba, nome) => acessoRapido.tem(ficha, aba, nome),
-        aoAlternarAcessoRapido: (item, colocar) => (colocar ? acessoRapido.adicionar(item) : acessoRapido.tirar(item.ficha, item.aba, item.nome)),
-        aoUsarCartao: (id, versao, aba, indice, token, secreta = false) => {
-            if (!podeRolarAgora()) return mensagemDeLimite; // (o limite anti-spam é o mesmo das rolagens)
-            if (rede?.ativa) {
-                comAtrasoDeRolagem(() =>
-                    rede?.enviar({
-                        tipo: "usar_cartao",
-                        id,
-                        versao,
-                        aba,
-                        indice,
-                        token,
-                        ...(secreta && { secreta: true }),
-                    }),
-                ); // o SERVIDOR calcula, rola e o cartão chega pelo chat (evento "mensagem")
-                return null;
-            }
-            const ficha = estado.fichas.find((f) => f.id === id);
-            if (!ficha) return "Essa ficha não existe.";
-            const analise = analisarAbas(
-                ficha.abas.map((a) => a.texto),
-                valoresAtuaisDaFicha(id),
-            )[aba];
-            if (!analise) return "Essa página não existe.";
-            const resultado = rolarCartaoDaAnalise(analise, indice, ficha.nome, Math.random); // modo local: calcula e rola aqui mesmo
-            if (!resultado.ok) return resultado.erro;
-            comAtrasoDeRolagem(() => {
-                adicionarCartaoDeFicha(AUTOR_PROVISORIO, resultado.valor, tokenDaRolagem(id, token), secreta);
-                chat.atualizar();
-            });
-            return null;
-        },
+        estaNoAcessoRapido: (ficha, aba, nome, cartao) => acessoRapido.tem(ficha, aba, nome, cartao),
+        aoAlternarAcessoRapido: (item, colocar) => (colocar ? acessoRapido.adicionar(item) : acessoRapido.tirar(item.ficha, item.aba, item.nome, !!item.cartao)),
+        aoUsarCartao: (id, versao, aba, indice, token, secreta = false) => usarCartaoDeFicha(id, versao, aba, indice, token, secreta),
         confirmarExcluirAba: (nome) =>
             confirmacao.perguntar({
                 titulo: "Excluir página?",
@@ -3077,6 +3116,9 @@ async function iniciar(): Promise<void> {
     // O PAPEL: online, vem do servidor (começa como jogador até ele dizer); sem servidor (modo local), `?papel=jogador` SIMULA o jogador (esconde o que é só do mestre); sem o parâmetro vale o mestre.
     estado.mestre = !modoOnline() && parametros.get("papel") !== "jogador";
     document.body.classList.toggle("jogador", !estado.mestre);
+    // No SITE DE TESTE (sem servidor), o painel Fog avisa que o fog só funciona de verdade online (pedido do dono, 08/12/2026).
+    const avisoFogLocal = document.getElementById("fog-aviso-local");
+    if (avisoFogLocal) avisoFogLocal.hidden = modoOnline();
     if (modoOnline()) {
         const status = criarStatusRede(); // (o botão Sair saiu da lista de online, pedido do dono, 08/12/2026)
         /** Um evento do servidor: aplica no ESTADO (as mesmas funções de estado.ts) e atualiza o desenho. */
@@ -3426,6 +3468,9 @@ async function iniciar(): Promise<void> {
                 case "nota_excluida":
                     notas.remover(evento.id);
                     return;
+                case "nota_mostrada":
+                    notas.mostrar(evento.id); // (o mestre mostrou esta nota a todos: abre a janela dela)
+                    return;
                 case "ficha_editada":
                     receberFicha(evento.ficha); // já está gravada no disco do servidor (com a versão nova)
                     bolsa.atualizarFichas();
@@ -3524,16 +3569,25 @@ async function iniciar(): Promise<void> {
                     }
                 }
                 // AS CARTAS DE EXEMPLO (5º ajuste de 06/12/2026, pedido do dono): notas já escritas, para conhecer os papéis e as letras.
-                const cartas: { tipo: Nota["tipo"]; titulo: string; texto: string; fonte?: Nota["fonte"] }[] = [
+                const cartas: { tipo: Nota["tipo"]; titulo: string; texto: string; fonte?: Nota["fonte"]; imagem?: string; nome?: string }[] = [
                     { tipo: "timbrado", titulo: "Guilda dos Aventureiros", texto: "# Contrato de serviço\n\nA Guilda oferece 50 peças de ouro a quem limpar a Caverna do Norte dos goblins que atacam as caravanas.\n\nApresentem-se ao mestre da guilda antes do pôr do sol." },
                     { tipo: "carta", titulo: "Para Thorin", texto: "Velho amigo,\n\nOs túneis abaixo da caverna escondem mais do que goblins. Cuidado com o ogro que guarda a ponte.\n\nCom estima,\nA Ladina", fonte: "Caveat" },
                     { tipo: "pergaminho", titulo: "Mapa do tesouro", texto: "Siga 30 passos (9 m) para o norte a partir da entrada.\nVire à esquerda na rocha com a marca do dragão.\nO baú está sob a terceira pedra.", fonte: "MedievalSharp" },
                 ];
+                // AS NOTAS DE IMAGEM de exemplo (08/12/2026, pedido do dono: "use as 3 imagens de exemplo"): uma para cada imagem de public/images/notas/. A do cartaz
+                // de procurado fica SEM texto, para mostrar a imagem ocupando a nota inteira.
+                cartas.push(
+                    { tipo: "imagem", titulo: "A feira de Vila Alta", texto: "Barracas de especiarias, tecidos e armas usadas tomam a praça toda manhã.\n\n**Rumor:** um mercador de capa verde compra mapas antigos e paga em ouro.", fonte: "Caveat", imagem: "exemplo:feira" },
+                    { tipo: "imagem", titulo: "Castelo de Pedra Alta", texto: "A fortaleza do barão vigia o vale há três gerações. Os portões fecham ao pôr do sol, e ninguém entra sem o selo do barão.", fonte: "MedievalSharp", imagem: "exemplo:castelo" },
+                    { tipo: "imagem", titulo: "", texto: "", imagem: "exemplo:procurado", nome: "Cartaz de procurado" }, // (sem título: o NOME aparece na lista)
+                );
                 for (const c of cartas) {
                     const nota = novaNota(proximaNotaLocal++, c.tipo, null, "", Date.now());
                     nota.titulo = c.titulo;
                     nota.texto = c.texto;
                     if (c.fonte) nota.fonte = c.fonte;
+                    if (c.imagem) nota.imagem = c.imagem;
+                    if (c.nome) nota.nome = c.nome;
                     nota.acesso = "leitura"; // (todos podem ler)
                     notasLocais.push(nota);
                     notas.receber(nota);

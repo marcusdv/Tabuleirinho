@@ -457,9 +457,19 @@ export const ALTURA_MIN_BALAO = 90;
 // ABA DE NOTAS (06/12/2026): cartas, pergaminhos e anotações (ver src/notas.ts)
 // ---------------------------------------------------------------------
 export const MAX_TITULO_NOTA = 80; // caracteres do título de uma nota
+export const MAX_NOME_NOTA = 80; // caracteres do NOME da nota (o que aparece na lista; sem ele, vale o título: 08/12/2026)
 export const MAX_TEXTO_NOTA = 20000; // caracteres do texto de uma nota (a ficha aceita 25000)
 export const LIMITE_NOTAS_POR_JOGADOR = 30; // quantas notas um jogador pode ter (o mestre não tem limite)
 export const TAMANHO_MAX_ARQUIVO_NOTA = 262144; // bytes (256 KB): ao ligar, o servidor ignora arquivos de nota maiores (20000 caracteres valem até ~60 KB em UTF-8, e o desenho cheio ~80 KB)
+// A NOTA DE IMAGEM (08/12/2026, pedido do dono: paisagens, personagens, cidades, itens...): a imagem ENVIADA pelo mestre fica em `dados/notas-imagens/` (servidor/imagensNotas.ts).
+export const MAX_BYTES_IMAGEM_NOTA = 10 * 1024 * 1024; // bytes (10 MB): o servidor RECUSA uma imagem de nota maior que isto, antes de lê-la inteira
+export const MAX_LADO_IMAGEM_NOTA = 8192; // pixels: o lado maior da imagem (lido no cabeçalho): uma imagem pequena em bytes pode ter bilhões de pixels
+export const FRACAO_TELA_JANELA_IMAGEM_NOTA = 0.85; // a janela da nota de imagem se AJUSTA à imagem (pedido do dono, 08/12/2026), ocupando no máximo esta fração da tela (largura e altura)
+export const FRACAO_MIN_IMAGEM_NOTA = 0.5; // com texto comprido, a imagem fica com pelo menos esta fração da altura da janela (o resto do texto rola)
+export const LARGURA_TEXTO_AO_LADO_NOTA = 340; // px: a coluna do TEXTO ao lado de uma imagem EM PÉ (mais alta que larga), ao ajustar a janela
+export const FRACAO_MAX_IMAGEM_AO_LADO_NOTA = 0.7; // a imagem em pé ocupa no máximo esta fração da largura da folha (o resto é do texto); igual ao 70cqw de notas.css
+export const MAX_IMAGENS_NOTA = 300; // quantas imagens de nota o servidor guarda
+export const MAX_BYTES_TOTAL_IMAGENS_NOTA = 1024 * 1024 * 1024; // bytes (1 GB): o espaço total das imagens de nota
 // O DESENHO da nota (06/12/2026, pedido do dono: lápis, borracha e cor). Os pontos são números inteiros numa "folha" de LARGURA_DESENHO_NOTA unidades de largura,
 // que se estica na largura da nota (o desenho é o mesmo em qualquer tela); a ALTURA usa a MESMA escala e vai até ALTURA_DESENHO_NOTA (4º ajuste de 06/12/2026, pedido do dono:
 // "desenhar em toda a altura da carta, até as bordas": a área de desenho é a nota inteira, e a altura depende do tamanho da janela; antes era uma folha fixa de 800 × 500).
@@ -502,4 +512,8 @@ export const CHAVE_ONLINE_OCULTO = "tabuleirinho.onlineOculto"; // "1" = a lista
 export const CHAVE_ACESSO_RAPIDO_OCULTO = "tabuleirinho.acessoRapidoOculto"; // "1" = a barra de acesso rápido OCULTA (só o botão da seta); o script do index.html lê a mesma chave antes da 1ª pintura
 export const CHAVE_ACESSO_RAPIDO = "tabuleirinho.acessoRapido"; // + "." + o usuário: as rolagens do acesso rápido de cada conta, neste navegador
 export const CORES_ACESSO_RAPIDO = [0xe5484d, 0xff7a45, 0xf5b83d, 0x9bd448, 0x2fc28a, 0x1fb5c9, 0x4f8cff, 0x7c6cf6, 0xb05ce8, 0xf06aa8]; // as cores FIXAS de um espaço do acesso rápido (as de CORES_TOKEN, sem o branco e o preto)
+// AS CORES DOS CARTÕES da ficha (08/12/2026, pedido do dono: "cores predefinidas iguais às da barra rápida"): as MESMAS de CORES_ACESSO_RAPIDO, cada uma com o NOME
+// que se escreve no cartão: `(Bola de Fogo){vermelho}"""texto"""`. Sem marca, o cartão fica com o verde-água de sempre.
+export const NOMES_CORES_CARTAO = ["vermelho", "laranja", "amarelo", "lima", "verde", "ciano", "azul", "anil", "roxo", "rosa"] as const;
+export const CORES_CARTAO: readonly { nome: string; cor: number }[] = NOMES_CORES_CARTAO.map((nome, i) => ({ nome, cor: CORES_ACESSO_RAPIDO[i] }));
 export const ALFA_COR_ACESSO_RAPIDO = 0.5; // a MESMA transparência para todas as cores do acesso rápido (o fundo escuro aparece por trás e o nome continua legível)

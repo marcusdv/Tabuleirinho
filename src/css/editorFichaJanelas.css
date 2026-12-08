@@ -46,23 +46,40 @@
 .divisoria-rotulo {
     display: none;
 }
-/* Painel ESCONDIDO: some, e a divisória vira uma ABA dourada no canto direito ("◂ Variáveis e rolagens") que dá para clicar ou arrastar para a esquerda e trazer o painel de volta. */
+/* Painel ESCONDIDO: some, e a divisória vira uma ABA no canto direito ("◂ Variáveis e rolagens") que dá para clicar ou arrastar para a esquerda e trazer o painel de volta.
+   Desde 08/12/2026 (pedido do dono) a aba NÃO OCUPA LUGAR e fica INVISÍVEL: é uma faixa de 10 px por cima da folga direita da janela (o texto usa a largura toda);
+   ao passar o mouse nessa faixa ela APARECE (e se alarga para 28 px, com o rótulo); clicar mostra o painel. */
 #editor-ficha-painel.lateral-oculta #editor-ficha-lateral {
     display: none;
 }
+#editor-ficha-painel.lateral-oculta #editor-ficha-corpo {
+    position: relative; /* (a aba invisível se posiciona pela borda direita do corpo) */
+}
 #editor-ficha-painel.lateral-oculta #editor-ficha-divisoria {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: -10px; /* (em cima da folga direita da janela, o padding do painel) */
+    z-index: 6;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    margin-left: 10px;
+    box-sizing: border-box;
+    width: 10px;
+    margin: 0;
+    overflow: hidden;
     background: #2f2f3a;
     border: 1px solid #9a9aab;
     border-radius: 6px;
     cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s, width 0.15s;
 }
-#editor-ficha-painel.lateral-oculta #editor-ficha-divisoria:hover {
-    background: #3a3520;
+#editor-ficha-painel.lateral-oculta #editor-ficha-divisoria:hover,
+#editor-ficha-painel.lateral-oculta #editor-ficha-divisoria:focus-visible {
+    width: 28px;
+    opacity: 1;
+    background: #3b3b49;
 }
 #editor-ficha-painel.lateral-oculta #editor-ficha-divisoria::before {
     display: none;
@@ -103,13 +120,22 @@
     background: rgba(77, 208, 180, 0.38);
 }
 /* Na LEITURA: o cartão é uma caixa com o nome (botão) em cima e o texto embaixo. */
+/* A COR (08/12/2026): `--cor-cartao` (posta pelo ui/editorFicha.ts quando o cartão tem `{cor}`); sem ela, o verde-água de sempre (#4dd0b4).
+   O ESPAÇO (08/12/2026, pedido do dono: "só uma linha de distância"): as linhas em branco em volta do cartão não são desenhadas, e ele tem a margem de UMA linha. */
 #editor-ficha-previa .cartao-previa {
     position: relative; /* (o botão de esconder fica no canto direito) */
-    margin: 6px 0;
+    margin: 1lh 0;
     padding: 8px 36px 10px 12px; /* (à direita sobra lugar para o botão) */
-    background: rgba(77, 208, 180, 0.07);
-    border: 1px solid rgba(77, 208, 180, 0.4);
+    background: color-mix(in srgb, var(--cor-cartao, #4dd0b4) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--cor-cartao, #4dd0b4) 40%, transparent);
     border-radius: 8px;
+}
+#editor-ficha-previa .cartao-previa:first-child {
+    margin-top: 0;
+}
+#editor-ficha-previa .cartao-previa-corpo {
+    overflow-wrap: anywhere;
+    hyphens: auto; /* (as palavras se quebram com hífen: o texto ocupa melhor o cartão) */
 }
 /* O botão de esconder/mostrar o texto do cartão: no CANTO DIREITO da caixa (extremo direito, em cima), só o triângulo, sem borda e sem fundo. Escondido, o cartão fica só com o nome. */
 #editor-ficha-previa .cartao-previa-alternar {
@@ -153,14 +179,14 @@
     padding: 0 8px;
     height: 22px; /* (altura fixa: o botão de esconder, no canto direito, tem a mesma e fica centrado com ele) */
     line-height: 22px;
-    color: #8cf0dc;
+    color: color-mix(in srgb, var(--cor-cartao, #4dd0b4) 60%, white);
     font-weight: 600;
-    background: rgba(77, 208, 180, 0.18);
+    background: color-mix(in srgb, var(--cor-cartao, #4dd0b4) 18%, transparent);
     border-radius: 5px;
     cursor: pointer;
 }
 #editor-ficha-previa .cartao-previa-nome:hover {
-    background: rgba(77, 208, 180, 0.34);
+    background: color-mix(in srgb, var(--cor-cartao, #4dd0b4) 34%, transparent);
 }
 #editor-ficha-previa .cartao-previa.com-erro .cartao-previa-nome {
     text-decoration: underline wavy #ff6b6b;
