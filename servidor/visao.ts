@@ -434,18 +434,31 @@ export function fichaParaConexaoSemEstrela(c: Conexao, ficha: Ficha): Ficha | nu
 /**
  * Depois de mudar o que uma pessoa pode ver (liberar, tirar a liberação, virar mestre): refaz a visão DELA dos itens indicados. Um item que ela passou a ver chega inteiro (`token_editado` /
  * `ficha_editada` fazem "criar ou trocar"); um token que deixou de ver vira só o modelo "somente mapa" (se há peça dele no mapa) ou é tirado; uma ficha que deixou de ver é tirada.
+ * As PEÇAS no mapa desses tokens também são reenviadas (o nível delas vem do token da bolsa: ver `nivelNoToken`), e a visão no escuro e as luzes dela são refeitas.
  */
 export function sincronizarVisaoDe(usuario: string, idsDeTokens: number[], idsDeFichasPedidas: number[]): void {
     // As fichas LIGADAS a esses tokens também mudam de visibilidade (o acesso ao token vale para a ficha dele; ver `nivelNaFicha`).
     const idsDeFichas = [...new Set([...idsDeFichasPedidas, ...idsDeTokens.flatMap((id) => { const f = buscarToken(id)?.ficha; return f == null ? [] : [f]; })])];
+    const modelos = new Set(idsDeTokens);
     for (const c of conexoes) {
         if (!c.jogador || c.usuario !== usuario || c.ws.readyState !== WebSocket.OPEN) continue;
+        // A VISÃO NO ESCURO e o FOG primeiro: ela vem dos tokens que a pessoa controla, e acabou de mudar. Isto também mostra ou esconde as peças que o fog cobre.
+        reconciliarPecas(c);
         for (const id of idsDeTokens) {
             const token = buscarToken(id);
             if (!token) continue;
             const visto = tokenParaConexao(c, token);
             enviar(c.ws, visto ? { tipo: "token_editado", token: visto } : { tipo: "token_excluido", id });
         }
+        // As PEÇAS NO MAPA desses tokens (bug apontado pelo dono, 09/12/2026): antes só o token da BOLSA era reenviado, e a peça que já estava no tabuleiro continuava,
+        // no navegador do jogador, com o nível antigo (sem poder mover nem usar, sem as barras de status) até ele recarregar a página. A peça escondida pelo fog fica
+        // de fora (quem cuida dela é o `reconciliarPecas`, acima).
+        for (const peca of estado.tokens) {
+            if (peca.copiaDe === null || !modelos.has(peca.copiaDe) || c.pecasEscondidas.has(peca.id)) continue;
+            const vista = tokenParaConexao(c, peca);
+            if (vista) enviar(c.ws, { tipo: "token_editado", token: vista });
+        }
+        enviarLuzesDosTokensDe(c); // (o menu do token mostra a luz acesa só nos tokens que a pessoa edita: a lista dela mudou)
         for (const id of idsDeFichas) {
             const ficha = estado.fichas.find((f) => f.id === id);
             if (!ficha) continue;

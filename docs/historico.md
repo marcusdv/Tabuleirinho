@@ -2,6 +2,13 @@
 
 Tudo o que foi decidido e feito, **do mais novo para o mais antigo** (o topo VALE MAIS: onde um item diz "VALE MAIS que...", ele corrige os mais velhos). Moveu-se do `CLAUDE.md` em 15/11/2026, sem alterar o texto. Consultar ao mexer na área do item (use `grep -n palavra docs/historico.md`). Os itens A FAZER ficam no `TODO.md`.
 
+- **COMPARTILHAR ATUALIZA O JOGADOR NA HORA, TAMBÉM AS PEÇAS NO MAPA (09/12/2026, bug apontado pelo dono: "estou precisando atualizar o site para que um jogador veja um
+  token que acabou de ser compartilhado").** Ao liberar um token (direto, por grupo ou por pasta), `sincronizarVisaoDe` (servidor/visao.ts) reenviava só o token da BOLSA;
+  as PEÇAS dele já no tabuleiro têm o nível tirado do token da bolsa (`nivelNoToken`), mas continuavam no navegador do jogador com o nível antigo (sem mover, sem usar, sem
+  as barras) até recarregar. Agora a função também: (1) refaz a visão no escuro e o fog da pessoa (`reconciliarPecas`, que vem dos tokens que ela controla); (2) reenvia
+  como `token_editado` cada peça desses tokens que ela vê (as cobertas pelo fog ficam com o `reconciliarPecas`); (3) reenvia as luzes dos tokens que ela edita
+  (`enviarLuzesDosTokensDe`). Vale para todo caminho que já passava por ali (liberar, pastas, grupos, virar mestre). Notas e fichas já chegavam na hora. `tsc` OK
+  (servidor e navegador); nenhum teste rodado.
 - **MAPA CENTRALIZADO NA TROCA, SETA NA ABA DAS VARIÁVEIS E "ROLAR INICIATIVA" DE VÁRIOS SEMPRE À VISTA (09/12/2026, 3 pedidos do dono).**
   (1) **Trocar de mapa centraliza a tela:** no evento `mapa_definido`, se o id do mapa MUDOU, `trocarMapaDeVerdade` (main.ts) chama `camera.centralizar(true)` no fim, para
   todos (mestre e jogadores). O `centralizar` ganhou a opção `naAreaLivre` (camera.ts): centra entre a pilha da esquerda e o chat/bolsa, pela mesma `areaLivre()` que o
