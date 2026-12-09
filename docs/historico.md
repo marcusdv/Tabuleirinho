@@ -2,6 +2,19 @@
 
 Tudo o que foi decidido e feito, **do mais novo para o mais antigo** (o topo VALE MAIS: onde um item diz "VALE MAIS que...", ele corrige os mais velhos). Moveu-se do `CLAUDE.md` em 15/11/2026, sem alterar o texto. Consultar ao mexer na área do item (use `grep -n palavra docs/historico.md`). Os itens A FAZER ficam no `TODO.md`.
 
+- **MAPA CENTRALIZADO NA TROCA, SETA NA ABA DAS VARIÁVEIS E "ROLAR INICIATIVA" DE VÁRIOS SEMPRE À VISTA (09/12/2026, 3 pedidos do dono).**
+  (1) **Trocar de mapa centraliza a tela:** no evento `mapa_definido`, se o id do mapa MUDOU, `trocarMapaDeVerdade` (main.ts) chama `camera.centralizar(true)` no fim, para
+  todos (mestre e jogadores). O `centralizar` ganhou a opção `naAreaLivre` (camera.ts): centra entre a pilha da esquerda e o chat/bolsa, pela mesma `areaLivre()` que o
+  `ajustar` passou a usar. O ZOOM não muda (o guardado daquele mapa, ou o "ajustar" do mestre num mapa novo); só a posição. Abrir/recarregar a página no mesmo mapa
+  (`estado_inicial`) e mudar o tamanho do mapa atual NÃO centralizam (a visão guardada continua valendo). "Voltar ao padrão" segue centrando na janela inteira.
+  (2) **Painel de variáveis escondido na ficha:** a faixa invisível da borda direita, ao passar o mouse, mostra agora um BOTÃO COM SETA (◂; a `.seta` em CSS girada
+  `--giro: 135deg`), com as cores, borda e cantos da aba de ocultar a barra de acesso rápido, em vez do rótulo vertical "◂ Variáveis e rolagens" da altura toda
+  (`.divisoria-rotulo` → `.divisoria-seta`, index.html e editorFichaJanelas.css; `aria-label` no editorFicha.ts). Tela de toque: a aba fica sempre à vista.
+  (3) **"Rolar iniciativa (N)" com vários selecionados SUMIA** quando um deles não tinha a rolagem "Iniciativa" na ficha (a regra era "TODOS têm"): acontecia com
+  tokens de jogador cuja ficha ainda não tem a rolagem (na mesa do dono: Jeguinelson, Clériga Aurora, Teste de Dados) e com tokens sem ficha. **Interpretação:** agora o
+  item aparece SEMPRE para o mestre; quem não tem a rolagem entra com 0 (como o "Adicionar à iniciativa" de um token só), a dica lista quem entra com 0, e ao clicar sai
+  UM aviso com quem entrou com 0 e quem já estava na ordem (esses são pulados, em vez de um aviso por token). `tsc` OK; teste `fichas-fixar` (8a2) atualizado para a
+  seta, NÃO rodado; nenhum teste e2e rodado.
 - **AS NOTAS DE EXEMPLO TAMBÉM NA MESA NOVA DO SERVIDOR (08/12/2026, pedido do dono: "e as notas também").** A lista das 6 notas (3 cartas e 3 notas de imagem)
   saiu do `main.ts` para `NOTAS_DE_EXEMPLO` em `src/exemplosTeste.ts` (que virou código COMPARTILHADO: só um import de tipo, com `.ts`). O modo local a usa como antes,
   e o servidor a cria numa mesa NOVA (`criarNotasDeExemplo`, servidor/notas.ts, chamada em `semearExemplos("todos")`): do mestre, todos leem, e cada uma passa por

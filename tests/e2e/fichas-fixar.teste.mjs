@@ -153,7 +153,7 @@ await p.mouse.move(corpo.x + corpo.width / 2, corpo.y + corpo.height / 2); await
 ok("8a) arrastar a divisória até a borda direita ESCONDE o painel (e a aba fica invisível, sem ocupar lugar)", (await janelas())[iFrente].oculta && (await opacidadeDaAba()) === "0");
 const aba = await p.locator("#editor-ficha-divisoria").nth(iFrente).boundingBox();
 await p.mouse.move(aba.x + aba.width / 2, aba.y + aba.height / 2); await p.waitForTimeout(250);
-ok("8a2) ao passar o mouse na borda direita, a aba APARECE (com o rótulo)", (await opacidadeDaAba()) === "1" && (await p.locator(".divisoria-rotulo").nth(iFrente).isVisible()));
+ok("8a2) ao passar o mouse na borda direita, a aba APARECE (o botão com a seta)", (await opacidadeDaAba()) === "1" && (await p.locator(".divisoria-seta").nth(iFrente).isVisible()));
 await p.mouse.click(aba.x + aba.width / 2, aba.y + aba.height / 2);
 ok("8b) clicar na aba traz o painel de volta", !(await janelas())[iFrente].oculta && (await p.locator("#editor-ficha-lateral").nth(iFrente).isVisible()));
 

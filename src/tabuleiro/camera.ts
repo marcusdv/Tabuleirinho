@@ -33,8 +33,11 @@ export interface Camera {
 
     /** Mantém a câmera dentro dos limites permitidos. */
     limitar(): void;
-    /** Coloca o centro do tabuleiro no centro da janela (mantém o zoom atual). */
-    centralizar(): void;
+    /**
+     * Coloca o centro do tabuleiro no centro da janela (mantém o zoom atual). Com `naAreaLivre`, no centro da área LIVRE entre os painéis
+     * (a pilha da esquerda e o chat/bolsa da direita), como o "ajustar" faz: é o que a troca de mapa usa.
+     */
+    centralizar(naAreaLivre?: boolean): void;
     /**
      * Ajusta o zoom para o tabuleiro INTEIRO caber na área livre da janela (entre os painéis) e o centraliza ali.
      * Nunca passa de 100% (em janelas grandes, o tabuleiro fica no tamanho normal).
@@ -88,6 +91,19 @@ export function criarCamera(app: Application): Camera {
     /** Altura do tabuleiro NA TELA, em pixels (considera o zoom). */
     const alturaNaTela = (): number => estado.linhas * TAMANHO_CASA * zoom;
 
+    /**
+     * A ÁREA LIVRE da janela, na horizontal: a janela menos o que os painéis cobrem (a pilha de barras à esquerda e o chat/bolsa à direita).
+     * Devolve onde ela começa (`esquerda`) e a `largura`. Se os painéis ocuparem quase tudo (janela minúscula), vale a janela inteira.
+     * (Usada pelo "ajustar" e pelo "centralizar na área livre" da troca de mapa.)
+     */
+    function areaLivre(): { esquerda: number; largura: number } {
+        const folga = 2 * MARGEM_AJUSTE;
+        const coberta = camera.areaCoberta?.() ?? { esquerda: 0, direita: 0 };
+        const largura = app.screen.width - coberta.esquerda - coberta.direita;
+        if (largura <= folga + 100) return { esquerda: 0, largura: app.screen.width };
+        return { esquerda: coberta.esquerda, largura };
+    }
+
     const camera: Camera = {
         mundo,
         get zoom() {
@@ -118,24 +134,20 @@ export function criarCamera(app: Application): Camera {
             mundo.y = limitarEixo(mundo.y, app.screen.height, alturaNaTela());
         },
 
-        centralizar() {
+        centralizar(naAreaLivre = false) {
             camera.pararDeslize();
-            mundo.position.set((app.screen.width - larguraNaTela()) / 2, (app.screen.height - alturaNaTela()) / 2);
+            // Na janela inteira (o "Voltar ao padrão"), ou no meio da ÁREA LIVRE entre os painéis (a troca de mapa: o mapa fica no centro do que se vê de fato).
+            const { esquerda, largura } = naAreaLivre ? areaLivre() : { esquerda: 0, largura: app.screen.width };
+            mundo.position.set(esquerda + (largura - larguraNaTela()) / 2, (app.screen.height - alturaNaTela()) / 2);
             camera.limitar();
             camera.aoMudarVisao?.();
         },
 
         ajustar() {
             camera.pararDeslize();
-            // A área LIVRE: a janela menos o que os painéis cobrem. Se os painéis ocuparem quase tudo (janela minúscula), usa a janela inteira.
+            // A área LIVRE: a janela menos o que os painéis cobrem (ver `areaLivre`).
             const folga = 2 * MARGEM_AJUSTE;
-            const coberta = camera.areaCoberta?.() ?? { esquerda: 0, direita: 0 };
-            let esquerda = coberta.esquerda;
-            let largura = app.screen.width - coberta.esquerda - coberta.direita;
-            if (largura <= folga + 100) {
-                esquerda = 0;
-                largura = app.screen.width;
-            }
+            const { esquerda, largura } = areaLivre();
 
             // Zoom necessário para o tabuleiro caber em cada eixo (com uma folga de cada lado).
             const paraCaberNaLargura = (largura - folga) / (estado.colunas * TAMANHO_CASA);

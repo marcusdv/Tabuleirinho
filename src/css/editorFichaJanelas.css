@@ -43,12 +43,14 @@
     height: 80px;
     background: #9a9aab;
 }
-.divisoria-rotulo {
-    display: none;
+.divisoria-seta {
+    display: none; /* (só existe com o painel escondido: ver abaixo) */
 }
-/* Painel ESCONDIDO: some, e a divisória vira uma ABA no canto direito ("◂ Variáveis e rolagens") que dá para clicar ou arrastar para a esquerda e trazer o painel de volta.
-   Desde 08/12/2026 (pedido do dono) a aba NÃO OCUPA LUGAR e fica INVISÍVEL: é uma faixa de 10 px por cima da folga direita da janela (o texto usa a largura toda);
-   ao passar o mouse nessa faixa ela APARECE (e se alarga para 28 px, com o rótulo); clicar mostra o painel. */
+/* Painel ESCONDIDO: some, e a divisória vira uma faixa no canto direito que dá para clicar ou arrastar para a esquerda e trazer o painel de volta.
+   Desde 08/12/2026 (pedido do dono) a faixa NÃO OCUPA LUGAR e fica INVISÍVEL: são 10 px por cima da folga direita da janela (o texto usa a largura toda).
+   Desde 09/12/2026 (pedido do dono) o que APARECE ao passar o mouse é um BOTÃO COM SETA (◂), igual à aba de ocultar a barra de acesso rápido (src/css/acessoRapido.css):
+   uma aba pequena colada na borda direita, no meio da altura, com a seta desenhada em CSS (a `.seta` de src/css/pilha.css, girada para a esquerda). Antes era um rótulo
+   "◂ Variáveis e rolagens" escrito na vertical, da altura toda. Clicar (na faixa ou na aba) mostra o painel. */
 #editor-ficha-painel.lateral-oculta #editor-ficha-lateral {
     display: none;
 }
@@ -61,38 +63,50 @@
     bottom: 0;
     right: -10px; /* (em cima da folga direita da janela, o padding do painel) */
     z-index: 6;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     box-sizing: border-box;
-    width: 10px;
+    width: 10px; /* (a faixa que "sente" o mouse; a aba com a seta fica por cima dela, um pouco para dentro da janela) */
     margin: 0;
-    overflow: hidden;
-    background: #2f2f3a;
-    border: 1px solid #9a9aab;
-    border-radius: 6px;
     cursor: pointer;
-    opacity: 0;
-    transition: opacity 0.15s, width 0.15s;
+    opacity: 0; /* invisível até o mouse chegar (a faixa em si não tem fundo: o que aparece é a aba) */
+    transition: opacity 150ms ease;
 }
 #editor-ficha-painel.lateral-oculta #editor-ficha-divisoria:hover,
 #editor-ficha-painel.lateral-oculta #editor-ficha-divisoria:focus-visible {
-    width: 28px;
     opacity: 1;
-    background: #3b3b49;
+}
+/* Tela de toque (sem "passar o mouse"): a aba fica sempre à vista, como a da barra de acesso rápido. */
+@media (hover: none) {
+    #editor-ficha-painel.lateral-oculta #editor-ficha-divisoria {
+        opacity: 1;
+    }
 }
 #editor-ficha-painel.lateral-oculta #editor-ficha-divisoria::before {
-    display: none;
+    display: none; /* (o puxador da divisória aberta não aparece aqui) */
 }
-#editor-ficha-painel.lateral-oculta .divisoria-rotulo {
+/* A ABA com a seta: as mesmas cores, borda e cantos da aba de ocultar a barra de acesso rápido, só que deitada na borda DIREITA (cantos redondos do lado de dentro).
+   A seta é a `.seta` comum (o ◂ escrito no HTML não aparece: o desenho é o ::before dela); `--giro: 135deg` a faz apontar para a ESQUERDA: "puxar o painel de volta". */
+#editor-ficha-painel.lateral-oculta .divisoria-seta {
+    --giro: 135deg; /* ◂ */
     display: block;
-    writing-mode: vertical-rl;
-    white-space: nowrap;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #e8e8f0;
+    position: absolute;
+    top: 50%;
+    right: 0;
+    width: 18px;
+    height: 44px;
+    margin: 0;
+    box-sizing: border-box;
+    transform: translateY(-50%);
+    border: 1px solid #3a3a45;
+    border-right: none;
+    border-radius: 8px 0 0 8px;
+    background: rgba(24, 24, 30, 0.92);
+    color: #c9c9d4;
+    transition: background 150ms ease, color 150ms ease;
+}
+#editor-ficha-painel.lateral-oculta #editor-ficha-divisoria:hover .divisoria-seta,
+#editor-ficha-painel.lateral-oculta #editor-ficha-divisoria:focus-visible .divisoria-seta {
+    background: #2f2f3a;
+    color: #ffffff;
 }
 /* Janela estreita: o painel vai para baixo do texto (coluna) e não há divisória para arrastar. */
 @media (max-width: 700px) {
