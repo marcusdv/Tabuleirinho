@@ -11,7 +11,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { MAX_COLUNAS_POR_MAPA, MAX_FOCOS_POR_JOGADOR, MAX_LUZES_POR_MAPA, MAX_PAREDES_POR_MAPA } from "../src/config.ts";
 import { mascaraDoTexto, mascaraParaTexto, novaMascara, pintarTraco, type MascaraDeFog, type TracoDeFog } from "../src/fog.ts";
-import { colunasSemAsDoPonto, limparColuna, limparLuz, limparMetrosDeLuz, limparParede, luzesSemAsDoPonto, paredesSemAsDePerto, portaPerto, temAlgoPintado, type BloqueioDeVisao, type Coluna, type LuzDoMapa, type Parede, type PontoDeLuz } from "../src/visao.ts";
+import { colunasSemAsDoPonto, limparColuna, limparLuz, limparMetrosDeLuz, limparParede, luzesSemAsDoPonto, paredeDoGrupo, paredesSemAsDePerto, portaPerto, temAlgoPintado, type BloqueioDeVisao, type Coluna, type GrupoDeParede, type LuzDoMapa, type Parede, type PontoDeLuz } from "../src/visao.ts";
 import { PASTA_DE_DADOS } from "./dados.ts";
 import { naFilaDeArquivos } from "./fila.ts";
 import { comFormato } from "./migracoes.ts";
@@ -68,10 +68,13 @@ export function apagarParedesPerto(id: string | null, x: number, y: number, tole
     if (b.paredes.length !== antes) mudou();
     return antes - b.paredes.length;
 }
-export function limparParedes(id: string | null): void {
+/** Apaga as paredes do mapa: só as de um GRUPO (comuns, portas ou janelas; 09/12/2026) ou, sem `grupo`, todas. */
+export function limparParedes(id: string | null, grupo?: GrupoDeParede): void {
     const b = mapas.get(chave(id));
     if (!b || b.paredes.length === 0) return;
-    b.paredes = [];
+    const ficam = grupo === undefined ? [] : b.paredes.filter((p) => !paredeDoGrupo(p, grupo));
+    if (ficam.length === b.paredes.length) return; // (não havia nenhuma desse grupo)
+    b.paredes = ficam;
     mudou();
 }
 /** Põe uma COLUNA (já conferida). Devolve o motivo se passou do limite. */

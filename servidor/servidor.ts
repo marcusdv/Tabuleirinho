@@ -2394,7 +2394,7 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
         }
         case "paredes_limpar": {
             if (!c.mestre) return erro(c.ws, "Só o mestre apaga paredes.");
-            limparParedes(mapaAtual);
+            limparParedes(mapaAtual, pedido.qual); // (`qual`: só as comuns, as portas ou as janelas; sem ele, todas)
             avisarParedesDoMapa(mapaAtual);
             return;
         }

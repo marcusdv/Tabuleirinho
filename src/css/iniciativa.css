@@ -181,16 +181,11 @@
 #iniciativa-botoes #iniciativa-editar {
     order: -1;
 }
-/* O Anterior é só a SETA (a `.seta` desenhada em CSS do site, girada para a esquerda: ◂), num botão quadrado AMARELO (09/12/2026, pedido do dono). */
+/* O Anterior é só a SETA (a `.seta` desenhada em CSS do site, girada para a esquerda: ◂), num botão quadrado CINZA, como os outros botões dos painéis
+   (09/12/2026: chegou a ser amarelo e voltou ao cinza, pedido do dono). */
 #iniciativa-botoes #iniciativa-anterior {
     width: 26px;
     padding: 0;
-    background: #4a3f1a;
-    border-color: #d4b44a;
-    color: #ffe08a;
-}
-#iniciativa-botoes #iniciativa-anterior:hover:not(:disabled) {
-    background: #5c4f22;
 }
 #iniciativa-anterior .seta {
     --giro: 135deg;

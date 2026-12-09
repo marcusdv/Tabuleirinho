@@ -2,6 +2,16 @@
 
 Tudo o que foi decidido e feito, **do mais novo para o mais antigo** (o topo VALE MAIS: onde um item diz "VALE MAIS que...", ele corrige os mais velhos). Moveu-se do `CLAUDE.md` em 15/11/2026, sem alterar o texto. Consultar ao mexer na área do item (use `grep -n palavra docs/historico.md`). Os itens A FAZER ficam no `TODO.md`.
 
+- **PAINEL VISÃO NO PADRÃO DOS OUTROS, ESPAÇO ENTRE AS LINHAS, LIMPAR PORTAS E JANELAS (09/12/2026, pedidos do dono).** (1) **Padrão:** os grupos (Área visível,
+  Paredes e colunas, Luzes) perderam a moldura e o preenchimento próprios e seguem o Fog e o Desenho: o título pequeno em maiúsculas (.conteudo h2) e as linhas embaixo;
+  o espaço entre as partes é o `gap` de 16 px do .conteudo (o `gap: 12px` próprio saiu). Continuam abrindo e fechando (sanfona de 08/12); a SETA virou a `.seta`
+  desenhada em CSS, à direita e centralizada no título (era o caractere ▸ de 11 px, desalinhado). O grupo em uso agora só acende o título (sem a caixa clara).
+  (2) **Espaço entre as linhas de cada grupo:** o `gap` não vale num <details> em vários navegadores; virou margem entre irmãos (`> * + *`, 8 px; os Limpar, 14 px),
+  no fim do painelVisao.css para vencer o `#visao .botao-largo { margin: 0 }` (que também anulava a margem antiga dos Limpar). (3) **Limpar por tipo:** "Limpar
+  paredes" agora apaga só as COMUNS, e entraram "Limpar portas" e "Limpar janelas". `paredes_limpar` ganhou o `qual` opcional ("paredes" | "portas" | "janelas";
+  `GrupoDeParede`/`paredeDoGrupo`/`eGrupoDeParede` em src/visao.ts, conferido em `lerPedido`); sem `qual` continua apagando TODAS (os testes `visao-servidor` mandam
+  assim). Servidor: `limparParedes(id, grupo?)`. Dá para desfazer (a cópia da visão). (4) O Anterior da iniciativa voltou ao CINZA (o amarelo saiu, pedido do dono).
+  `tsc` OK (navegador e servidor); sem conferência visual; nenhum teste rodado.
 - **PILHA MAIS LARGA (184 px) E CARTÃO DA INICIATIVA NOVO (09/12/2026, pedidos do dono).** (1) `--largura-barra` (pilha.css) de 172 para **184 px** (+12 px em
   todas as caixas da esquerda). Quase tudo já derivava da variável; o `left` do painel de calibragem em janela baixa era o número fixo 180 px e virou
   `calc(12px + var(--largura-barra) * var(--escala-pilha) + 8px)`; o valor reserva do modoTeste.css foi para 184. As grades internas usam `1fr` e acompanham sozinhas.

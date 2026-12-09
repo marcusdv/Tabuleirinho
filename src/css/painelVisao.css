@@ -4,28 +4,25 @@
 /* (A barra de rolagem escondida saiu, 07/12/2026: numa tela baixa o fim do painel ficava escondido sem aviso. Agora a gaveta vai até o pé da tela e, se não couber,
    mostra a barra fina de todas as gavetas da pilha, ver css/pilha.css.) */
 #visao .conteudo {
-    gap: 12px;
+    /* (o espaço ENTRE as partes é o `gap` de 16 px de todo .conteudo da pilha, css/pilha.css: o mesmo do Fog e do Desenho) */
     overflow-x: hidden; /* (sem rolagem LATERAL, pedido do dono, 08/12/2026; a de cima a baixo continua) */
 }
+/* O PADRÃO DOS OUTROS PAINÉIS (09/12/2026, pedido do dono: "siga o padrão do Fog, do Desenho e da Iniciativa"): cada parte SEM moldura, com o título pequeno
+   em maiúsculas (.conteudo h2, css/pilha.css) e as linhas de botões embaixo. (Até 08/12 cada grupo era uma caixa com borda e preenchimento próprio.)
+   O espaço entre as linhas de dentro é MARGEM (no fim deste arquivo): o `gap` não vale num <details> em vários navegadores. */
 #visao section,
 #visao .visao-grupo {
     display: flex;
     flex-direction: column;
-    gap: 8px; /* (08/12/2026: era 4; "está tudo colado", pedido do dono) */
-    /* (o respiro e a borda existem sempre, transparentes, para o destaque abaixo não empurrar nada. Sem margem negativa: ela fazia a ROLAGEM LATERAL, 08/12/2026) */
-    padding: 8px;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    transition: background-color 0.15s, border-color 0.15s;
+    gap: 0;
 }
-/* Os GRUPOS que abrem e fecham (pedido do dono, 08/12/2026): o título é o botão, com uma setinha (▸ fechado, ▾ aberto). */
-#visao .visao-grupo {
-    border-color: #3a3a48;
-}
+/* Os GRUPOS continuam abrindo e fechando (pedido do dono, 08/12/2026): o TÍTULO é o botão. A SETA fica à direita, CENTRALIZADA na altura do título, desenhada em
+   CSS como a `.seta` do site (09/12/2026; antes era o caractere ▸ de 11 px, desalinhado): aponta para a direita fechado e para baixo aberto. */
 #visao .visao-grupo > summary {
     display: flex;
     align-items: center;
-    gap: 6px;
+    justify-content: space-between;
+    min-height: 18px;
     cursor: pointer;
     list-style: none;
     user-select: none;
@@ -33,33 +30,33 @@
 #visao .visao-grupo > summary::-webkit-details-marker {
     display: none;
 }
-#visao .visao-grupo > summary::before {
-    content: "▸";
-    color: #9a9aab;
-    font-size: 11px;
+#visao .visao-grupo > summary::after {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin-right: 4px;
+    box-sizing: border-box;
+    border-right: 2px solid #9a9aab;
+    border-bottom: 2px solid #9a9aab;
+    border-bottom-right-radius: 2px;
+    transform: translateX(-1px) rotate(-45deg); /* fechado: ▸ */
+    transition: transform 200ms ease;
 }
-#visao .visao-grupo[open] > summary::before {
-    content: "▾";
+#visao .visao-grupo[open] > summary::after {
+    transform: translateY(-2px) rotate(45deg); /* aberto: ▾ */
 }
-#visao .visao-grupo > summary h2 {
-    margin: 0;
-}
-#visao .visao-grupo[open] > summary {
-    margin-bottom: 4px;
-}
-/* Os botões LIMPAR ficam num bloco à parte, um pouco afastados das ferramentas (08/12/2026). */
-#visao-limpar-area,
-#visao-limpar-luzes,
-#visao-limpar-paredes {
-    margin-top: 6px;
-}
-/* O GRUPO DA FERRAMENTA EM USO fica em destaque (pedido do dono, 08/12/2026): Área visível, Paredes e colunas ou Luzes. Cinza claro (nada dourado). */
-#visao .visao-grupo.em-uso {
-    background: rgb(255 255 255 / 0.1);
-    border-color: rgb(255 255 255 / 0.35);
+#visao .visao-grupo > summary:hover h2,
+#visao .visao-grupo > summary:hover::after {
+    color: #e8e8f0;
+    border-color: #e8e8f0;
 }
 #visao .conteudo h2 {
-    margin: 0 0 2px;
+    margin: 0; /* (o espaço até a 1ª linha é a margem do fim do arquivo, como entre as outras linhas) */
+}
+/* O GRUPO DA FERRAMENTA EM USO (pedido do dono, 08/12/2026): agora só o TÍTULO acende, em branco (sem a caixa clara: os outros painéis não têm caixas). */
+#visao .visao-grupo.em-uso > summary h2 {
+    color: #ffffff;
 }
 #visao .botao-largo {
     margin: 0;
@@ -185,9 +182,15 @@
 #visao-limpar-area,
 #visao-limpar-luzes,
 #visao-limpar-paredes,
+#visao-limpar-portas,
+#visao-limpar-janelas,
 #visao-limpar-colunas,
 #visao-resetar {
     width: 100%;
+}
+/* O bloco dos LIMPAR de Paredes e colunas (09/12/2026: + Limpar portas e Limpar janelas), um embaixo do outro e mais juntos que as ferramentas. */
+.visao-limpar {
+    gap: 4px;
 }
 #visao-desfazer,
 #visao-refazer,
@@ -200,4 +203,18 @@
 #visao [data-visao$="apagar"] .icone-svg {
     width: 19px; /* (08/12/2026: era 16) */
     height: 19px;
+}
+
+/* ===== OS ESPAÇOS ENTRE AS LINHAS DE CADA PARTE, EM MARGENS (09/12/2026, pedido do dono: "as partes das paredes, das luzes e da área não têm espaço entre as
+   linhas") =====. Era `gap`, que não vale num <details> em vários navegadores: as linhas ficavam coladas. Margem entre IRMÃOS (`> * + *`: todo filho que vem depois
+   de outro) funciona em qualquer caixa. Ficam no FIM do arquivo para vencer o `#visao .botao-largo { margin: 0 }` lá de cima (mesmo peso: vale a que vem depois),
+   que também zerava o afastamento dos botões Limpar. (O espaço ENTRE as partes é o `gap` do .conteudo, que sempre funcionou.) */
+#visao .visao-grupo > * + *,
+#visao section > * + * {
+    margin-top: 8px;
+}
+#visao .visao-grupo > .visao-limpar,
+#visao .visao-grupo > #visao-limpar-area,
+#visao .visao-grupo > #visao-limpar-luzes {
+    margin-top: 14px; /* os botões LIMPAR num bloco à parte, mais afastados das ferramentas */
 }

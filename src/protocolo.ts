@@ -10,7 +10,7 @@
 // (o token existe? essa posição cabe? o texto passa do limite?) é conferido depois, pelas regras de estado.ts.
 // =====================================================================
 
-import { limparColuna, limparMetrosDeLuz, limparParede, limparPontoDeLuz, paredesDaLinha, type Coluna, type LuzDoMapa, type Parede, type PontoDeLuz, type TipoDeParede } from "./visao.ts";
+import { eGrupoDeParede, limparColuna, limparMetrosDeLuz, limparParede, limparPontoDeLuz, paredesDaLinha, type Coluna, type GrupoDeParede, type LuzDoMapa, type Parede, type PontoDeLuz, type TipoDeParede } from "./visao.ts";
 import { limparDadosDaArea, limparEmanacao, type DadosDaArea } from "./areas.ts";
 import { FORMAS_DE_PING, MAX_ABAS_FICHA, MAX_CASAS, MAX_PONTOS_DA_LINHA_DE_PAREDE, MAX_PAREDES_POR_MAPA, MAX_COLUNAS_POR_MAPA, MAX_BYTES_DESFAZER_AREA, MAX_PONTOS_REGUA, MAX_ACOES_MESA, MAX_CARACTERES_APELIDO, MAX_CARACTERES_IMAGEM_TOKEN, MAX_CARACTERES_NOME_VARIAVEL, MAX_CARACTERES_QUANTIA_ACAO, MAX_CARACTERES_TEXTO_FICHA, MAX_GRUPOS, MAX_STATUS_TOKEN, MAX_TOKENS_ACAO_EM_GRUPO, MAX_VALOR_VARIAVEL_QUE_MUDA, MAX_TEXTO_NOTA, MAX_NOME_NOTA,
     MAX_TITULO_NOTA, MAX_CARACTERES_NOME_ROLAGEM } from "./config.ts";
@@ -135,7 +135,7 @@ export type PedidoDoCliente =
     | { tipo: "paredes_criar"; pontos: { x: number; y: number }[]; paredeTipo?: TipoDeParede } // uma LINHA de pontos: cada par seguido vira uma parede (`paredeTipo`: porta ou janela, 08/12/2026)
     | { tipo: "porta_alternar"; x: number; y: number } // o MESTRE abre ou fecha a porta mais perto do ponto (botão direito nela; 08/12/2026)
     | { tipo: "paredes_apagar"; x: number; y: number } // a borracha de paredes: apaga as que passam perto do ponto (em casas)
-    | { tipo: "paredes_limpar" } // apaga todas as paredes do mapa
+    | { tipo: "paredes_limpar"; qual?: GrupoDeParede } // apaga as paredes do mapa: só as comuns, só as portas ou só as janelas (`qual`, 09/12/2026); sem `qual`, TODAS (como antes)
     | { tipo: "area_pintar"; tracos: TracoDeFog[] } // pinta (`cobrir: true`) ou apaga a ÁREA VISÍVEL
     | { tipo: "area_limpar" } // tira a área visível do mapa (volta a valer o mapa todo)
     | { tipo: "visao_resetar" } // esquece o que os jogadores já EXPLORARAM neste mapa
@@ -412,7 +412,9 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
         case "paredes_apagar":
             return eNumero(p.x) && eNumero(p.y) ? { tipo: "paredes_apagar", x: p.x, y: p.y } : null;
         case "paredes_limpar":
-            return { tipo: "paredes_limpar" };
+            // (`qual` é opcional; se veio, tem de ser um dos três grupos: qualquer outra coisa recusa o pedido)
+            if (p.qual === undefined) return { tipo: "paredes_limpar" };
+            return eGrupoDeParede(p.qual) ? { tipo: "paredes_limpar", qual: p.qual } : null;
         case "area_pintar": {
             if (!Array.isArray(p.tracos) || p.tracos.length < 1 || p.tracos.length > MAX_TRACOS_FOG) return null;
             const tracos = p.tracos.map(limparTraco);

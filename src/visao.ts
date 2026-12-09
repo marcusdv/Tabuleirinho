@@ -34,6 +34,15 @@ export interface Parede {
     aberta?: boolean;
 }
 export type TipoDeParede = "porta" | "janela";
+/** Os GRUPOS para os botões "Limpar" do painel Visão (09/12/2026, pedido do dono): só as paredes COMUNS (sem tipo), só as PORTAS ou só as JANELAS. */
+export type GrupoDeParede = "paredes" | "portas" | "janelas";
+export const eGrupoDeParede = (v: unknown): v is GrupoDeParede => v === "paredes" || v === "portas" || v === "janelas";
+/** A parede pertence ao grupo? (as comuns não têm `tipo`) */
+export function paredeDoGrupo(p: Parede, grupo: GrupoDeParede): boolean {
+    if (grupo === "portas") return p.tipo === "porta";
+    if (grupo === "janelas") return p.tipo === "janela";
+    return p.tipo === undefined;
+}
 /** Uma COLUNA (pilar, pedra, árvore...): um círculo (ou elipse) ou um retângulo, com o centro e as METADES da largura e da altura, em casas. Bloqueia a visão como uma parede. */
 export interface Coluna {
     x: number;

@@ -249,7 +249,7 @@ import { criarParedes as criarParedesDoTabuleiro, type ModoDaVisao } from "./tab
 import { criarPainelVisao } from "./ui/painelVisao";
 import { aplicarSeletoresDeCor } from "./ui/seletorDeCor";
 import { mascaraDoTexto, mascaraParaTexto, novaMascara, temAreaRevelada } from "./fog";
-import { colunasSemAsDoPonto, limparColuna, limparLuz, limparParede, limparPoligonos, luzesSemAsDoPonto, paredesDaLinha, paredesSemAsDePerto, portaPerto, somarAoExplorado, temAlgoPintado, type Coluna, type LuzDoMapa, type Parede, type PontoDeLuz } from "./visao";
+import { colunasSemAsDoPonto, limparColuna, limparLuz, limparParede, limparPoligonos, luzesSemAsDoPonto, paredeDoGrupo, paredesDaLinha, paredesSemAsDePerto, portaPerto, somarAoExplorado, temAlgoPintado, type Coluna, type GrupoDeParede, type LuzDoMapa, type Parede, type PontoDeLuz } from "./visao";
 import { criarFocosDeLuz } from "./tabuleiro/focosDeLuz";
 import { criarMenuFoco } from "./ui/menuFoco";
 import { criarStatusRede } from "./ui/statusRede";
@@ -2248,11 +2248,15 @@ async function iniciar(): Promise<void> {
     });
 
     /** Um "Limpar ..." do painel: pergunta, guarda o passo do desfazer e limpa. */
-    const limparDaVisao = (pergunta: { titulo: string; mensagem: string; confirmar: string }, pedido: "paredes_limpar" | "colunas_limpar" | "area_limpar", local: () => void): void =>
+    const limparDaVisao = (
+        pergunta: { titulo: string; mensagem: string; confirmar: string },
+        pedido: { tipo: "paredes_limpar"; qual?: GrupoDeParede } | { tipo: "colunas_limpar" } | { tipo: "area_limpar" },
+        local: () => void,
+    ): void =>
         void confirmacao.perguntar(pergunta).then((sim) => {
             if (!sim) return;
             guardarPassoDaVisao();
-            if (rede?.ativa) return void rede.enviar({ tipo: pedido });
+            if (rede?.ativa) return void rede.enviar(pedido);
             local();
             paredes.atualizar();
         });
@@ -2273,18 +2277,25 @@ async function iniciar(): Promise<void> {
                 }),
         aoDesfazer: desfazerVisao,
         aoRefazer: refazerVisao,
-        aoLimparParedes: () =>
-            limparDaVisao({ titulo: "Limpar as paredes?", mensagem: "Apaga TODAS as paredes deste mapa (dá para desfazer).", confirmar: "Limpar paredes" }, "paredes_limpar", () => {
-                estado.paredesDoMapa.paredes = [];
-            }),
+        // LIMPAR por tipo (09/12/2026, pedido do dono: faltavam "Limpar portas" e "Limpar janelas"): cada botão apaga só o seu grupo (`paredeDoGrupo`, src/visao.ts).
+        aoLimparParedes: (grupo) => {
+            const nome = { paredes: "paredes", portas: "portas", janelas: "janelas" }[grupo];
+            limparDaVisao(
+                { titulo: `Limpar as ${nome}?`, mensagem: `Apaga TODAS as ${nome} deste mapa (dá para desfazer).`, confirmar: `Limpar ${nome}` },
+                { tipo: "paredes_limpar", qual: grupo },
+                () => {
+                    estado.paredesDoMapa.paredes = estado.paredesDoMapa.paredes.filter((p) => !paredeDoGrupo(p, grupo));
+                },
+            );
+        },
         aoLimparColunas: () =>
-            limparDaVisao({ titulo: "Limpar as colunas?", mensagem: "Apaga TODAS as colunas deste mapa (dá para desfazer).", confirmar: "Limpar colunas" }, "colunas_limpar", () => {
+            limparDaVisao({ titulo: "Limpar as colunas?", mensagem: "Apaga TODAS as colunas deste mapa (dá para desfazer).", confirmar: "Limpar colunas" }, { tipo: "colunas_limpar" }, () => {
                 estado.paredesDoMapa.colunas = [];
             }),
         aoLimparArea: () =>
             limparDaVisao(
                 { titulo: "Limpar a área visível?", mensagem: "Tira a área visível deste mapa: a visão no escuro volta a valer no mapa todo (só paredes e colunas a cortam). Dá para desfazer.", confirmar: "Limpar área" },
-                "area_limpar",
+                { tipo: "area_limpar" },
                 () => {
                     estado.paredesDoMapa.area = null;
                 },

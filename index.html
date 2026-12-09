@@ -352,8 +352,13 @@
                                 <button type="button" data-passo="1" aria-label="Aumentar a coluna" title="Aumentar a coluna">+</button>
                             </div>
                         </div>
-                        <button type="button" id="visao-limpar-paredes" class="botao-largo" title="Apaga todas as paredes, portas e janelas deste mapa">Limpar paredes</button>
-                        <button type="button" id="visao-limpar-colunas" class="botao-largo" title="Apaga todas as colunas deste mapa">Limpar colunas</button>
+                        <!-- Os LIMPAR por tipo (09/12/2026, pedido do dono: faltavam portas e janelas): cada um apaga só o seu grupo (ui/painelVisao.ts -> main.ts). -->
+                        <div class="visao-linha visao-1 visao-limpar">
+                            <button type="button" id="visao-limpar-paredes" class="botao-largo" title="Apaga todas as paredes comuns deste mapa (as portas e as janelas têm o próprio botão)">Limpar paredes</button>
+                            <button type="button" id="visao-limpar-portas" class="botao-largo" title="Apaga todas as portas deste mapa">Limpar portas</button>
+                            <button type="button" id="visao-limpar-janelas" class="botao-largo" title="Apaga todas as janelas deste mapa">Limpar janelas</button>
+                            <button type="button" id="visao-limpar-colunas" class="botao-largo" title="Apaga todas as colunas deste mapa">Limpar colunas</button>
+                        </div>
                     </details>
                     <details class="visao-grupo" name="visao-grupos">
                         <summary><h2>Luzes</h2></summary>

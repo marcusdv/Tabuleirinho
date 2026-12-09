@@ -7,6 +7,7 @@
 
 import { ESCALA_DA_LUZ_DO_MAPA, ESCALA_DO_PINCEL } from "../config";
 import type { AlinhamentoDaArea, FormaDaVisao, ModoDaVisao } from "../tabuleiro/paredes";
+import type { GrupoDeParede } from "../visao";
 
 export interface OpcoesPainelVisao {
     /** Escolheu uma ferramenta (null = voltou a Mover: clicou de novo na que estava ligada). */
@@ -22,7 +23,8 @@ export interface OpcoesPainelVisao {
     aoLimparLuzes(): void;
     aoDesfazer(): void;
     aoRefazer(): void;
-    aoLimparParedes(): void;
+    /** "Limpar paredes", "Limpar portas" e "Limpar janelas": cada botão apaga só o seu grupo (09/12/2026). */
+    aoLimparParedes(grupo: GrupoDeParede): void;
     aoLimparColunas(): void;
     aoLimparArea(): void;
     aoResetarVisao(): void;
@@ -151,7 +153,9 @@ export function criarPainelVisao(opcoes: OpcoesPainelVisao): PainelVisao {
     const refazer = pegar<HTMLButtonElement>("visao-refazer");
     desfazer.addEventListener("click", () => opcoes.aoDesfazer());
     refazer.addEventListener("click", () => opcoes.aoRefazer());
-    pegar("visao-limpar-paredes").addEventListener("click", () => opcoes.aoLimparParedes());
+    pegar("visao-limpar-paredes").addEventListener("click", () => opcoes.aoLimparParedes("paredes"));
+    pegar("visao-limpar-portas").addEventListener("click", () => opcoes.aoLimparParedes("portas"));
+    pegar("visao-limpar-janelas").addEventListener("click", () => opcoes.aoLimparParedes("janelas"));
     pegar("visao-limpar-colunas").addEventListener("click", () => opcoes.aoLimparColunas());
     pegar("visao-limpar-luzes").addEventListener("click", () => opcoes.aoLimparLuzes());
     pegar("visao-limpar-area").addEventListener("click", () => opcoes.aoLimparArea());
