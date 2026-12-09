@@ -1,22 +1,26 @@
 # Tabuleirinho
 
-Mesa virtual de RPG no navegador, com foco em **D&D 5.5**. O mestre liga o servidor no computador dele e os amigos entram por um link.
+Mesa virtual de RPG no navegador, gratuita. O mestre liga o servidor no computador dele e os amigos entram por um link.
 
 > **Protótipo:** uma mesa por servidor; o chat some ao desligar.
 
 ![Uma partida no Tabuleirinho: o mapa com os tokens e as barras de vida, a iniciativa à esquerda e o chat com as rolagens à direita](docs/imagens/tela-do-jogo.png)
 
-**Mapas:** envie as suas imagens, guarde quantas quiser na aba **Mapas** da bolsa e troque o mapa da mesa com um clique (o mestre escolhe quem vê cada um).
+**Mapas:** ficam na aba **Mapas** da bolsa. O mestre escolhe o mapa da mesa e quem vê cada um.
 
 ![A aba Mapas da bolsa com a biblioteca de mapas (rio, barco atracado, coliseu) e o mapa atual na mesa, com a grade e os tokens](docs/imagens/mapas.png)
 
-**Imagens e notas:** guarde ilustrações, cartas e anotações na aba **Notas** e, com **Mostrar aos jogadores**, abra-as na tela de todos na hora certa.
+**Notas e imagens:** ficam na aba **Notas**. **Mostrar aos jogadores** abre a nota na tela de todos.
 
 <img src="docs/imagens/notas-e-imagens.png" width="480" alt="Uma nota de imagem aberta sobre o mapa (um aventureiro montado numa mula), com os botões Mostrar aos jogadores e Editar">
 
-**Do seu jeito:** crie os seus próprios tokens, fichas (com variáveis e rolagens), status e condições, e organize tudo em pastas e grupos na bolsa.
+**Bolsa:** tokens, fichas (com variáveis e rolagens), status e condições são criados na bolsa e separados em pastas e grupos.
 
 ![A bolsa aberta na aba Tokens: o formulário de criar token (imagem, tamanho e cores) e os tokens da mesa organizados em pastas e grupos](docs/imagens/bolsa-tokens.png)
+
+**Fog:** o mestre cobre o mapa com névoa. Cada jogador vê só o que os tokens dele enxergam (luz, visão no escuro e paredes).
+
+![Uma caverna com fog: a parte longe dos tokens fica escura e só o entorno deles aparece](docs/imagens/fog.png)
 
 ---
 

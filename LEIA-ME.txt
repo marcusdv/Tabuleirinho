@@ -1,6 +1,6 @@
 ==========================================================================
   TABULEIRINHO - LEIA-ME
-  Mesa virtual de RPG (D&D 5.5) no navegador, para jogar online com amigos.
+  Mesa virtual de RPG no navegador, para jogar online com amigos.
 ==========================================================================
 
 COMO FUNCIONA
