@@ -8,6 +8,7 @@
 
 import { LIMITE_NOTAS_POR_JOGADOR, TAMANHO_MAX_ARQUIVO_NOTA } from "../src/config.ts";
 import { idDaImagemEnviada, limparNota, mudarNota, novaNota, podeGerenciarNota, podeLerNota, podeUsarTipoDeNota, type Nota, type QuemNaNota } from "../src/notas.ts";
+import type { NotaDeExemplo } from "../src/exemplosTeste.ts";
 import type { PedidoDoCliente } from "../src/protocolo.ts";
 import { avisarCada, enviar, type Conexao } from "./conexoes.ts";
 import { apagarDaPasta, carregarPasta, gravarNaPasta } from "./dados.ts";
@@ -24,6 +25,29 @@ export async function carregarNotas(): Promise<void> {
     const lidas = await carregarPasta("notas", limparNota, TAMANHO_MAX_ARQUIVO_NOTA);
     notas = lidas.itens;
     proximoId = lidas.maiorId + 1;
+}
+
+/**
+ * Cria as NOTAS DE EXEMPLO numa mesa NOVA (08/12/2026, pedido do dono; a lista é `NOTAS_DE_EXEMPLO`, src/exemplosTeste.ts, a mesma do site de teste). Cada uma é do
+ * MESTRE e todos podem ler. Passa por `limparNota` (a mesma conferência de um arquivo lido do disco): uma entrada fora das regras é ignorada, não gravada.
+ */
+export async function criarNotasDeExemplo(lista: readonly NotaDeExemplo[]): Promise<void> {
+    for (const exemplo of lista) {
+        const nota = novaNota(proximoId++, exemplo.tipo, null, "", Date.now());
+        nota.titulo = exemplo.titulo;
+        nota.texto = exemplo.texto;
+        if (exemplo.fonte) nota.fonte = exemplo.fonte;
+        if (exemplo.imagem) nota.imagem = exemplo.imagem;
+        if (exemplo.nome) nota.nome = exemplo.nome;
+        nota.acesso = "leitura"; // (todos podem ler)
+        const conferida = limparNota(nota);
+        if (!conferida) {
+            console.warn(`Nota de exemplo "${exemplo.nome ?? exemplo.titulo}" ignorada (fora das regras).`);
+            continue;
+        }
+        await gravarNaPasta("notas", conferida);
+        notas.push(conferida);
+    }
 }
 
 /** Os ids das imagens ENVIADAS que alguma nota usa (ao ligar, as outras são apagadas: servidor/imagensNotas.ts). */

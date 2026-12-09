@@ -3546,7 +3546,7 @@ async function iniciar(): Promise<void> {
         void Promise.all([import("./exemplos"), import("./exemplosTeste")]).then(
             ([
                 { IMAGEM_GOBLIN, NOME_GOBLIN, TEXTO_GOBLIN },
-                { FICHAS_DE_TESTE },
+                { FICHAS_DE_TESTE, NOTAS_DE_EXEMPLO },
             ]) => {
                 const ficha = criarFicha();
                 if (!ficha) return;
@@ -3576,20 +3576,8 @@ async function iniciar(): Promise<void> {
                         tokens.adicionar(tokenTeste);
                     }
                 }
-                // AS CARTAS DE EXEMPLO (5º ajuste de 06/12/2026, pedido do dono): notas já escritas, para conhecer os papéis e as letras.
-                const cartas: { tipo: Nota["tipo"]; titulo: string; texto: string; fonte?: Nota["fonte"]; imagem?: string; nome?: string }[] = [
-                    { tipo: "timbrado", titulo: "Guilda dos Aventureiros", texto: "# Contrato de serviço\n\nA Guilda oferece 50 peças de ouro a quem limpar a Caverna do Norte dos goblins que atacam as caravanas.\n\nApresentem-se ao mestre da guilda antes do pôr do sol." },
-                    { tipo: "carta", titulo: "Para Thorin", texto: "Velho amigo,\n\nOs túneis abaixo da caverna escondem mais do que goblins. Cuidado com o ogro que guarda a ponte.\n\nCom estima,\nA Ladina", fonte: "Caveat" },
-                    { tipo: "pergaminho", titulo: "Mapa do tesouro", texto: "Siga 30 passos (9 m) para o norte a partir da entrada.\nVire à esquerda na rocha com a marca do dragão.\nO baú está sob a terceira pedra.", fonte: "MedievalSharp" },
-                ];
-                // AS NOTAS DE IMAGEM de exemplo (08/12/2026, pedido do dono: "use as 3 imagens de exemplo"): uma para cada imagem de public/images/notas/. A do cartaz
-                // de procurado fica SEM texto, para mostrar a imagem ocupando a nota inteira.
-                cartas.push(
-                    { tipo: "imagem", titulo: "A feira de Vila Alta", texto: "Barracas de especiarias, tecidos e armas usadas tomam a praça toda manhã.\n\n**Rumor:** um mercador de capa verde compra mapas antigos e paga em ouro.", fonte: "Caveat", imagem: "exemplo:feira" },
-                    { tipo: "imagem", titulo: "Castelo de Pedra Alta", texto: "A fortaleza do barão vigia o vale há três gerações. Os portões fecham ao pôr do sol, e ninguém entra sem o selo do barão.", fonte: "MedievalSharp", imagem: "exemplo:castelo" },
-                    { tipo: "imagem", titulo: "", texto: "", imagem: "exemplo:procurado", nome: "Cartaz de procurado" }, // (sem título: o NOME aparece na lista)
-                );
-                for (const c of cartas) {
+                // AS NOTAS DE EXEMPLO (cartas e notas de imagem): a lista é `NOTAS_DE_EXEMPLO` (src/exemplosTeste.ts), a mesma que o servidor cria numa mesa nova.
+                for (const c of NOTAS_DE_EXEMPLO) {
                     const nota = novaNota(proximaNotaLocal++, c.tipo, null, "", Date.now());
                     nota.titulo = c.titulo;
                     nota.texto = c.texto;
