@@ -2,12 +2,13 @@
    INICIATIVA (a 3ª gaveta da pilha da esquerda; ui/iniciativa.ts): a ordem de combate.
    ===================================================================== */
 /* A gaveta da iniciativa tem a LARGURA PADRÃO das outras (Desenho e Tabuleiro: `--largura-barra`, 156 px), sem regra própria (pedido do dono). */
+/* LAYOUT COMPACTO (09/12/2026, pedido do dono: "mais compacto, igual à ficha"): menos espaço entre as partes, itens mais justos, a lista um pouco mais alta e os botões numa linha só. */
 #iniciativa .conteudo section {
-    margin-bottom: 10px;
+    margin-bottom: 8px;
 }
 #iniciativa-ordem {
     width: 100%;
-    height: 28px;
+    height: 26px;
     padding: 0 6px;
     box-sizing: border-box;
     background: #2f2f3a;
@@ -68,10 +69,10 @@
 #iniciativa-lista {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    max-height: 340px;
+    gap: 3px;
+    max-height: 400px; /* (era 340 px: a lista ganhou o espaço que os botões deixaram de ocupar) */
     margin: 0;
-    padding: 0;
+    padding: 0 4px 0 0; /* (a folga à direita afasta a barra de rolagem dos cartões) */
     overflow-y: auto;
     list-style: none;
 }
@@ -85,8 +86,8 @@
         "condicoes condicoes"; /* (as condições têm a PRÓPRIA linha, na largura toda: sem área, o navegador as punha na coluna do disco e, com muitas, ela alargava e empurrava o número) */
     align-items: center;
     column-gap: 8px;
-    row-gap: 3px;
-    padding: 5px 7px;
+    row-gap: 2px;
+    padding: 4px 6px;
     background: #2f2f3a;
     border: 1px solid transparent;
     border-radius: 7px;
@@ -94,8 +95,8 @@
     touch-action: none;
 }
 .iniciativa-item.vez {
-    border-color: rgba(200, 200, 212, 0.75); /* de quem é a VEZ */
-    background: #3a3626;
+    border-color: #66bb6a; /* de quem é a VEZ: VERDE (09/12/2026, pedido do dono; era dourado), o mesmo verde do Próximo e do Iniciar */
+    background: #1f4a2c;
 }
 .iniciativa-item {
     position: relative; /* (o personagem arrastado acompanha o mouse por `transform` e fica por cima) */
@@ -121,9 +122,9 @@
     background-size: cover; /* a IMAGEM do token (pintarDisco a põe em background-image) ajustada ao disco, como nas outras listas (`.disco.com-imagem`) */
     background-position: center;
 }
-#iniciativa-criatura {
-    flex: none; /* o "+" é um botão pequeno: os outros dividem o resto da largura */
-    width: 34px;
+#iniciativa-botoes #iniciativa-criatura {
+    width: 26px; /* o "+" é um botão quadrado e pequeno: os outros dividem o resto da largura */
+    padding: 0;
     font-size: 16px;
     line-height: 1;
 }
@@ -154,18 +155,43 @@
 }
 #iniciativa-botoes {
     display: flex;
-    flex-wrap: wrap; /* (estreita: o "+" e o "Limpar" ficam na 1ª linha e o "Confirmar"/"Editar" na de baixo, com a largura toda) */
-    gap: 6px;
-}
-#iniciativa-botoes #iniciativa-editar,
-#iniciativa-botoes #iniciativa-proxima,
-#iniciativa-botoes #iniciativa-anterior {
-    flex: 1 1 100%; /* um embaixo do outro, com a largura toda: Próximo turno, Retornar e Editar */
+    flex-wrap: nowrap; /* UMA LINHA SÓ (09/12/2026; eram três botões de largura toda, um embaixo do outro): "‹ | Próximo | Editar", e em edição "+ | Limpar | Iniciar" */
+    gap: 4px;
 }
 #iniciativa-botoes button {
-    flex: 1;
+    flex: none;
     width: auto;
-    padding: 0 4px;
+    height: 26px;
+    margin-top: 0; /* (o `.botao-largo` põe 6 px em cima: aqui o espaço é o `gap`) */
+    padding: 0 6px;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+/* O Próximo (andando) e o Limpar (em edição) ocupam o que sobra da linha. */
+#iniciativa-botoes #iniciativa-proxima,
+#iniciativa-botoes #iniciativa-limpar {
+    flex: 1;
+    min-width: 0;
+}
+/* O Anterior é só a SETA (a `.seta` desenhada em CSS do site, girada para a esquerda: ◂), num botão quadrado. */
+#iniciativa-botoes #iniciativa-anterior {
+    width: 26px;
+    padding: 0;
+}
+#iniciativa-anterior .seta {
+    --giro: 135deg;
+}
+/* O Próximo é VERDE (09/12/2026, pedido do dono): o mesmo verde do "Iniciar" (abaixo) e do cartão de quem é a vez. */
+#iniciativa-botoes #iniciativa-proxima {
+    background: #1f4a2c;
+    border-color: #66bb6a;
+    color: #b9f6ca;
+    font-weight: 600;
+}
+#iniciativa-botoes #iniciativa-proxima:hover:not(:disabled) {
+    background: #28603a;
 }
 /* (O resultado de uma rolagem do chat arrastado por cima da caixa liga a classe `soltando` no #iniciativa, mas ela NÃO desenha borda nenhuma: a borda tracejada foi tirada a pedido do dono, 24/11/2026.) */
 #menu-iniciativa {

@@ -205,9 +205,10 @@
                         <!-- O "+" (acrescentar uma criatura) e o "Limpar" SÓ APARECEM em modo de edição. -->
                         <button id="iniciativa-criatura" class="botao-largo" title="Acrescenta uma criatura que não é um token (para quando não há tabuleiro ou token)" aria-label="Acrescentar uma criatura">+</button>
                         <button id="iniciativa-limpar" class="botao-largo" title="Limpa a iniciativa (a lista, a vez e a rodada)">Limpar</button>
-                        <!-- Próximo e Anterior (acima do Editar) SÓ APARECEM depois de Iniciar (em edição somem). Os nomes eram "Próximo turno", "Retornar" e "Confirmar" até 06/12/2026. -->
+                        <!-- Próximo e Anterior SÓ APARECEM depois de Iniciar (em edição somem). Os nomes eram "Próximo turno", "Retornar" e "Confirmar" até 06/12/2026.
+                             Desde 09/12/2026 (pedido do dono: área menor) os botões ficam numa LINHA SÓ: o Anterior é só a seta (◂), o Próximo (verde) ocupa o resto, e o Editar fica no fim. -->
+                        <button id="iniciativa-anterior" class="botao-largo" title="Anterior: devolve a vez ao personagem anterior (do primeiro da lista, volta ao último da rodada anterior)" aria-label="Anterior"><span class="seta" aria-hidden="true">‹</span></button>
                         <button id="iniciativa-proxima" class="botao-largo" title="Passa a vez para o próximo da lista">Próximo</button>
-                        <button id="iniciativa-anterior" class="botao-largo" title="Devolve a vez ao personagem anterior (do primeiro da lista, volta ao último da rodada anterior)">Anterior</button>
                         <button id="iniciativa-editar" class="botao-largo" title="Edita a ordem e a rodada: em edição aparecem + Criatura e Limpar, e o Próximo e o Anterior somem até Iniciar">Editar</button>
                     </section>
                 </div>

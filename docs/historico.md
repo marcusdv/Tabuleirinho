@@ -2,6 +2,14 @@
 
 Tudo o que foi decidido e feito, **do mais novo para o mais antigo** (o topo VALE MAIS: onde um item diz "VALE MAIS que...", ele corrige os mais velhos). Moveu-se do `CLAUDE.md` em 15/11/2026, sem alterar o texto. Consultar ao mexer na área do item (use `grep -n palavra docs/historico.md`). Os itens A FAZER ficam no `TODO.md`.
 
+- **INICIATIVA COMPACTA, PRÓXIMO E VEZ EM VERDE, BARRA DE ROLAGEM DO SITE NA PILHA (09/12/2026, pedido do dono: "mais compacto, igual à ficha").** (1) Os botões
+  ficam numa LINHA SÓ (eram três de largura toda, um embaixo do outro): "‹" (Anterior, só a `.seta` girada, com `aria-label`), **Próximo** (verde, ocupa o resto) e Editar;
+  em edição, "+", Limpar e Iniciar. 26 px de altura, fonte 11 px. (2) A lista subiu de 340 para 400 px de altura máxima, com 4 px de folga à direita para a barra;
+  cartões e espaços um pouco mais justos. (3) O cartão de quem é a VEZ ficou verde (o verde do Iniciar: `#1f4a2c` / `#66bb6a`; era dourado). O destaque da vez no
+  TABULEIRO não mudou. (4) **Barra de rolagem:** `.caixa-pilha > .conteudo` (pilha.css) declarava `scrollbar-width` e `scrollbar-color`; o `scrollbar-color` é herdado e,
+  no Chrome, fazia a lista da iniciativa ignorar o estilo do site (barra nativa, larga e com setinhas). Tiradas as duas linhas: todas as caixas da pilha usam a barra
+  fina do site. (Pedido feito junto: o X de Morto "reto e seco" foi testado e DESFEITO a pedido do dono, voltou o X com contorno e pontas redondas.) `tsc` OK; sem
+  conferência visual (o Vite estava desligado); nenhum teste rodado.
 - **COMPARTILHAR ATUALIZA O JOGADOR NA HORA, TAMBÉM AS PEÇAS NO MAPA (09/12/2026, bug apontado pelo dono: "estou precisando atualizar o site para que um jogador veja um
   token que acabou de ser compartilhado").** Ao liberar um token (direto, por grupo ou por pasta), `sincronizarVisaoDe` (servidor/visao.ts) reenviava só o token da BOLSA;
   as PEÇAS dele já no tabuleiro têm o nível tirado do token da bolsa (`nivelNoToken`), mas continuavam no navegador do jogador com o nível antigo (sem mover, sem usar, sem

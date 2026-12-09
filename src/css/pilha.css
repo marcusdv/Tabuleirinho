@@ -105,9 +105,9 @@
     max-height: var(--altura-gaveta, calc(100vh - 220px)); /* (o ui/pilha.ts mede o espaço até o pé da tela; sem a medida ainda, o valor antigo) */
     margin: 0;
     padding: 0 0 10px;
-    overflow-y: auto;
-    scrollbar-width: thin; /* (só aparece quando o conteúdo não cabe) */
-    scrollbar-color: #4a4a58 transparent;
+    overflow-y: auto; /* (a barra só aparece quando o conteúdo não cabe) */
+    /* SEM `scrollbar-width`/`scrollbar-color` aqui (09/12/2026): o `scrollbar-color` é HERDADO e, no Chrome, faz os filhos (como a lista da iniciativa) IGNORAREM o
+       estilo das barras do site (src/css/barrasRolagem.css): aparecia a barra nativa, larga e com setinhas. Agora vale a barra fina do site, como em todo lugar. */
 }
 .caixa-pilha.recolhida > .conteudo {
     display: none;
