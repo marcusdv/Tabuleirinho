@@ -181,9 +181,14 @@ try {
     ok("4a) sem o anão, o Caio não vê mais nada no escuro", vazioNoTexto(visao3?.vista));
     ok("4b) ...e o lobo longe some de novo para ele", !caio.vistas.has(loboLonge.id));
     ok("4c) o filtro do mestre fica vazio (nenhum jogador vê nada agora)", vazioNoTexto(ultimo(mestre, "visao_dos_jogadores")?.vista));
+    // A PEÇA do anão no mapa acompanha a liberação NA HORA (09/12/2026). Aqui há fog: sem o anão ela fica no escuro e SOME para o Caio; devolvida, ela volta já com o nível novo.
+    // (A última notícia da peça pode vir como "peca_criada", "token_editado" ou "token_excluido". Sem fog, a correção a reenvia como "token_editado": esse caso não tem teste aqui.)
+    const pecaDoAnaoNoCaio = () => caio.eventos.filter((e) => (e.tipo === "token_editado" || e.tipo === "peca_criada") && e.token.id === pecaAnao.id).at(-1)?.token;
+    ok("4c2) tirada a liberação, a PEÇA do anão (no escuro) sai da tela do Caio na hora", !caio.vistas.has(pecaAnao.id));
 
     // RESETAR a visão dos jogadores: o Caio (de novo com o anão) esquece o que explorou; fica só o que vê agora.
     await pedir(mestre, { tipo: "liberar", item: "tokens", id: anao.id, usuario: caio.usuario, nivel: "editor" }, 500);
+    ok("4c3) liberado de novo, a PEÇA do anão volta para o Caio na hora, como EDITOR (ele a move sem recarregar a página)", caio.vistas.has(pecaAnao.id) && pecaDoAnaoNoCaio()?.nivel === "editor", JSON.stringify(pecaDoAnaoNoCaio()?.nivel));
     await pedir(mestre, { tipo: "visao_resetar" }, 500);
     const visao4 = ultimo(caio, "visao_definida");
     ok("4d) resetar: o Caio recebe o explorado de novo, sem o lugar antigo (3,5; 3,5) e com o de agora", typeof visao4?.explorado === "string" && !vistoNoTexto(20, visao4.explorado, 3.5, 3.5) && vistoNoTexto(20, visao4.explorado, 13.5, 9.5));
