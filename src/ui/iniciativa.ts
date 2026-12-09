@@ -13,7 +13,7 @@
 // Nomes entram por `textContent`/`value`: nada que o usuário escreve vira HTML.
 // =====================================================================
 
-import { VALOR_MAX_INICIATIVA } from "../config";
+import { MAX_CONDICOES_NA_INICIATIVA, VALOR_MAX_INICIATIVA } from "../config";
 import { buscarToken } from "../estado";
 import { iniciativa, type AcaoDaIniciativa } from "../iniciativa";
 import { pintarDisco } from "./aparenciaToken";
@@ -295,15 +295,26 @@ export function criarIniciativa(opcoes: OpcoesIniciativa): PainelIniciativa {
                 abrirMenu(entrada.id, e.clientX, e.clientY);
             });
             // As CONDIÇÕES do token (os mesmos ícones do tabuleiro), ao lado do nome; o nome da condição fica na dica do mouse do ícone (pedido do dono, 17/11/2026).
+            // NUMA LINHA SÓ (09/12/2026, pedido do dono: não quebrar linha): no máximo MAX_CONDICOES_NA_INICIATIVA ícones; as que sobram viram um "+N", cuja dica as lista.
             const condicoes = document.createElement("span");
             condicoes.className = "iniciativa-condicoes";
-            for (const id of token?.condicoes ?? []) {
+            const nomeDaCondicao = (id: string): string => CONDICOES.find((c) => c.id === id)?.nome ?? id;
+            const todasAsCondicoes = token?.condicoes ?? [];
+            for (const id of todasAsCondicoes.slice(0, MAX_CONDICOES_NA_INICIATIVA)) {
                 const icone = document.createElement("img");
                 icone.src = urlDoIcone(id);
                 icone.alt = "";
                 icone.draggable = false;
-                icone.title = CONDICOES.find((c) => c.id === id)?.nome ?? id;
+                icone.title = nomeDaCondicao(id);
                 condicoes.append(icone);
+            }
+            const sobra = todasAsCondicoes.slice(MAX_CONDICOES_NA_INICIATIVA);
+            if (sobra.length > 0) {
+                const mais = document.createElement("span");
+                mais.className = "iniciativa-condicoes-mais";
+                mais.textContent = `+${sobra.length}`;
+                mais.title = sobra.map(nomeDaCondicao).join(", ");
+                condicoes.append(mais);
             }
             item.append(disco, nome, condicoes, valor);
             ligarArrasto(item, entrada.id);

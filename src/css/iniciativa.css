@@ -1,7 +1,7 @@
 /* =====================================================================
    INICIATIVA (a 3ª gaveta da pilha da esquerda; ui/iniciativa.ts): a ordem de combate.
    ===================================================================== */
-/* A gaveta da iniciativa tem a LARGURA PADRÃO das outras (Desenho e Tabuleiro: `--largura-barra`, 156 px), sem regra própria (pedido do dono). */
+/* A gaveta da iniciativa tem a LARGURA PADRÃO das outras (`--largura-barra`, em src/css/pilha.css: 184 px desde 09/12/2026), sem regra própria (pedido do dono). */
 /* LAYOUT COMPACTO (09/12/2026, pedido do dono: "mais compacto, igual à ficha"): menos espaço entre as partes, itens mais justos, a lista um pouco mais alta e os botões numa linha só. */
 #iniciativa .conteudo section {
     margin-bottom: 8px;
@@ -70,24 +70,25 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
-    max-height: 400px; /* (era 340 px: a lista ganhou o espaço que os botões deixaram de ocupar) */
+    max-height: 480px; /* (09/12/2026: + 20%, pedido do dono; era 400, e antes 340. Numa tela baixa a gaveta inteira continua limitada ao espaço livre e rola por dentro) */
     margin: 0;
     padding: 0 4px 0 0; /* (a folga à direita afasta a barra de rolagem dos cartões) */
     overflow-y: auto;
     list-style: none;
 }
-/* Cada personagem (pedido do dono): o ÍCONE e o NÚMERO lado a lado em cima, e o NOME embaixo, com a largura toda. */
+/* Cada personagem (pedido do dono): o ÍCONE (grande) e o NÚMERO lado a lado em cima; embaixo, o NOME e, ao lado dele, as CONDIÇÕES, numa linha só (09/12/2026; antes as
+   condições tinham uma linha própria e quebravam em várias). Três colunas: a do meio é a que estica; o nome ocupa as duas primeiras e as condições a última (do tamanho
+   delas, com no máximo MAX_CONDICOES_NA_INICIATIVA ícones e o "+N": ver ui/iniciativa.ts). */
 .iniciativa-item {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
-        "disco valor"
-        "nome nome"
-        "condicoes condicoes"; /* (as condições têm a PRÓPRIA linha, na largura toda: sem área, o navegador as punha na coluna do disco e, com muitas, ela alargava e empurrava o número) */
+        "disco valor valor"
+        "nome nome condicoes";
     align-items: center;
-    column-gap: 8px;
-    row-gap: 2px;
-    padding: 4px 6px;
+    column-gap: 6px;
+    row-gap: 3px;
+    padding: 5px 7px;
     background: #2f2f3a;
     border: 1px solid transparent;
     border-radius: 7px;
@@ -133,8 +134,8 @@
     grid-area: disco;
     flex: none;
     box-sizing: border-box;
-    width: 26px;
-    height: 26px;
+    width: 34px; /* (era 26 px: o ícone do token ficou maior, pedido do dono, 09/12/2026) */
+    height: 34px;
     border-radius: 50%;
     border: 2px solid #fff;
     background-color: #5a5a68;
@@ -175,10 +176,21 @@
     flex: 1;
     min-width: 0;
 }
-/* O Anterior é só a SETA (a `.seta` desenhada em CSS do site, girada para a esquerda: ◂), num botão quadrado. */
+/* A ORDEM da linha (09/12/2026, pedido do dono): o EDITAR no canto ESQUERDO, depois o Anterior e, à DIREITA, o Próximo (que ocupa o resto). Em edição: Iniciar, +, Limpar.
+   (O HTML não muda: só o `order` do Editar, que vai para a frente.) */
+#iniciativa-botoes #iniciativa-editar {
+    order: -1;
+}
+/* O Anterior é só a SETA (a `.seta` desenhada em CSS do site, girada para a esquerda: ◂), num botão quadrado AMARELO (09/12/2026, pedido do dono). */
 #iniciativa-botoes #iniciativa-anterior {
     width: 26px;
     padding: 0;
+    background: #4a3f1a;
+    border-color: #d4b44a;
+    color: #ffe08a;
+}
+#iniciativa-botoes #iniciativa-anterior:hover:not(:disabled) {
+    background: #5c4f22;
 }
 #iniciativa-anterior .seta {
     --giro: 135deg;
@@ -271,15 +283,25 @@
 .iniciativa-condicoes {
     grid-area: condicoes;
     display: flex;
-    flex-wrap: wrap; /* (muitas condições quebram para a linha de baixo, em vez de empurrar o número ou estourar o cartão) */
-    gap: 2px 1px;
-    min-width: 0;
+    flex-wrap: nowrap; /* NUNCA quebra a linha (09/12/2026): o JS põe no máximo MAX_CONDICOES_NA_INICIATIVA ícones e o resto vira "+N" */
+    align-items: center;
+    gap: 1px;
+    overflow: hidden;
 }
 .iniciativa-condicoes img {
     flex: none;
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
     object-fit: contain;
+}
+/* O "+N": quantas condições não couberam (a dica do mouse diz quais). */
+.iniciativa-condicoes-mais {
+    flex: none;
+    margin-left: 1px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #b8b8c6;
+    cursor: help;
 }
 .iniciativa-condicoes:empty {
     display: none;

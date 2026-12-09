@@ -2,6 +2,14 @@
 
 Tudo o que foi decidido e feito, **do mais novo para o mais antigo** (o topo VALE MAIS: onde um item diz "VALE MAIS que...", ele corrige os mais velhos). Moveu-se do `CLAUDE.md` em 15/11/2026, sem alterar o texto. Consultar ao mexer na área do item (use `grep -n palavra docs/historico.md`). Os itens A FAZER ficam no `TODO.md`.
 
+- **PILHA MAIS LARGA (184 px) E CARTÃO DA INICIATIVA NOVO (09/12/2026, pedidos do dono).** (1) `--largura-barra` (pilha.css) de 172 para **184 px** (+12 px em
+  todas as caixas da esquerda). Quase tudo já derivava da variável; o `left` do painel de calibragem em janela baixa era o número fixo 180 px e virou
+  `calc(12px + var(--largura-barra) * var(--escala-pilha) + 8px)`; o valor reserva do modoTeste.css foi para 184. As grades internas usam `1fr` e acompanham sozinhas.
+  (2) **Cartão da iniciativa:** ícone do token de 26 para 34 px; o nome embaixo e as CONDIÇÕES ao lado dele, NUMA LINHA SÓ (grade de 3 colunas: "disco valor valor" /
+  "nome nome condicoes"): no máximo `MAX_CONDICOES_NA_INICIATIVA` (3, config.ts) ícones de 14 px, e as que sobram viram "+N" (a dica lista quais). (3) **Botões:**
+  Editar no canto ESQUERDO (`order: -1`), Anterior AMARELO (interpretação: "amarelo" é o Anterior, porque o Próximo já era verde) e o Próximo verde à direita;
+  em edição: Iniciar, +, Limpar. (4) A lista da iniciativa ficou 20% mais alta (máx. 480 px; numa tela baixa a gaveta continua limitada e rola). `tsc` OK;
+  sem conferência visual; nenhum teste rodado.
 - **INICIATIVA COMPACTA, PRÓXIMO E VEZ EM VERDE, BARRA DE ROLAGEM DO SITE NA PILHA (09/12/2026, pedido do dono: "mais compacto, igual à ficha").** (1) Os botões
   ficam numa LINHA SÓ (eram três de largura toda, um embaixo do outro): "‹" (Anterior, só a `.seta` girada, com `aria-label`), **Próximo** (verde, ocupa o resto) e Editar;
   em edição, "+", Limpar e Iniciar. 26 px de altura, fonte 11 px. (2) A lista subiu de 340 para 400 px de altura máxima, com 4 px de folga à direita para a barra;

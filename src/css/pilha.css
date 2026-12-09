@@ -5,7 +5,7 @@
          Uma gaveta aberta por vez. A ordem das barras é o `order` de cada uma (o ui/pilha.ts o define; é FIXA, não se arrasta mais a ordem).
          =================================================================== */
 :root {
-    --largura-barra: 172px; /* (08/12/2026: + 10%, pedido do dono; era 156) */
+    --largura-barra: 184px; /* (09/12/2026: + 12 px, pedido do dono: mais espaço para todos os layouts; era 172. 08/12/2026: + 10%; era 156) */
     /* A PILHA INTEIRA (caixas, botões, textos e espaços) desenhada em escala (pedido do dono, 07/12/2026: as caixas de ferramentas menores). É um `zoom` só no #pilha,
        então as medidas daqui continuam as de sempre; quem calcula a largura OCUPADA na tela multiplica por esta escala (ex.: a barra de acesso rápido). */
     --escala-pilha: 0.95; /* (08/12/2026: + 10%, pedido do dono; era 0,86. 07/12/2026: 0,8 ficou pequeno demais) */
@@ -388,9 +388,11 @@
 @media (max-height: 720px) {
     #painel-calibragem {
         position: fixed;
-        left: 180px;
+        /* Ao lado da pilha: 12 px de margem + a largura dela NA TELA (a pilha é desenhada em escala; este painel fica FORA dela, sem a escala) + folga.
+           (Era o número fixo 180 px, de quando a pilha tinha 156 px e não tinha escala: calculado assim, acompanha a largura.) */
+        left: calc(12px + var(--largura-barra) * var(--escala-pilha) + 8px);
         bottom: 12px;
         z-index: 10;
-    } /* 172 = acima do chat (148 de altura + 12 de margem + folga) */ /* 180 = ao lado do painel de desenho (12 + 156 + folga) */
+    }
 }
 

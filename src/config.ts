@@ -22,6 +22,7 @@ export const ESCALA_DO_PINCEL: readonly number[] = [0.5, 1, 1.5, 2, 2.5, 3, 3.5,
 export const MAX_ENTRADAS_INICIATIVA = 60; // quantos personagens cabem na ordem
 export const MAX_CARACTERES_NOME_INICIATIVA = 24; // o nome de uma entrada (de uma pessoa temporária ou de um token)
 export const VALOR_MAX_INICIATIVA = 1000; // o valor da iniciativa vai de -1000 a 1000
+export const MAX_CONDICOES_NA_INICIATIVA = 3; // quantos ícones de condição aparecem ao lado do nome, na caixa da iniciativa (o resto vira "+N"; nunca quebra a linha)
 export const CHAVE_COR_DESENHO = "tabuleirinho.desenho.cor"; // a cor de desenho escolhida, "#rrggbb": lembrada ao recarregar (e é a cor do lápis, das formas, da régua e do ping)
 export const CHAVE_ALFA_DESENHO = "tabuleirinho.desenho.alfa"; // o nível de opacidade (0.1 a 1) escolhido junto com a cor
 export const CHAVE_DESENHO_RECOLHIDO = "tabuleirinho.desenho.recolhido"; // "1" = o painel de Desenho está recolhido

@@ -58,7 +58,7 @@
 @media (max-width: 1300px) {
     #aviso-modo-teste {
         top: 60px;
-        max-width: min(620px, calc(100vw - var(--recuo-chat) - var(--largura-barra, 172px) - 32px));
+        max-width: min(620px, calc(100vw - var(--recuo-chat) - var(--largura-barra, 184px) - 32px));
     }
 }
 /* Janela estreita (o chat vira uma faixa embaixo, ou a tela é pequena): a faixa ocupa a largura toda do alto, com folga dos lados. */
