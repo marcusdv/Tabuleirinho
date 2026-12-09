@@ -18,6 +18,17 @@ Mesa virtual de RPG no navegador, gratuita. O mestre liga o servidor no computad
 
 ![A bolsa aberta na aba Tokens: o formulário de criar token (imagem, tamanho e cores) e os tokens da mesa organizados em pastas e grupos](docs/imagens/bolsa-tokens.png)
 
+**Fichas:** são texto livre, sem modelo de nenhum sistema. Você monta a ficha do jeito que quiser, para qualquer RPG, usando:
+
+- **Variáveis:** `FOR:: 16`. Podem ser contas com outras variáveis: `MOD_FOR:: (FOR - 10) / 2`.
+- **Recursos:** `PV:: 0:9:9` (mínimo, inicial, máximo). Mudam durante o jogo pelos botões − e +.
+- **Rolagens:** `(Ataque)[1d20 + MOD_DES + PROF]`. Viram botões que rolam no chat.
+- **Cartões:** `(Ataque Furtivo)"""texto com [2d6]"""`. Blocos de texto com rolagens ou contas dentro.
+
+O painel ao lado lista as variáveis, os recursos e as rolagens da página.
+
+![Uma ficha de Ladina: atributos e modificadores como variáveis, ataques com rolagens, cartões de habilidades e, ao lado, o painel com as variáveis, o PV com botões − e + e as rolagens da página](docs/imagens/ficha.png)
+
 **Fog:** o mestre cobre o mapa com névoa. Cada jogador vê só o que os tokens dele enxergam (luz, visão no escuro e paredes).
 
 ![Uma caverna com fog: a parte longe dos tokens fica escura e só o entorno deles aparece](docs/imagens/fog.png)
