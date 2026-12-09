@@ -112,12 +112,12 @@ Itens A FAZER anotados a pedido do dono (o mais novo primeiro). Quando um item f
 ## Fog (névoa)
 - **SISTEMA DE VISÃO (07/12/2026; decisões do dono no `BRAINSTORM.md`, "SISTEMA DE VISÃO"). AS 4 ETAPAS FEITAS** (área visível, paredes, colunas e LUZES DO MAPA no painel Visão, com Desfazer; a LUZ DO TOKEN no "Luz ▾" do botão direito).
   A decidir/depois: luz forte e penumbra separadas (hoje o alcance é o total); um brilho desenhado em volta do token com luz (hoje só a visão mostra); a luz no MODO LOCAL não dá visão (não há jogadores).
-  Também a conferir: a cópia "Caverna (teste de visão)" ainda não vem com paredes prontas; desfazer a exclusão de um mapa não devolve o explorado nem as paredes; mudar o tamanho
+  Também a conferir: (a cópia "Caverna (teste de visão)" deixou de ser criada numa mesa nova em 08/12/2026, pedido do dono: os exemplos são só a caverna e o lago); desfazer a exclusão de um mapa não devolve o explorado nem as paredes; mudar o tamanho
   do tabuleiro descarta a área visível na próxima pincelada (ela só vale no tamanho em que foi pintada).
   (Texto antigo:) **ETAPA 1 FEITA** (visão noturna sem paredes + explorado; ver `docs/historico.md`).
   **Faltam:** ETAPA 2, as LUZES (no token, pelo botão direito, temporária: dá visão ao dono do token e ao mestre; no MAPA, só o mestre põe, dá visão a todos); ETAPA 3, as PAREDES (linhas
   desenhadas que cortam a linha de visão); ETAPA 4, a ÁREA REVELÁVEL (o pincel: fora da pintura não se vê e a borda bloqueia a linha de visão, como uma parede). Plano técnico: paredes e área
-  viram uma "máscara de bloqueio" e a visão sai em RAIOS a partir do token (src/visao.ts, o mesmo cálculo no servidor e no navegador). Depois: o "Caverna (teste de visão)" ganha paredes.
+  viram uma "máscara de bloqueio" e a visão sai em RAIOS a partir do token (src/visao.ts, o mesmo cálculo no servidor e no navegador). (A "Caverna (teste de visão)" não é mais criada: para testar a visão, ligar o fog na própria caverna.)
   Também: a visão no MODO LOCAL (hoje só online: no local você é o mestre e vê tudo); desfazer a exclusão de um mapa não devolve o explorado dele.
 - **A DECIDIR (18/11/2026): o modo "Puxar"** (arrastar uma caixa) continua LISO; só o modo "Casa" usa casas inteiras. Decidir se o Puxar também deve preencher casas inteiras.
 

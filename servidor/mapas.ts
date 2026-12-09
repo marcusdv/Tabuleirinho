@@ -12,8 +12,8 @@
 
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
-import { basename, extname, join } from "node:path";
-import { MAX_BYTES_MAPA, MAX_BYTES_TOTAL_MAPAS, MAX_CARACTERES_NOME_MAPA, MAX_LADO_MAPA, MAX_MAPAS } from "../src/config.ts";
+import { join } from "node:path";
+import { MAPAS_DE_EXEMPLO, MAX_BYTES_MAPA, MAX_BYTES_TOTAL_MAPAS, MAX_CARACTERES_NOME_MAPA, MAX_LADO_MAPA, MAX_MAPAS } from "../src/config.ts";
 import { ID_DE_MAPA, type RegistroDeMapa } from "../src/protocolo.ts";
 import { limparGradeDaMesa, type GradeDaMesa } from "../src/estado.ts";
 import { PASTA_DE_DADOS } from "./dados.ts";
@@ -225,22 +225,25 @@ export async function restaurarMapa(registro: RegistroDeMapa, bytes: Buffer): Pr
 }
 
 /**
- * Cria os mapas de EXEMPLO (uma vez só: o servidor guarda a marca em mesa.json, e o dono pode apagá-los). Lê as imagens de `pasta` (a que vem com o site) e as guarda na biblioteca.
- * Devolve o id do que se chama "caverna" (que vira o mapa atual de uma mesa nova), ou do primeiro, ou null se não achou nada.
+ * Cria os mapas de EXEMPLO (uma vez só: o servidor guarda a marca em mesa.json, e o dono pode apagá-los): SÓ os da lista fechada MAPAS_DE_EXEMPLO (config.ts; 08/12/2026:
+ * a caverna e o lago arruinado), com as imagens de `pasta` (a que vem com o site). Devolve o id do mapa INICIAL (o primeiro da lista que existir) e os criados, com a
+ * espessura da grade de cada um (quem chama a aplica DEPOIS de carregar as cenas), ou null se não achou nenhuma imagem.
  */
-export async function criarMapasDeExemplo(pasta: string): Promise<string | null> {
-    let nomes: string[];
-    try {
-        nomes = (await readdir(pasta)).filter((n) => /\.(png|jpe?g|webp)$/i.test(n)).sort();
-    } catch {
-        return null; // (sem a pasta: nada a criar)
+export async function criarMapasDeExemplo(pasta: string): Promise<{ inicial: string; criados: { id: string; espessuraGrade?: number }[] } | null> {
+    const criados: { id: string; espessuraGrade?: number }[] = [];
+    for (const exemplo of MAPAS_DE_EXEMPLO) {
+        let bytes: Buffer;
+        try {
+            bytes = await readFile(join(pasta, exemplo.arquivo));
+        } catch {
+            continue; // (a imagem não está nesta pasta)
+        }
+        const resultado = await guardarMapa(bytes, exemplo.nome, true);
+        if (!resultado.ok) {
+            console.warn(`Mapa de exemplo "${exemplo.arquivo}" ignorado: ${resultado.erro}`);
+            continue;
+        }
+        criados.push({ id: resultado.valor.id, ...(exemplo.espessuraGrade !== undefined && { espessuraGrade: exemplo.espessuraGrade }) });
     }
-    let inicial: string | null = null;
-    for (const arquivo of nomes) {
-        const bonito = basename(arquivo, extname(arquivo)).replace(/[_-]+/g, " ").replace(/^./, (c) => c.toUpperCase());
-        const resultado = await guardarMapa(await readFile(join(pasta, arquivo)), bonito, true);
-        if (!resultado.ok) { console.warn(`Mapa de exemplo "${arquivo}" ignorado: ${resultado.erro}`); continue; }
-        if (inicial === null || /caverna/i.test(arquivo)) inicial = resultado.valor.id;
-    }
-    return inicial;
+    return criados.length > 0 ? { inicial: criados[0].id, criados } : null;
 }

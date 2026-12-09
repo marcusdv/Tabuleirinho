@@ -77,6 +77,15 @@ export const TEMPO_AVISO_MAPA_MS = 9000; // quanto tempo o aviso da previsão fi
 export const CHAVE_GRADE = "tabuleirinho.grade"; // JSON no navegador: { mostrar, espessura, cor } (online só o `mostrar` vale; o resto vem do servidor)
 export const ALFA_GRADE_PADRAO = 0.85; // opacidade da linha da grade quando a pessoa escolhe a COR (1 = opaco; o "nível de transparência" do seletor de cor da grade muda isto)
 export const ESPESSURA_GRADE_PADRAO = 1; // px NA TELA (a linha é desenhada com a espessura dividida pelo zoom, então não muda ao dar zoom)
+/**
+ * Os MAPAS DE EXEMPLO de uma MESA NOVA (08/12/2026, pedido do dono: "deixe somente o lago arruinado e a caverna, o lago com a grade de 0,5 px"). O servidor os cria UMA vez
+ * (servidor/mapas.ts, `criarMapasDeExemplo`), lendo as imagens de `images/maps/` do site; o PRIMEIRO é o mapa com que a mesa abre. `espessuraGrade` (opcional) é a
+ * espessura da linha da grade daquele mapa, em px na tela (passos de 0,5); sem ela, vale a da mesa. As outras imagens da pasta (ex.: acampamento.png, usada nos testes) ficam de fora.
+ */
+export const MAPAS_DE_EXEMPLO: readonly { arquivo: string; nome: string; espessuraGrade?: number }[] = [
+    { arquivo: "caverna.png", nome: "Caverna" },
+    { arquivo: "lago_arruinado.png", nome: "Lago arruinado", espessuraGrade: 0.5 },
+];
 export const ESPESSURA_GRADE_MIN = 0; // 0 px = SEM grade (pedido do dono: para quem prefere jogar sem as linhas)
 export const ESPESSURA_GRADE_MAX = 4;
 export const PASSO_ESPESSURA_GRADE = 0.5;

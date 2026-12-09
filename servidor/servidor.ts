@@ -160,6 +160,7 @@ import {
     TEXTO_DADOS,
     TEXTO_GOBLIN,
 } from "../src/exemplos.ts";
+import { FICHAS_DE_TESTE, NOTAS_DE_EXEMPLO } from "../src/exemplosTeste.ts"; // (os personagens e monstros do site de teste da Vercel: também entram numa mesa nova, 08/12/2026)
 import {
     analisarAbas,
     rolarCartaoDaAnalise,
@@ -256,7 +257,7 @@ import {
 } from "./dados.ts";
 
 import { filaDeArquivos, naFilaDeArquivos } from "./fila.ts";
-import { carregarNotas, imagensEmUso, notasPara, podeVerImagemDeNota, tratarPedidoDeNota } from "./notas.ts";
+import { carregarNotas, criarNotasDeExemplo, imagensEmUso, notasPara, podeVerImagemDeNota, tratarPedidoDeNota } from "./notas.ts";
 import { apagarImagensSemNota, arquivoDaImagemDeNota, carregarImagensDeNotas, guardarImagemDeNota } from "./imagensNotas.ts";
 import {
     type Conexao,
@@ -1084,29 +1085,6 @@ async function garantirGrupoJogador(mesaNova: boolean): Promise<number | null> {
 }
 
 /** Cria as fichas de exemplo (cada uma com o seu token na bolsa). `quais`: "todos" (mesa nova), "cura" (só a Clériga) ou "dados" (só o Teste de Dados), numa mesa que já tinha os outros exemplos. */
-/**
- * A CÓPIA DA CAVERNA PARA TESTAR A VISÃO NO ESCURO (sistema de visão, 07/12/2026, pedido do dono): "Caverna (teste de visão)", na biblioteca, com o MESMO tamanho de tabuleiro e a
- * mesma grade da caverna e o FOG LIGADO e todo coberto (tudo escuro). Os personagens de exemplo têm `VISAO_NOTURNA:: 9`: dê um deles a um jogador e leve-o para este mapa.
- * Criada UMA vez (a marca fica em mesa.json); se o dono a apagar, não volta. A imagem vem da caverna da biblioteca ou, sem ela, da que vem com o site.
- */
-async function criarMapaDeTesteDaVisao(): Promise<void> {
-    const original = listaDeMapas().find((m) => /caverna/i.test(m.nome) && !/vis[aã]o/i.test(m.nome));
-    let bytes = original ? await lerArquivoDoMapa(original.id) : null;
-    // (sem a caverna na biblioteca: a que vem com o SITE pronto (dist/; é a que existe no PACOTE, que não leva a pasta public/) ou, no código, a de public/)
-    if (!bytes) bytes = await readFile(join(PASTA_DO_SITE, "images", "maps", "caverna.png")).catch(() => null);
-    if (!bytes) bytes = await readFile(resolve(dirname(fileURLToPath(import.meta.url)), "..", "public", "images", "maps", "caverna.png")).catch(() => null);
-    if (!bytes) return console.warn("Mapa de teste da visão não criado: a imagem da caverna não foi achada.");
-    const resultado = await guardarMapa(bytes, "Caverna (teste de visão)", true);
-    if (!resultado.ok) return console.warn(`Mapa de teste da visão não criado: ${resultado.erro}`);
-    const id = resultado.valor.id;
-    const tamanho = tamanhoDoMapa(original?.id ?? null);
-    lembrarTamanhoDaCena(id, tamanho.colunas, tamanho.linhas);
-    lembrarGradeDaCena(id, gradeDoMapa(original?.id ?? null));
-    ativarFog(id, tamanho.colunas, tamanho.linhas, true); // (tudo coberto: o escuro inteiro)
-    mapaDeVisaoCriado = true;
-    await gravarMesaAtual();
-    console.log("Mapa de teste da visão criado: Caverna (teste de visão).");
-}
 
 async function semearExemplos(quais: "todos" | "cura" | "dados" = "todos"): Promise<void> {
     // O grupo "Jogador" (4º ajuste de 06/12/2026): os personagens de JOGADOR dos exemplos (Thorin e a Clériga) entram nele; numa mesa NOVA ele nasce aqui, com as 2 barras de fábrica.
@@ -1135,6 +1113,9 @@ async function semearExemplos(quais: "todos" | "cura" | "dados" = "todos"): Prom
             corBorda: 0xffffff,
             imagem: null as string | null,
         },
+        // OS PERSONAGENS E MONSTROS DO SITE DE TESTE (08/12/2026, pedido do dono: "coloque no jogo inicial os personagens que usamos na Vercel"): Helga, Kael e Pipa (jogadores
+        // de nível 3) e o Lobo e o Ogro (o Ogro é Grande: token 2×2), cada um com o seu token desenhado. Os mesmos do modo local (`src/exemplosTeste.ts`).
+        ...FICHAS_DE_TESTE.map((t) => ({ nome: t.nome, abas: t.abas, cor: t.cor, corBorda: t.corBorda, imagem: t.imagem as string | null, tamanho: t.tamanho, jogador: t.jogador })),
     ];
     const exemplos =
         quais === "cura"
@@ -1145,19 +1126,23 @@ async function semearExemplos(quais: "todos" | "cura" | "dados" = "todos"): Prom
     for (const e of exemplos) {
         const ficha = montarFicha();
         const abas = normalizarAbas(e.abas);
-        if (!ficha || !abas) continue;
+        if (!ficha || !abas) {
+            console.warn(`Ficha de exemplo "${e.nome}" ignorada (texto fora dos limites).`);
+            continue;
+        }
         ficha.nome = normalizarNomeFicha(ficha.id, e.nome);
         ficha.abas = abas;
         const grupos = "jogador" in e && e.jogador && grupoJogador !== null ? [grupoJogador] : []; // (personagem de jogador: no grupo "Jogador"; os outros, sem grupo = monstro)
         ficha.grupos = [...grupos];
         await gravarNaPasta("fichas", ficha); // (o arquivo nasce ANTES de a ficha entrar na mesa, como nas outras criações)
         receberFicha(ficha);
-        const token = montarToken(e.cor, 1, e.nome, e.imagem, e.corBorda, ficha.id); // (nasce na bolsa, com a ficha atribuída)
+        const token = montarToken(e.cor, "tamanho" in e ? e.tamanho : 1, e.nome, e.imagem, e.corBorda, ficha.id); // (nasce na bolsa, com a ficha atribuída)
         if (!token) continue;
         token.grupos = [...grupos];
         await gravarNaPasta("tokens", token);
         receberToken(token);
     }
+    if (quais === "todos") await criarNotasDeExemplo(NOTAS_DE_EXEMPLO); // (as NOTAS de exemplo, numa mesa NOVA: 08/12/2026)
 }
 
 /** Grava `dados/mesa.json` com o estado de AGORA (tamanho do tabuleiro e status da mesa). */
@@ -2849,6 +2834,7 @@ try {
     await migrarTokensDoTabuleiro(); // (usa os grupos e os status: por isso por último)
     for (const ficha of estado.fichas) sincronizarValoresDaFicha(ficha.id); // (as barras ligadas a variáveis que mudam espelham o valor atual da ficha)
     // A BIBLIOTECA DE MAPAS: lê o índice, escolhe o mapa atual (o da mesa, se ainda existe) e, UMA vez, cria os mapas de exemplo que vêm com o site.
+    let mapasDeExemploNovos: Awaited<ReturnType<typeof criarMapasDeExemplo>> = null;
     await carregarMapas();
     if (mesa?.mapa !== undefined) definirMapaDoMestre(mesa.mapa !== null && acharMapa(mesa.mapa) ? mesa.mapa : null);
     if (mesa?.mapasDeExemplo === true) mapasDeExemploCriados = true;
@@ -2857,12 +2843,11 @@ try {
             join(PASTA_DO_SITE, "images", "maps"),
             resolve(dirname(fileURLToPath(import.meta.url)), "..", "public", "images", "maps"),
         ];
-        let inicial: string | null = null;
         for (const pasta of pastas) {
-            inicial = await criarMapasDeExemplo(pasta);
-            if (inicial !== null) break;
+            mapasDeExemploNovos = await criarMapasDeExemplo(pasta);
+            if (mapasDeExemploNovos !== null) break;
         }
-        if (inicial !== null && mesa?.mapa === undefined) definirMapaDoMestre(inicial); // (uma mesa NOVA já abre com o mapa de exemplo)
+        if (mapasDeExemploNovos !== null && mesa?.mapa === undefined) definirMapaDoMestre(mapasDeExemploNovos.inicial); // (uma mesa NOVA já abre com o mapa de exemplo)
         mapasDeExemploCriados = true;
         await gravarMesaAtual();
         console.log(`Mapas de exemplo criados (${listaDeMapas().length}).`);
@@ -2870,11 +2855,13 @@ try {
     definirMapaAtual(mapaAtual);
     await carregarCondicoes(); // (as condições da mesa: dados/condicoes.json; sem o arquivo, as de fábrica)
     await carregarCenas(); // (o tamanho e a grade de cada cena: dados/cenas.json; migra do índice dos mapas na 1ª vez)
+    // A GRADE própria de cada mapa de exemplo recém-criado (ex.: o lago com 0,5 px; MAPAS_DE_EXEMPLO em config.ts): só DEPOIS de carregar as cenas, senão o carregamento a apagaria.
+    for (const criado of mapasDeExemploNovos?.criados ?? [])
+        if (criado.espessuraGrade !== undefined) lembrarGradeDaCena(criado.id, { ...estado.grade, espessura: criado.espessuraGrade });
     await carregarFog(); // (o fog de cada mapa: dados/fog.json)
     await carregarParedes(); // (as paredes e a área visível de cada mapa: dados/paredes.json)
     await carregarExplorado(); // (o que cada jogador já viu no escuro, em cada mapa: dados/explorado.json)
-    if (mesa?.mapaDeVisao === true) mapaDeVisaoCriado = true;
-    else if (!SEM_EXEMPLOS) await criarMapaDeTesteDaVisao();
+    if (mesa?.mapaDeVisao === true) mapaDeVisaoCriado = true; // (a "Caverna (teste de visão)" deixou de ser criada numa mesa nova em 08/12/2026: só a caverna e o lago; a marca fica para as mesas antigas)
     const cenaDoMestre = configDaCena(mapaAtual);
     if (cenaDoMestre.grade) definirGradeDaMesa(cenaDoMestre.grade);
     else lembrarGradeDaCena(mapaAtual, estado.grade);

@@ -2,6 +2,22 @@
 
 Tudo o que foi decidido e feito, **do mais novo para o mais antigo** (o topo VALE MAIS: onde um item diz "VALE MAIS que...", ele corrige os mais velhos). Moveu-se do `CLAUDE.md` em 15/11/2026, sem alterar o texto. Consultar ao mexer na área do item (use `grep -n palavra docs/historico.md`). Os itens A FAZER ficam no `TODO.md`.
 
+- **AS NOTAS DE EXEMPLO TAMBÉM NA MESA NOVA DO SERVIDOR (08/12/2026, pedido do dono: "e as notas também").** A lista das 6 notas (3 cartas e 3 notas de imagem)
+  saiu do `main.ts` para `NOTAS_DE_EXEMPLO` em `src/exemplosTeste.ts` (que virou código COMPARTILHADO: só um import de tipo, com `.ts`). O modo local a usa como antes,
+  e o servidor a cria numa mesa NOVA (`criarNotasDeExemplo`, servidor/notas.ts, chamada em `semearExemplos("todos")`): do mestre, todos leem, e cada uma passa por
+  `limparNota` antes de ser gravada. Conferido num servidor descartável: 6 notas em dados/notas/, com papel, letra e imagem certos.
+- **OS PERSONAGENS DO SITE DE TESTE TAMBÉM NA MESA NOVA DO SERVIDOR (08/12/2026, pedido do dono: "coloque no jogo inicial os personagens que temos, como o ogro,
+  o goblin, e os que usamos na Vercel").** `semearExemplos` (servidor.ts) agora cria, além do Goblin, Thorin, Clériga Aurora e Teste de Dados, os 5 de `FICHAS_DE_TESTE`
+  (`src/exemplosTeste.ts`, que o servidor passou a importar): Helga, Kael e Pipa (grupo "Jogador") e Lobo e Ogro (token 2×2), com os tokens desenhados. Só numa mesa
+  NOVA (a marca `exemplos` do mesa.json): mesas que já existem não mudam. **Interpretação:** os 4 exemplos antigos do servidor ficaram (só somei). As cartas/notas de
+  exemplo da Vercel NÃO entraram (o pedido foi de personagens). Conferido num servidor descartável: 9 fichas, 9 tokens, o Ogro com tamanho 2.
+- **MAPAS DE EXEMPLO: SÓ A CAVERNA E O LAGO ARRUINADO (08/12/2026, pedido do dono: "deixe somente o lago arruinado e a caverna no projeto inicial, o lago com a
+  grade 0,5 px").** Antes, a mesa nova virava mapa de TODA imagem de `images/maps/` (acampamento, caverna, lago) e ainda criava a "Caverna (teste de visão)". Agora
+  há uma LISTA FECHADA, `MAPAS_DE_EXEMPLO` (config.ts): Caverna (o mapa inicial) e Lago arruinado (`espessuraGrade: 0.5`). `criarMapasDeExemplo` (servidor/mapas.ts)
+  devolve os criados, e o servidor aplica a grade própria de cada um DEPOIS de `carregarCenas` (senão o carregamento a apagaria). A "Caverna (teste de visão)"
+  deixou de ser criada (função `criarMapaDeTesteDaVisao` removida; a marca `mapaDeVisao` do mesa.json continua lida e gravada, para as mesas antigas). O
+  `acampamento.png` fica no projeto (os testes e2e de mapas o usam). **Interpretação a confirmar:** "somente os dois" incluiu tirar a caverna de visão. Conferido num
+  servidor descartável com dados novos: 2 mapas, abre na caverna, o lago com espessura 0,5 no cenas.json. Mesas que já existem (a do dono) não mudam.
 - **SENHA DO MESTRE OPCIONAL E TROCÁVEL PELO SITE; RELEASE AUTOMÁTICA (08/12/2026, pedidos do dono; VALE MAIS que "o MESTRE continua com senha própria",
   a decisão do Claude que ficou para o dono confirmar).** O dono perguntou se a senha no 1º login do mestre foi combinada e escolheu a opção "senha opcional".
   (1) `contas.ts`: o mestre pode nascer SEM senha (sal e hash vazios; `temSenha`); sem senha, entra só com o NOME, e continua só pelo computador do servidor;
