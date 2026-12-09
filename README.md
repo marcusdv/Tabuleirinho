@@ -4,6 +4,8 @@ Mesa virtual de RPG no navegador, com foco em **D&D 5.5**. O mestre liga o servi
 
 > **Protótipo:** uma mesa por servidor; o chat some ao desligar.
 
+![Uma partida no Tabuleirinho: o mapa com os tokens e as barras de vida, a iniciativa à esquerda e o chat com as rolagens à direita](docs/imagens/tela-do-jogo.png)
+
 ---
 
 ## Só quero jogar

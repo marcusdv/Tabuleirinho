@@ -1909,9 +1909,10 @@ async function iniciar(): Promise<void> {
         colunas?: number,
         linhas?: number,
         depois?: (() => void) | null,
+        centralizar = false,
     ): Promise<void> {
         try {
-            await trocarMapaDeVerdade(id, colunas, linhas, depois);
+            await trocarMapaDeVerdade(id, colunas, linhas, depois, centralizar);
         } finally {
             // Online, a interface (escondida desde que a página abriu: ver "mesa-pronta") só aparece quando o PRIMEIRO mapa do servidor já está na tela: assim o mapa nunca "troca" à vista.
             document.body.classList.add("mesa-pronta");
@@ -1922,6 +1923,7 @@ async function iniciar(): Promise<void> {
         colunas?: number,
         linhas?: number,
         depois?: (() => void) | null,
+        centralizar = false, // (só a TROCA de mapa pede: abrir ou recarregar a página no mesmo mapa mantém a visão guardada)
     ): Promise<void> {
         const minha = ++versaoDoMapa;
         if (id !== null) {
@@ -1943,6 +1945,7 @@ async function iniciar(): Promise<void> {
             todas[chaveDoMapa(estado.mapaId)] = { z: camera.zoom, x: camera.x, y: camera.y };
             guardarPreferencia(CHAVE_VISOES, JSON.stringify(todas));
         }
+        const mudouDeMapa = id !== estado.mapaId; // (o mestre só mudou o tamanho do MESMO mapa: a tela não pula para o centro)
         definirMapaAtual(id);
         fecharMenusDoToken();
         balao.esconder();
@@ -1955,6 +1958,9 @@ async function iniciar(): Promise<void> {
         bolsaMapas.atualizar(rede?.ativa === true); // (o selo "Atual" só passa para o mapa novo quando ele já está na tela)
         visaoRestaurada = guardarVisaoLigado && restaurarVisaoDoMapa(id); // (a câmera volta onde estava neste mapa, se já esteve nele)
         depois?.();
+        // TROCOU DE MAPA (pedido do dono, 09/12/2026): a tela SEMPRE centraliza o mapa novo no meio da área livre (entre a pilha da esquerda e o chat/bolsa), para todos:
+        // mestre e jogadores. O ZOOM continua o que ficou acima (o guardado deste mapa, ou o "ajustar" do mestre num mapa novo); só a POSIÇÃO vai para o centro.
+        if (centralizar && mudouDeMapa) camera.centralizar(true);
         avisarSeMapaFoiReduzido();
     }
 
@@ -2367,20 +2373,36 @@ async function iniciar(): Promise<void> {
                 // O cartão de baixo continua como sempre ("Remover do tabuleiro" = a confirmação); o MENU ao lado do token oferece o que todos podem receber: dano, cura e condição em área.
                 mostrarAvisoDaSelecao(escolhidos); // (o cartão já está lá desde a seleção; se a pessoa o fechou com um clique, volta)
                 const ancora = tokens.ancoraNaTela(token.id);
-                // Com VÁRIOS selecionados, o mestre também pode ROLAR A INICIATIVA de todos: cada um rola a SUA (a rolagem "Iniciativa" da própria ficha), separada. Só aparece se TODOS têm essa rolagem.
-                const extrasDeVarios =
-                    estado.mestre && escolhidos.every(temIniciativaNaFicha)
-                        ? [
-                              {
-                                  texto: `Rolar iniciativa (${escolhidos.length})`,
-                                  dica: "Cada token selecionado rola a iniciativa da própria ficha e entra na ordem de combate",
-                                  aoClicar: () =>
-                                      escolhidos.forEach((t, i) =>
-                                          window.setTimeout(() => adicionarTokenNaIniciativa(t.id), i * 80),
-                                      ),
+                // Com VÁRIOS selecionados, o mestre também pode ROLAR A INICIATIVA de todos: cada um rola a SUA (a rolagem "Iniciativa" da própria ficha), separada.
+                // Até 09/12/2026 o item só aparecia se TODOS tinham essa rolagem: bastava um token sem ficha, ou com uma ficha sem "Iniciativa" (comum nos de JOGADOR, ainda
+                // sem a rolagem), para ele SUMIR sem explicação (bug apontado pelo dono). Agora aparece SEMPRE para o mestre: quem não tem a rolagem entra com 0 (como o
+                // "Adicionar à iniciativa" de um token só; a pessoa digita o valor depois), e a dica e o aviso dizem quem foi.
+                const semRolagem = escolhidos.filter((t) => !temIniciativaNaFicha(t));
+                const listaDeNomes = (lista: Token[]): string =>
+                    lista.length <= 5 ? lista.map((t) => t.nome).join(", ") : `${lista.slice(0, 5).map((t) => t.nome).join(", ")} e mais ${lista.length - 5}`;
+                const extrasDeVarios = estado.mestre
+                    ? [
+                          {
+                              texto: `Rolar iniciativa (${escolhidos.length})`,
+                              dica:
+                                  semRolagem.length === 0
+                                      ? "Cada token selecionado rola a iniciativa da própria ficha e entra na ordem de combate"
+                                      : `Cada token selecionado rola a iniciativa da própria ficha e entra na ordem de combate. Sem a rolagem "Iniciativa" na ficha, entram com 0: ${listaDeNomes(semRolagem)}`,
+                              aoClicar: () => {
+                                  // Quem JÁ está na ordem fica de fora (sem um aviso por token, que apagariam um ao outro: vai tudo num aviso só, no fim).
+                                  const jaEstavam = escolhidos.filter((t) => estadoIniciativa.entradas.some((e) => e.token === t.id));
+                                  const entram = escolhidos.filter((t) => !jaEstavam.includes(t));
+                                  entram.forEach((t, i) => window.setTimeout(() => adicionarTokenNaIniciativa(t.id), i * 80));
+                                  const comZero = semRolagem.filter((t) => entram.includes(t));
+                                  const partes = [
+                                      ...(comZero.length > 0 ? [`Entraram com 0 (sem a rolagem "Iniciativa" na ficha): ${listaDeNomes(comZero)}.`] : []),
+                                      ...(jaEstavam.length > 0 ? [`Já estavam na iniciativa: ${listaDeNomes(jaEstavam)}.`] : []),
+                                  ];
+                                  if (partes.length > 0) aviso.mostrar(partes.join(" "), { duracaoMs: TEMPO_AVISO_MAPA_MS });
                               },
-                          ]
-                        : [];
+                          },
+                      ]
+                    : [];
                 if (ancora && escolhidos.length <= MAX_TOKENS_ACAO_EM_GRUPO)
                     menuGrupo.abrir(ancora.x + ancora.largura + 8, ancora.y, escolhidos, extrasDeVarios);
                 return;
@@ -3263,7 +3285,7 @@ async function iniciar(): Promise<void> {
                     depoisDoMapa = null;
                     mostrarSemPermissao(evento.semPermissao === true);
                     if (evento.grade) barra.aplicarGradeDaMesa(definirGradeDaMesa(evento.grade)); // (cada mapa tem a sua grade: espessura e cor)
-                    void trocarMapa(evento.mapa, evento.colunas, evento.linhas, depois);
+                    void trocarMapa(evento.mapa, evento.colunas, evento.linhas, depois, true); // (true: centraliza o mapa novo na tela)
                     return;
                 }
                 case "mapas_definidos": {

@@ -1682,7 +1682,8 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
     }
 
     // --- A DIVISÓRIA entre o texto e o painel de variáveis e rolagens: arrastar muda a largura do painel; arrastada até o fim (o painel ficaria menor que `LATERAL_ESCONDE_ABAIXO`), ele se
-    // ESCONDE e a divisória vira uma aba visível no canto direito ("◂ Variáveis e rolagens"): clicar nela (ou arrastá-la para a esquerda) traz o painel de volta. Vale para todas as fichas. ---
+    // ESCONDE e a divisória vira uma faixa invisível no canto direito: com o mouse em cima aparece um BOTÃO COM SETA (◂, como a aba de ocultar a barra de acesso rápido; 09/12/2026);
+    // clicar nele (ou arrastá-lo para a esquerda) traz o painel de volta. Vale para todas as fichas. ---
     const divisoria = pegar("editor-ficha-divisoria");
     const corpo = pegar("editor-ficha-corpo");
     const CHAVE_LATERAL = "tabuleirinho.ficha.lateral"; // "oculta" ou a largura do painel em pixels
@@ -1702,6 +1703,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         painel.style.setProperty("--largura-lateral", `${Math.round(larguraLateral)}px`);
         divisoria.setAttribute("aria-expanded", String(!lateralOculta));
         divisoria.title = lateralOculta ? "Mostrar as variáveis e rolagens (clique, ou arraste para a esquerda)" : "Arraste para mudar a largura do painel; arraste até o fim para escondê-lo";
+        divisoria.setAttribute("aria-label", lateralOculta ? "Mostrar as variáveis e rolagens" : "Divisória do painel de variáveis e rolagens"); // (a aba só tem a seta desenhada: o nome vai aqui)
         agendarBarraDeRolagem(); // (o texto mudou de largura)
     }
     aplicarLateral();
