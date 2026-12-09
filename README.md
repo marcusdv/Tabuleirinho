@@ -6,6 +6,18 @@ Mesa virtual de RPG no navegador, com foco em **D&D 5.5**. O mestre liga o servi
 
 ![Uma partida no Tabuleirinho: o mapa com os tokens e as barras de vida, a iniciativa à esquerda e o chat com as rolagens à direita](docs/imagens/tela-do-jogo.png)
 
+**Mapas:** envie as suas imagens, guarde quantas quiser na aba **Mapas** da bolsa e troque o mapa da mesa com um clique (o mestre escolhe quem vê cada um).
+
+![A aba Mapas da bolsa com a biblioteca de mapas (rio, barco atracado, coliseu) e o mapa atual na mesa, com a grade e os tokens](docs/imagens/mapas.png)
+
+**Imagens e notas:** guarde ilustrações, cartas e anotações na aba **Notas** e, com **Mostrar aos jogadores**, abra-as na tela de todos na hora certa.
+
+<img src="docs/imagens/notas-e-imagens.png" width="480" alt="Uma nota de imagem aberta sobre o mapa (um aventureiro montado numa mula), com os botões Mostrar aos jogadores e Editar">
+
+**Do seu jeito:** crie os seus próprios tokens, fichas (com variáveis e rolagens), status e condições, e organize tudo em pastas e grupos na bolsa.
+
+![A bolsa aberta na aba Tokens: o formulário de criar token (imagem, tamanho e cores) e os tokens da mesa organizados em pastas e grupos](docs/imagens/bolsa-tokens.png)
+
 ---
 
 ## Só quero jogar
