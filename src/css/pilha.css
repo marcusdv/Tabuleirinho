@@ -5,9 +5,11 @@
          Uma gaveta aberta por vez. A ordem das barras é o `order` de cada uma (o ui/pilha.ts o define; é FIXA, não se arrasta mais a ordem).
          =================================================================== */
 :root {
-    --largura-barra: 184px; /* (09/12/2026: + 12 px, pedido do dono: mais espaço para todos os layouts; era 172. 08/12/2026: + 10%; era 156) */
+    --largura-barra: 202px; /* (09/12/2026, 2ª vez: + 10%, pedido do dono; era 184. 09/12/2026: + 12 px, pedido do dono: mais espaço para todos os layouts; era 172. 08/12/2026: + 10%; era 156) */
     /* A PILHA INTEIRA (caixas, botões, textos e espaços) desenhada em escala (pedido do dono, 07/12/2026: as caixas de ferramentas menores). É um `zoom` só no #pilha,
        então as medidas daqui continuam as de sempre; quem calcula a largura OCUPADA na tela multiplica por esta escala (ex.: a barra de acesso rápido). */
+    /* O TAMANHO DAS PRÉVIAS da pilha (3ª rodada de 09/12/2026, pedido do dono: "padronize a prévia dos 3 em tamanho"): a do Fog, a da Área e a da Área visível. */
+    --lado-previa: 132px;
     --escala-pilha: 0.95; /* (08/12/2026: + 10%, pedido do dono; era 0,86. 07/12/2026: 0,8 ficou pequeno demais) */
 }
 #pilha {
@@ -368,6 +370,15 @@
 .botao-largo.ativo {
     background: #454556;
     border-color: #9a9aab;
+}
+/* BOTÃO DE PERIGO (2ª rodada de 09/12/2026, pedido do dono: "limpar área, apagar tudo e resetar visão devem ser vermelhos, igual ao da ferramenta desenho"):
+   o vermelho do "Apagar tudo" do Desenho, num lugar só, para todo botão das ferramentas que APAGA ou RESETA (Desenho, Área, Fog, Visão). */
+.botao-largo.botao-perigo {
+    border-color: #7a3a3a;
+    color: #ff9a9a;
+}
+.botao-largo.botao-perigo:hover:not(:disabled) {
+    background: #4a2a2a;
 }
 
 /* Painel da calibragem da grade: fixo no canto inferior direito, abaixo da barra de ferramentas. */

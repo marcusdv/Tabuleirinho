@@ -5,6 +5,7 @@
 
 import type { LuzDoMapa } from "../visao";
 import { criarListaDeLuz } from "./opcoesDeLuz";
+import { LUZES_DO_AMBIENTE } from "../config";
 
 export interface OpcoesMenuFoco {
     /** Escolheu um alcance (metros > 0) ou "Apagar o foco" (0). */
@@ -35,6 +36,7 @@ export function criarMenuFoco(opcoes: OpcoesMenuFoco): MenuFoco {
             titulo.textContent = "Foco de luz";
             const lista = criarListaDeLuz({
                 atual: foco.metros,
+                luzes: LUZES_DO_AMBIENTE, // (um foco é uma luz de CENÁRIO: fogueira, tocha na parede...)
                 textoApagar: "Apagar o foco",
                 aoEscolher: (metros) => {
                     fechar();

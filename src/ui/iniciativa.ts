@@ -266,6 +266,7 @@ export function criarIniciativa(opcoes: OpcoesIniciativa): PainelIniciativa {
         botaoEditar.classList.toggle("principal", editando);
         rodada.textContent = iniciativa.rodada > 0 ? `Rodada ${iniciativa.rodada}` : "Rodada —";
         botaoProxima.disabled = iniciativa.entradas.length === 0;
+        botaoLimpar.disabled = iniciativa.entradas.length === 0 && iniciativa.rodada === 0; // (só clicável com algo para limpar, como o "Apagar tudo" do Desenho; 3ª rodada de 09/12/2026)
         botaoAnterior.disabled = iniciativa.vez === null;
         if (document.activeElement !== campoRodada) campoRodada.value = String(iniciativa.rodada);
         vazia.hidden = iniciativa.entradas.length > 0;

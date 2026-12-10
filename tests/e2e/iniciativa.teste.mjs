@@ -87,7 +87,10 @@ ok("2d) a lista NÃO tem campos de texto (nome e valor são só texto)", (await 
 const cor = (sel) => p.locator(sel).evaluate((e) => getComputedStyle(e).backgroundColor + "|" + getComputedStyle(e).color);
 const [confR, confG, confB] = (await cor("#iniciativa-editar")).match(/\d+/g).map(Number);
 const [limpR, limpG] = (await cor("#iniciativa-limpar")).split("|")[1].match(/\d+/g).map(Number);
-ok("2e) o 'Confirmar' é VERDE (o verde domina o fundo) e o 'Limpar' é VERMELHO (o texto é avermelhado)", confG > confR && confG > confB && limpR > limpG + 60, `${await cor("#iniciativa-editar")} / ${await cor("#iniciativa-limpar")}`);
+// (3ª rodada de 09/12/2026: as cores do Desenho; o Iniciar tem o cinza CLARO do botão ligado (#454556) e fica à DIREITA do Limpar; o Limpar, o vermelho do "Apagar tudo")
+const xIniciar = (await p.locator("#iniciativa-editar").boundingBox()).x;
+const xLimpar = (await p.locator("#iniciativa-limpar").boundingBox()).x;
+ok("2e) o 'Iniciar' é CINZA claro (o destaque do Desenho) e fica à direita; o 'Limpar' é VERMELHO (o texto é avermelhado)", confR === 69 && confG === 69 && confB === 86 && xIniciar > xLimpar && limpR > limpG + 60, `${await cor("#iniciativa-editar")} / ${await cor("#iniciativa-limpar")}`);
 // 3) Confirmar: aparecem a rodada e o Próximo turno; somem '+ Criatura' e 'Limpar'
 await p.click("#iniciativa-editar");
 await p.waitForTimeout(250);

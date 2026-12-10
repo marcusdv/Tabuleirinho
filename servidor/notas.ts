@@ -4,10 +4,16 @@
 // As regras (quem lê, quem edita, quem exclui) são as de `src/notas.ts`, as mesmas que a interface usa só para esconder botões: aqui elas DECIDEM.
 // Cada pessoa só RECEBE as notas que pode ler (uma nota privada de outro jogador nem chega ao navegador dela). Ao mudar o acesso de uma nota, quem
 // passou a poder ler recebe "nota" e quem deixou de poder recebe "nota_excluida".
+// GRUPOS E PASTAS (2ª rodada de 09/12/2026, pedido do dono: "o mesmo padrão de tokens e fichas"): a liberação de um grupo ou de uma pasta (e ser dono da pasta)
+// soma-se ao acesso próprio da nota (`quem`, logo abaixo, com `nivelPorGruposEPastas`). Cada JOGADOR recebe a nota com o `nivelExtra` dele (para a interface
+// mostrar os botões certos). Quando as liberações ou as pastas mudam, `refazerVisaoDasNotas` reconfere tudo para todos.
 // =====================================================================
 
 import { LIMITE_NOTAS_POR_JOGADOR, TAMANHO_MAX_ARQUIVO_NOTA } from "../src/config.ts";
-import { idDaImagemEnviada, limparNota, mudarNota, novaNota, podeGerenciarNota, podeLerNota, podeUsarTipoDeNota, type Nota, type QuemNaNota } from "../src/notas.ts";
+import { pastaEAcima } from "../src/estado.ts";
+import { idDaImagemEnviada, limparNota, mudarNota, nivelExtraNaNota, novaNota, podeEditarNota, podeGerenciarNota, podeLerNota, podeUsarTipoDeNota, type Nota, type QuemNaNota } from "../src/notas.ts";
+import { nivelPorGruposEPastas } from "../src/permissoes.ts";
+import { permissoes } from "./acesso.ts";
 import type { NotaDeExemplo } from "../src/exemplosTeste.ts";
 import type { PedidoDoCliente } from "../src/protocolo.ts";
 import { avisarCada, enviar, type Conexao } from "./conexoes.ts";
@@ -17,8 +23,18 @@ import { apagarImagemDeNota, existeImagemDeNota } from "./imagensNotas.ts";
 let notas: Nota[] = [];
 let proximoId = 1;
 
-/** Quem é a conexão para as regras das notas. */
-const quem = (c: Conexao) => ({ usuario: c.usuario, mestre: c.mestre });
+/** Quem é a conexão para as regras das notas: com o nível que os GRUPOS e as PASTAS da nota dão a ela (o mesmo cálculo dos tokens e das fichas). */
+const quem = (c: Conexao): QuemNaNota => ({
+    usuario: c.usuario,
+    mestre: c.mestre,
+    extra: (n) => nivelPorGruposEPastas(permissoes, c.usuario, n.grupos, pastaEAcima(n.pasta)),
+});
+/** A nota como ESTA conexão a recebe: para um jogador, com o `nivelExtra` dele (o que os grupos e as pastas dão); o mestre recebe a nota como está. */
+function notaPara(c: Conexao, nota: Nota): Nota {
+    if (c.mestre) return nota;
+    const extra = nivelExtraNaNota(nota, quem(c));
+    return extra === null ? nota : { ...nota, nivelExtra: extra };
+}
 
 /** Lê `dados/notas/` ao ligar o servidor (arquivo estragado é ignorado, e o id dele fica reservado). */
 export async function carregarNotas(): Promise<void> {
@@ -63,16 +79,52 @@ async function largarImagemSeSobrou(imagemAntiga: string): Promise<void> {
 }
 
 /** As notas que esta conexão pode ler (vão no estado inicial). */
-export const notasPara = (c: Conexao): Nota[] => notas.filter((n) => podeLerNota(n, quem(c)));
+export const notasPara = (c: Conexao): Nota[] => notas.filter((n) => podeLerNota(n, quem(c))).map((n) => notaPara(c, n));
 
 /** Avisa a TODOS sobre esta nota: quem pode ler recebe a nota inteira; quem não pode, "nota_excluida" (se ela tinha a nota, some; se não tinha, nada acontece). */
 function avisarNota(nota: Nota): void {
-    avisarCada((c) => (podeLerNota(nota, quem(c)) ? { tipo: "nota", nota } : { tipo: "nota_excluida", id: nota.id }));
+    avisarCada((c) => (podeLerNota(nota, quem(c)) ? { tipo: "nota", nota: notaPara(c, nota) } : { tipo: "nota_excluida", id: nota.id }));
+}
+
+/**
+ * Depois de uma mudança que afeta QUEM VÊ as notas pelos grupos ou pelas pastas (liberar um grupo ou uma pasta, mover ou apagar uma pasta, virar mestre...):
+ * cada um recebe de novo as notas que pode ler (e perde as que não pode mais). Chamado junto com a reconferência dos tokens e das fichas.
+ */
+export function refazerVisaoDasNotas(): void {
+    for (const nota of notas) avisarNota(nota);
+}
+
+/** Grava e avisa uma nota mudada (por pasta ou grupo): troca na lista, grava o arquivo e conta a todos. */
+async function gravarEAvisar(nova: Nota): Promise<void> {
+    await gravarNaPasta("notas", nova);
+    notas = notas.map((n) => (n.id === nova.id ? nova : n));
+    avisarNota(nova);
+}
+
+/**
+ * ARRASTAR notas para uma pasta (ou para a raiz: null). Como nos tokens e nas fichas: quem não é mestre só move as notas que pode EDITAR, e só para uma pasta onde
+ * pode editar (`podeEditarPasta`, conferido por quem chama, servidor.ts). Chamado DENTRO da fila de arquivos. Devolve o motivo de uma recusa, ou null.
+ */
+export async function moverNotasParaPasta(c: Conexao, ids: readonly number[], pasta: number | null): Promise<string | null> {
+    const permitidas = notas.filter((n) => ids.includes(n.id) && podeLerNota(n, quem(c)) && podeEditarNota(n, quem(c)));
+    if (permitidas.length === 0) return "Você não tem permissão para isso.";
+    for (const nota of permitidas) if (nota.pasta !== pasta) await gravarEAvisar({ ...nota, pasta });
+    return null;
+}
+
+/** Uma PASTA de notas foi apagada: as notas que estavam nela SOBEM para a pasta de cima (`pai`; nenhuma nota é apagada). Chamado dentro da fila de arquivos. */
+export async function notasSobemDaPasta(id: number, pai: number | null): Promise<void> {
+    for (const nota of notas.filter((n) => n.pasta === id)) await gravarEAvisar({ ...nota, pasta: pai });
+}
+
+/** Um GRUPO foi apagado: sai de todas as notas que o tinham (as notas ficam). Chamado dentro da fila de arquivos. */
+export async function tirarGrupoDasNotas(grupo: number): Promise<void> {
+    for (const nota of notas.filter((n) => n.grupos.includes(grupo))) await gravarEAvisar({ ...nota, grupos: nota.grupos.filter((g) => g !== grupo) });
 }
 
 /** Depois de alguém ganhar ou perder o poder de mestre: refaz a lista de notas dessa conexão (o mestre vê todas). */
 export function reenviarNotasDe(c: Conexao): void {
-    for (const nota of notas) enviar(c.ws, podeLerNota(nota, quem(c)) ? { tipo: "nota", nota } : { tipo: "nota_excluida", id: nota.id });
+    for (const nota of notas) enviar(c.ws, podeLerNota(nota, quem(c)) ? { tipo: "nota", nota: notaPara(c, nota) } : { tipo: "nota_excluida", id: nota.id });
 }
 
 /** Trata os pedidos das notas (chamado DENTRO da fila de arquivos: um de cada vez, e o arquivo é gravado ANTES de avisar). Devolve o motivo de uma recusa, ou null. */
@@ -94,7 +146,7 @@ export async function tratarPedidoDeNota(c: Conexao, pedido: Extract<PedidoDoCli
             // Uma imagem ENVIADA tem de existir aqui (o mestre a enviou antes, por POST /notas-imagens).
             const novaEnviada = pedido.imagem === undefined ? null : idDaImagemEnviada(pedido.imagem);
             if (novaEnviada !== null && !existeImagemDeNota(novaEnviada)) return "Essa imagem não está no servidor. Envie de novo.";
-            const feito = mudarNota(atual, { titulo: pedido.titulo, nome: pedido.nome, tipo: pedido.tipoNota, fonte: pedido.fonte, tamanhoFonte: pedido.tamanhoFonte, texto: pedido.texto, acesso: pedido.acesso, pessoas: pedido.pessoas, desenho: pedido.desenho, imagem: pedido.imagem }, quem(c), Date.now());
+            const feito = mudarNota(atual, { titulo: pedido.titulo, nome: pedido.nome, tipo: pedido.tipoNota, fonte: pedido.fonte, tamanhoFonte: pedido.tamanhoFonte, texto: pedido.texto, acesso: pedido.acesso, pessoas: pedido.pessoas, desenho: pedido.desenho, imagem: pedido.imagem, grupos: pedido.grupos }, quem(c), Date.now());
             if (!feito.ok) return feito.erro;
             await gravarNaPasta("notas", feito.nota);
             notas = notas.map((n) => (n.id === atual.id ? feito.nota : n));

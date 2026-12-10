@@ -100,9 +100,12 @@ await p.fill("#bolsa-busca", "");
 
 // 6) tela cheia
 await p.click("#bolsa-gerenciar");
-ok("6a) a tela cheia abre na aba 'Tokens', com a área de criação", (await classe()).includes("expandida") && (await visivel("#bolsa-criar")) && (await visivel("#bolsa-abas")));
+// (a criação de token é uma JANELA FLUTUANTE desde a 4ª rodada de 09/12/2026: o "+ Criar token" fica na linha de ações da aba, no lugar do "+ Criar ficha")
+const criarTokenCheia = await p.locator("#bolsa-criar-token-botao").boundingBox();
+ok("6a) a tela cheia abre na aba 'Tokens', com o botão '+ Criar token' (a janela de criação fechada)", (await classe()).includes("expandida") && !!criarTokenCheia && !(await visivel("#bolsa-criar")) && (await visivel("#bolsa-abas")));
 await p.click("#bolsa-aba-fichas");
-ok("6b) na tela cheia, a aba Fichas esconde a criação e mostra o painel", !(await visivel("#bolsa-criar")) && (await visivel("#bolsa-fichas")));
+const criarFichaCheia = await p.locator("#bolsa-ficha-criar-botao").boundingBox();
+ok("6b) na tela cheia, a aba Fichas mostra o painel, com o '+ Criar ficha' no MESMO lugar do '+ Criar token'", (await visivel("#bolsa-fichas")) && !(await visivel("#bolsa-criar-token-botao")) && Math.abs(criarFichaCheia.x - criarTokenCheia.x) < 2 && Math.abs(criarFichaCheia.y - criarTokenCheia.y) < 2, JSON.stringify({ criarTokenCheia, criarFichaCheia }));
 const cheia = await p.locator("#bolsa").boundingBox();
 const painel = await p.locator("#bolsa-fichas").boundingBox();
 const botaoCriarFicha = await p.locator("#bolsa-ficha-criar-botao").boundingBox();

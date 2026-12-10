@@ -410,6 +410,28 @@
     vertical-align: -0.25em;
     flex: none;
 }
+/* O EFEITO da rolagem na ficha (2ª rodada de 09/12/2026, pedido do dono): a ESPADA vermelha do {dano} e o CORAÇÃO verde da {cura}, os mesmos desenhos e cores
+   do chat (src/css/chatMensagens.css, `.chat-total.efeito-*`), do tamanho do ícone do dado. Na lista lateral fica logo depois dos dados; na leitura, depois do nome. */
+.rolagem-efeito {
+    display: inline-block;
+    width: 1.1em;
+    height: 1.1em;
+    margin: 0 3px;
+    vertical-align: -0.18em;
+    flex: none;
+    -webkit-mask: center / contain no-repeat;
+    mask: center / contain no-repeat;
+}
+.rolagem-efeito.efeito-dano {
+    background: #ff6b6b;
+    -webkit-mask-image: url("/images/svgs/pings/atacar.svg");
+    mask-image: url("/images/svgs/pings/atacar.svg");
+}
+.rolagem-efeito.efeito-cura {
+    background: #2faa5f;
+    -webkit-mask-image: url("/images/svgs/pings/cura.svg");
+    mask-image: url("/images/svgs/pings/cura.svg");
+}
 .termo-dado {
     color: var(--cor-dado, inherit);
     white-space: nowrap;

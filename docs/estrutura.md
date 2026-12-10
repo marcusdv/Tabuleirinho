@@ -48,9 +48,10 @@ ui/
   atalhos.ts          os atalhos de uma tecla só (R = régua, Q = bolsa); a lista completa está em `docs/atalhos.md`
   iconePing.ts        o ícone (SVG como máscara, na cor do tipo) de um tipo de ping, do menu e da roda
   rodaPing.ts         a RODA DE PINGS (Shift + arrastar): 8 lados criados da lista `LADOS_DA_RODA_DE_PING`
-  painelVisao.ts      o painel VISÃO (5ª barra da pilha, só do mestre, 07/12/2026): Desfazer/Refazer, as dicas ("?"), o pincel da ÁREA VISÍVEL (Livre/Casa/Puxar, círculo ou quadrado, tamanho com − e +), PAREDES e COLUNAS (encaixe Grade/Livre, formato e tamanho da coluna), FOCOS DE LUZ (alcance em metros; a ferramenta cria focos), os botões de limpar e "Resetar visão"; as ferramentas em si (desenho e mouse) ficam em tabuleiro/paredes.ts
+  painelVisao.ts      o painel VISÃO (5ª barra da pilha, só do mestre, 07/12/2026): as dicas ("?"; o desfazer é só Ctrl+Z/Ctrl+Y), o pincel da ÁREA VISÍVEL (com a PRÉVIA, ui/previaPincel.ts; abrir o grupo pelo título liga o Pintar no modo Livre; Livre/Casa/Puxar, círculo ou quadrado, tamanho com − e +), PAREDES e COLUNAS (encaixe Grade/Livre; o tamanho da coluna só com a Coluna ligada), FOCOS DE LUZ (a lista de luzes de cenário, LUZES_DO_AMBIENTE; a ferramenta cria focos), os botões de limpar (só clicáveis com algo para limpar) e "Resetar visão"; as ferramentas em si (desenho e mouse) ficam em tabuleiro/paredes.ts
   menuFoco.ts         o menu do FOCO DE LUZ (botão direito num foco): o alcance (ui/opcoesDeLuz.ts) e "Apagar o foco"
-  opcoesDeLuz.ts      a lista de ALCANCES de uma luz, dividida pelo "Luz ▾" do token e pelo menu do foco: os botões rápidos (LUZES_DO_TOKEN) e o campo "Outro" (valor digitado em metros)
+  opcoesDeLuz.ts      a lista de ALCANCES de uma luz, dividida pelo "Luz ▾" do token, pelo menu do foco e pelo painel Visão: os botões rápidos (nome em cima, alcance embaixo; o campo mostra o alcance escolhido e tem − e + de 1,5 m; LUZES_DO_TOKEN no token, LUZES_DO_AMBIENTE nos focos e no painel) e o campo "Outro" (valor digitado em metros)
+  previaPincel.ts     a PRÉVIA DO PINCEL (09/12/2026): o SVG com a grade de casas e o formato/tamanho do pincel, usado pelo painel do Fog e pela Área visível do painel Visão (o tamanho na tela é o `--lado-previa` comum, css/pilha.css)
   menuMapa.ts         o menu do BOTÃO DIREITO no vazio do mapa: Lápis, Borracha, Ping (e um submenu com os 12 tipos, montado da tabela `DADOS_DAS_FORMAS_DE_PING` do config.ts), Régua, Borracha e (só o mestre) os pincéis do fog
   menuToken.ts        engrenagem (painel "Editar token"), lista de ações ("Add condição"...) e painel de condições
   painelDados.ts      o painel de DADOS da pilha da esquerda (ícone de dado no topo; 08/12/2026, antes uma barra em cima do chat): Livre/Secreta, a ROLAGEM RÁPIDA (um botão por dado, quantidade e modificador), o campo da FÓRMULA (a conta do "/r"), Rolar e as 5 rolagens recentes (lidas do chat)
@@ -58,7 +59,7 @@ ui/
   bolsaCondicoes.ts   a aba "Condições" da bolsa em tela cheia (só o mestre): a lista, "+ Nova condição", Editar, Excluir e "Restaurar as de fábrica"
   editorCondicao.ts   a janela de criar/editar uma condição: nome, texto do balão (uma linha por item) e o ícone (imagem recortada e comprimida num "print" de 256 px)
   bolsaMapas.ts       a aba "Mapas" da bolsa: a biblioteca de mapas (lista, Usar, Excluir, + Enviar mapa; só o mestre)
-  bolsa.ts            a bolsa: aba da coluna da direita e tela cheia ("Abrir bolsa"): fichinhas dos tokens, fichas (documentos), grupos, favoritos, seleção em grupo, criação de tokens
+  bolsa.ts            a bolsa: aba da coluna da direita e tela cheia ("Abrir bolsa"): fichinhas dos tokens, fichas (documentos), grupos, favoritos, seleção em grupo (também a das NOTAS: o ui/notas.ts passa o clique para cá), criação de tokens (a janela flutuante "Criar token")
   aparenciaToken.ts   o que a criação e a edição de tokens compartilham: paleta de cores, desenho do "disco", seletor de arquivo
   editorToken.ts      janela "Editar token": nome, imagem, tamanho e as duas cores
   editorImagem.ts     janela de recorte da imagem do token (arrastar, zoom, "print" de 256 px em WebP)
@@ -68,7 +69,7 @@ ui/
   (permissões) src/permissoes.ts (COMPARTILHADO: tipos do `dados/permissoes.json`, níveis dono/leitor/editor, limites) e servidor/acesso.ts (o documento na memória e no disco)
   redimensionarColuna.ts  a alça de tamanho da coluna da direita (chat e bolsa): largura e altura com mínimos, lembrada no navegador
   menuGrupoMapa.ts    o PAINEL DE AÇÕES do clique direito num token (embaixo dele) ou em VÁRIOS selecionados: só as ações que todos podem receber (Dano, Cura...), com o valor digitado num campo DENTRO do painel, e "Add condição"
-  pastas.ts           as PASTAS da bolsona (pastas de tokens e de fichas, em árvore): a barra com o caminho e "+ Pasta", os ladrilhos, o arrastar itens para dentro; as regras em estado.ts e as permissões em `permissoes.pastas`
+  pastas.ts           as PASTAS da bolsona (pastas de tokens, de fichas e, desde 09/12/2026, de notas, em árvore): a barra com o caminho e "+ Pasta", os ladrilhos, o arrastar itens para dentro; as regras em estado.ts e as permissões em `permissoes.pastas`
   tokensDaFicha.ts    a caixa "Tokens da ficha" (clique direito da ficha): os tokens ligados (Tirar) e os que dá para Botar, com pesquisa; ficha única = um token só
   modalAcao.ts        o modal do cálculo de uma ação ("Dano em <token>", valor ou dados)
   modalAcoes.ts       o modal "Ações dos tokens" (criar e excluir ações da mesa)
@@ -77,7 +78,7 @@ ui/
   confirmar.ts        a caixa de confirmar do jogo, no lugar da do navegador ("Excluir token?", "Fechar sem salvar?")
   aviso.ts            o cartão curto do canto de baixo (com botão de ação opcional: "Desfazer", "Editar token")
   lateral.ts          as abas "Chat" e "Bolsa" da coluna da direita (e o contador de mensagens não lidas); avisa a troca de aba (`aoMudarAba`)
-  notas.ts            a subaba NOTAS da bolsa (a lista) e a JANELA DA NOTA (com os JOGADORES INDIVIDUAIS: Lê/Edita) (arrastável; leitura e edição em cima do papel do tipo: anotação, carta, pergaminho)
+  notas.ts            a subaba NOTAS da bolsa (a lista, com a PESQUISA, os filtros de GRUPO e as PASTAS, 09/12/2026) e a JANELA DA NOTA (com os JOGADORES INDIVIDUAIS: Lê/Edita) (arrastável; leitura e edição em cima do papel do tipo: anotação, carta, pergaminho)
   desenhoNota.ts      o DESENHO da nota (06/12/2026): o canvas embaixo do texto, com lápis, borracha, cor (o seletor de cor do site) e "Limpar"; os traços são guardados na nota (`TracoDaNota`, src/notas.ts)
   acessoRapido.ts     a BARRA DE ACESSO RÁPIDO (06/12/2026): 9 espaços fixos no pé do mapa com rolagens de ficha (teclas 1 a 9; Shift = de mestre), guardada no navegador por conta; CSS em css/acessoRapido.css
   celular.ts          o LAYOUT DO CELULAR (1ª etapa): a barra de baixo (Mapa / Chat / Bolsa em tela cheia) e a gaveta das ferramentas; CSS em css/celular.css

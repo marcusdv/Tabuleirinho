@@ -7,7 +7,7 @@
 // O servidor é quem decide de verdade (o ping e a régua só chegam a quem pode ver; os pincéis do fog só o mestre usa): os itens do mestre só são escondidos aqui (classe `so-mestre`).
 // =====================================================================
 
-import { AREAS_RAPIDAS, DADOS_DAS_FORMAS_DE_AREA, DADOS_DAS_FORMAS_DE_PING, FORMAS_DE_AREA, FORMAS_ESPECIAIS_DE_PING, LUZES_DO_TOKEN, MAX_METROS_DE_LUZ, METROS_DO_FOCO } from "../config";
+import { AREAS_RAPIDAS, DADOS_DAS_FORMAS_DE_AREA, DADOS_DAS_FORMAS_DE_PING, FORMAS_DE_AREA, FORMAS_ESPECIAIS_DE_PING, LUZES_DO_AMBIENTE, MAX_METROS_DE_LUZ, METROS_DO_FOCO } from "../config";
 import { metrosParaCasas, type FormaDeArea } from "../areas";
 import type { FormaDePing } from "../protocolo";
 import { criarIconeDePing } from "./iconePing";
@@ -106,7 +106,7 @@ export function criarMenuMapa(opcoes: OpcoesMenuMapa): MenuMapa {
 
     // O submenu do FOCO DE LUZ: um item por alcance pronto (como as luzes do token) e, no fim, o campo "Outro" (metros digitados + Ok; Enter também vale).
     const extrasDoFoco = extrasDe(grupoDo("foco-luz"));
-    for (const luz of LUZES_DO_TOKEN) extrasDoFoco.append(criarItem(`foco-luz:${luz.metros}`, iconeSvg("icone-circulo"), luz.nome, `Foco de luz de ${comVirgula(luz.metros)} m`, `${comVirgula(luz.metros)} m`));
+    for (const luz of LUZES_DO_AMBIENTE) extrasDoFoco.append(criarItem(`foco-luz:${luz.metros}`, iconeSvg("icone-circulo"), luz.nome, `${luz.dica} (total: ${comVirgula(luz.metros)} m)`, `${comVirgula(luz.metros)} m`));
     const linhaOutro = document.createElement("div");
     linhaOutro.className = "menu-mapa-luz-outro";
     const campoOutro = document.createElement("input");

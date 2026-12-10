@@ -66,12 +66,7 @@
     margin-top: 8px; /* a barra de "outra cor" respira em relação às amostras */
 }
 #desenho-apagar-tudo {
-    margin-top: 0;
-    border-color: #7a3a3a;
-    color: #ff9a9a;
-}
-#desenho-apagar-tudo:hover:not(:disabled) {
-    background: #4a2a2a;
+    margin-top: 0; /* (o vermelho vem da classe `botao-perigo`, em src/css/pilha.css) */
 }
 
 /* As FERRAMENTAS em GRADE DE ÍCONES (pedido do dono, 17/11/2026: o painel ficava alto demais com 7 botões em fila): só o símbolo de cada uma; o nome continua na dica do

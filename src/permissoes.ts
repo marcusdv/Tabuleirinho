@@ -149,15 +149,26 @@ export type NivelEfetivo = "dono" | NivelDeAcesso | null;
 export function nivelNoItem(permissoes: Permissoes, tipo: TipoDeItem, id: number, usuario: string, gruposDoItem: readonly number[], pastasDoItem: readonly number[] = []): NivelEfetivo {
     const item = permissoes[tipo][String(id)];
     if (item?.dono === usuario) return "dono";
-    let nivel: NivelDeAcesso | null = item?.acessos[usuario] ?? null;
+    const proprio: NivelDeAcesso | null = item?.acessos[usuario] ?? null;
+    const deFora = nivelPorGruposEPastas(permissoes, usuario, gruposDoItem, pastasDoItem);
+    return proprio === "editor" || deFora === null ? proprio : deFora === "editor" || proprio === null ? deFora : proprio;
+}
+
+/**
+ * O nível que os GRUPOS e as PASTAS de um item dão a `usuario` (o maior entre eles; editor vale mais que leitor). É a parte "de fora" do item: a liberação de um
+ * grupo vale para todos os itens dele; a de uma pasta (`pastasDoItem`: a dele e as de cima), para tudo o que está dentro; e o DONO de uma pasta (um jogador que a
+ * criou) edita o que está nela. Usada pelos tokens e fichas (`nivelNoItem`) e pelas NOTAS (2ª rodada de 09/12/2026: as notas ganharam grupos e pastas, com a
+ * mesma regra; o acesso próprio delas continua em src/notas.ts).
+ */
+export function nivelPorGruposEPastas(permissoes: Permissoes, usuario: string, gruposDoItem: readonly number[], pastasDoItem: readonly number[]): NivelDeAcesso | null {
+    let nivel: NivelDeAcesso | null = null;
     for (const grupo of gruposDoItem) {
         const doGrupo = permissoes.grupos[String(grupo)]?.[usuario];
-        if (doGrupo === "editor" || (doGrupo === "leitor" && nivel === null)) nivel = doGrupo;
+        if (doGrupo === "editor") return "editor";
+        if (doGrupo === "leitor") nivel = "leitor";
     }
-    // As PASTAS onde o item está (a dele e as de cima): a liberação de uma pasta vale para tudo o que está dentro; o DONO de uma pasta (um jogador que a criou) edita o que está nela.
     const daPasta = nivelPelasPastas(permissoes, usuario, pastasDoItem);
-    if (daPasta === "editor" || (daPasta === "leitor" && nivel === null)) nivel = daPasta;
-    return nivel;
+    return daPasta === "editor" ? "editor" : (daPasta ?? nivel);
 }
 
 /** O nível que as PASTAS dão (`pastas`: a pasta e as de cima): ser dono de uma delas vale como editor; senão, a maior liberação entre elas. */

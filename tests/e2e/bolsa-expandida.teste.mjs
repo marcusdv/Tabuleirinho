@@ -27,6 +27,10 @@ const arrastar = async (de, para) => {
     await p.mouse.up();
 };
 const centro = (c) => ({ x: c.x + c.width / 2, y: c.y + c.height / 2 });
+// A criação de token é uma JANELA FLUTUANTE desde a 4ª rodada de 09/12/2026 (o "+ Criar token" da bolsona a abre; ela fecha depois de criar).
+const abrirCriar = async () => {
+    if (await p.locator("#bolsa-criar-janela").isHidden()) await p.click("#bolsa-criar-token-botao");
+};
 
 // 1) abrir pelo botão "Criar/editar" (clicar numa área vazia da bolsa NÃO abre mais)
 const pequena = await p.locator("#bolsa").boundingBox();
@@ -39,10 +43,15 @@ const grande = await p.locator("#bolsa").boundingBox();
 ok("1b) ela cobre quase a tela toda, com 16 px de margem de cada lado",
     grande.x === 16 && grande.y === 16 && Math.round(1400 - (grande.x + grande.width)) === 16 && Math.round(800 - (grande.y + grande.height)) === 16,
     JSON.stringify(grande));
-ok("1c) a área 'Criar token' e o botão Fechar aparecem", (await p.locator("#bolsa-criar").isVisible()) && (await p.locator("#bolsa-fechar").isVisible()));
+ok("1c) o botão '+ Criar token' e o Fechar aparecem; a janela 'Criar token' começa fechada", (await p.locator("#bolsa-criar-token-botao").isVisible()) && (await p.locator("#bolsa-fechar").isVisible()) && (await p.locator("#bolsa-criar").isHidden()));
+await abrirCriar();
+ok("1d) o '+ Criar token' abre a janela flutuante com o formulário", await p.locator("#bolsa-criar").isVisible());
+await p.keyboard.press("Escape");
+ok("1e) Esc fecha só a janela (a bolsona continua aberta)", (await p.locator("#bolsa-criar").isHidden()) && (await expandida()));
 
 // 2) criar um token 3×3 vermelho
 const antes = (await tokens()).length;
+await abrirCriar();
 await p.click('button[data-tamanho="3"]');
 await p.click('#bolsa-amostras .amostra[data-cor="#e5484d"]');
 await p.click("#bolsa-criar-botao");
@@ -51,13 +60,14 @@ const novo = depois[depois.length - 1];
 ok("2a) criou 1 token novo", depois.length === antes + 1, `${antes} -> ${depois.length}`);
 ok("2b) com o tamanho 3×3, a cor vermelha, e já GUARDADO na bolsa", novo.size === 3 && novo.cor === 0xe5484d && novo.guardado === true, JSON.stringify(novo));
 ok("2c) o id é novo (não repete nenhum)", new Set(depois.map((t) => t.id)).size === depois.length);
-ok("2d) aparece 1 fichinha 3×3 na lista", (await p.locator(".ficha").count()) === 1);
+ok("2d) aparece 1 fichinha 3×3 na lista, e a janela fecha depois de criar", (await p.locator(".ficha").count()) === 1 && (await p.locator("#bolsa-criar").isHidden()));
 ok("2e) a prévia mostra o tamanho escolhido", (await p.locator("#bolsa-previa small").textContent()) === "3×3");
 
 ok("2f) sem nome digitado, o token ganha o nome padrão 'Token <id>'", novo.nome === `Token ${novo.id}`, novo.nome);
 ok("2g) a ficha mostra o nome", (await p.locator(".ficha .ficha-nome").first().textContent()) === novo.nome);
 
 // 3) cor livre (seletor), tamanho 1×1 e NOME digitado (Enter cria; o campo limpa; corta em 20; HTML vira texto)
+await abrirCriar();
 await p.click('button[data-tamanho="1"]');
 await definirCor(p, "#bolsa-cor", "#12ab34");
 await p.locator("#bolsa-nome").fill("<b>Goblin Arqueiro Chefe do Bando</b>");
@@ -109,6 +119,7 @@ await p.click("#bolsa-gerenciar");
 const g8 = await p.locator("#bolsa").boundingBox();
 ok("8a) em 700×600 abre e cobre a janela (margem de 16 px)", (await expandida()) && g8.x === 16 && g8.y === 16 && Math.round(700 - (g8.x + g8.width)) === 16, JSON.stringify(g8));
 const n8 = (await tokens()).length;
+await abrirCriar();
 await p.click("#bolsa-criar-botao");
 ok("8b) o botão Criar token funciona na janela pequena", (await tokens()).length === n8 + 1);
 
@@ -127,6 +138,7 @@ const escolherArquivo = async (seletor, arquivo) => {
 const editorPronto = () => p.waitForFunction(() => !document.getElementById("editor-imagem-usar").disabled);
 const editorAberto = () => p.locator("#editor-imagem").isVisible();
 
+await abrirCriar();
 await escolherArquivo("#bolsa-imagem-escolher", foto);
 await editorPronto();
 ok("9a) escolher uma imagem abre o editor de recorte, pronto para usar", await editorAberto() && (await p.locator("#editor-imagem-aviso").textContent()) === "");
@@ -184,8 +196,8 @@ await p.click("#menu-ficha-editar");
 ok("9n3) num token SEM imagem a janela mostra 'Escolher imagem…' e esconde 'Remover imagem'", (await p.locator("#editor-token-imagem").textContent()) === "Escolher imagem…" && !(await p.locator("#editor-token-sem-imagem").isVisible()));
 await p.keyboard.press("Escape");
 
+await abrirCriar();
 await p.locator("#bolsa-nome").fill("");
-await p.evaluate(() => {});
 await escolherArquivo("#bolsa-imagem-escolher", { name: "texto.txt", mimeType: "text/plain", buffer: Buffer.from("não sou uma imagem") });
 ok("9o) um arquivo que não é imagem mostra aviso e não deixa usar", (await p.locator("#editor-imagem-aviso").textContent()).includes("não é uma imagem") && (await p.locator("#editor-imagem-usar").isDisabled()));
 await p.click("#editor-imagem-cancelar");
@@ -200,7 +212,7 @@ const prevAntes = (await p.locator("#bolsa-previa .disco").boundingBox()).width;
 await p.click('button[data-tamanho="4"]');
 const prevDepois = (await p.locator("#bolsa-previa .disco").boundingBox()).width;
 ok("10b) a prévia é GRANDE (168 px) e tem tamanho FIXO: trocar o tamanho do token (aqui para 4×4) NÃO a aumenta, só muda o rótulo", prevAntes === 168 && prevDepois === 168 && (await p.locator("#bolsa-previa small").textContent()) === "4×4", `${prevAntes} -> ${prevDepois}`);
-ok("10c) a prévia do token fica na COLUNA de 'Criar token' (desde 06/12/2026), e não acima da lista de tokens", (await p.locator("#bolsa-criar #bolsa-previa").count()) === 1 && (await p.locator("#bolsa-conteudo #bolsa-previa").count()) === 0);
+ok("10c) a prévia do token fica na janela 'Criar token', e não acima da lista de tokens", (await p.locator("#bolsa-criar #bolsa-previa").count()) === 1 && (await p.locator("#bolsa-conteudo #bolsa-previa").count()) === 0);
 await p.click("#bolsa-criar-botao");
 const duas = (await tokens()).find((t) => t.nome === "Duas cores");
 ok("10c) o token guarda as duas cores (sem imagem)", duas.cor === 0x112233 && duas.corBorda === 0xaabbcc && duas.imagem === null, JSON.stringify(duas));
@@ -214,6 +226,7 @@ ok("11a) a bolsa (na coluna da direita) tem ~318 px, mostra a pesquisa e o botã
 const fichas = () => p.locator(".ficha .ficha-nome").allTextContents();
 for (const [nome, tam] of [["Goblin Ágil", 1], ["Goblin Chefe", 3], ["Dragão Jovem", 4]]) {
     await p.click("#bolsa-gerenciar");
+    await abrirCriar();
     await p.fill("#bolsa-nome", nome);
     await p.click(`button[data-tamanho="${tam}"]`);
     await p.click("#bolsa-criar-botao");

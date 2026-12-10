@@ -41,7 +41,6 @@
     display: none;
 }
 #bolsa.aba-fichas #bolsa-conteudo,
-#bolsa.aba-fichas #bolsa-criar,
 #bolsa.aba-fichas #bolsa-busca,
 #bolsa:not(.aba-fichas) #bolsa-fichas-busca {
     display: none; /* cada aba mostra só a SUA pesquisa */
@@ -123,10 +122,13 @@
     border: 1px solid #4a4a58;
     border-radius: 6px;
 }
-/* Bolsa do canto: lista suspensa de grupos; tela cheia: os chips. */
+/* Bolsa do canto: lista suspensa de grupos; tela cheia: os chips. (Vale também para os filtros das NOTAS, 09/12/2026.) */
 #bolsa:not(.expandida) #bolsa-grupos-chips,
 #bolsa:not(.expandida) #bolsa-grupo-novo,
-#bolsa.expandida #bolsa-filtro-grupos {
+#bolsa.expandida #bolsa-filtro-grupos,
+#bolsa:not(.expandida) #notas-grupos-chips,
+#bolsa:not(.expandida) #notas-grupo-novo,
+#bolsa.expandida #notas-filtro-grupos {
     display: none;
 }
 #bolsa-filtro-grupos {
@@ -229,7 +231,8 @@
 #bolsa.expandida .item-grupos i + i {
     margin-left: -7px;
 }
-#menu-grupos {
+#menu-grupos,
+#menu-notas-grupos {
     position: fixed;
     z-index: 46;
     min-width: 190px;
@@ -241,7 +244,8 @@
     border-radius: 8px;
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
 }
-#menu-grupos button {
+#menu-grupos button,
+#menu-notas-grupos button {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -256,21 +260,25 @@
     text-align: left;
     cursor: pointer;
 }
-#menu-grupos button:hover {
+#menu-grupos button:hover,
+#menu-notas-grupos button:hover {
     background: #3b3b49;
 }
-#menu-grupos .marca {
+#menu-grupos .marca,
+#menu-notas-grupos .marca {
     width: 14px;
     text-align: center;
     color: #e8e8f0;
 }
-#menu-grupos .ponto-grupo {
+#menu-grupos .ponto-grupo,
+#menu-notas-grupos .ponto-grupo {
     width: 9px;
     height: 9px;
     border-radius: 50%;
     background: var(--cor-grupo, #888);
 }
-#menu-grupos hr {
+#menu-grupos hr,
+#menu-notas-grupos hr {
     margin: 4px 0;
     border: none;
     border-top: 1px solid #4a4a58;
@@ -368,7 +376,8 @@
     border-color: #8a8a99;
 }
 /* SELEÇÃO (ui/bolsa.ts): o item selecionado ganha o contorno dourado; o retângulo de seleção é só um desenho por cima de tudo. */
-#bolsa .bolsa-doc.selecionada {
+#bolsa .bolsa-doc.selecionada,
+#bolsa #notas-lista li.selecionada .nota-item /* (as notas, 4ª rodada de 09/12/2026: a mesma marca das fichas) */ {
     background: #46425a;
     outline: 2px solid #9a9aab;
     outline-offset: -2px;
@@ -602,16 +611,10 @@
         grid-template-rows: auto auto minmax(0, 1fr);
         overflow-y: auto;
     }
-    #bolsa.expandida #bolsa-criar,
     #bolsa.expandida #bolsa-conteudo {
         grid-column: 1;
-        overflow: visible;
-    }
-    #bolsa.expandida #bolsa-criar {
         grid-row: 2;
-    }
-    #bolsa.expandida #bolsa-conteudo {
-        grid-row: 3;
+        overflow: visible;
     }
 }
 #bolsa-vazia {

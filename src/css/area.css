@@ -11,11 +11,12 @@
 /* A prévia: a área desenhada numa grade pequena, no TOPO, com a cor e o tamanho escolhidos. */
 #area-previa {
     align-self: center;
-    width: 102px;
-    height: 102px;
+    box-sizing: border-box;
+    width: var(--lado-previa); /* o tamanho COMUM das prévias da pilha (Fog, Área e Área visível; css/pilha.css). Era 102 px */
+    height: var(--lado-previa);
     border: 1px solid #3a3a48;
-    border-radius: 6px;
-    background: #1b1b22;
+    border-radius: 8px;
+    background: #17171f;
 }
 /* As formas: 3 em cima (Cone, Linha, Esfera) e 2 maiores embaixo (Cubo, Emanação), cada uma com o ícone e o nome, a ligada em dourado. */
 #area-formas {
@@ -165,10 +166,5 @@
     cursor: pointer;
 }
 #area-limpar {
-    margin: 0;
-    border-color: #7a3a3a;
-    color: #ff9a9a;
-}
-#area-limpar:hover:not(:disabled) {
-    background: #4a2a2a;
+    margin: 0; /* (o vermelho vem da classe `botao-perigo`, em src/css/pilha.css) */
 }

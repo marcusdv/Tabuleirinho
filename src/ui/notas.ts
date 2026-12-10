@@ -6,7 +6,7 @@
 //
 // A JANELA abre grande e no meio da tela, ou onde a pessoa a deixou da última vez (arrastando); a alça do canto inferior direito muda o tamanho (o navegador lembra os dois).
 //
-// A aba mostra a LISTA (como uma PILHA: a criada por último em cima), com "+ Nova nota" e o tipo da nota nova. Clicar numa nota abre a JANELA DA NOTA (pedido do dono:
+// A aba mostra a LISTA (como uma PILHA: a criada por último em cima), com "+ Criar nota" e o tipo da nota nova. Clicar numa nota abre a JANELA DA NOTA (pedido do dono:
 // "bem parecido com as fichas"), que se arrasta pela barra de cima e fecha no ✕ ou no Esc. Dentro dela, a FOLHA tem o visual do tipo (papel de anotação,
 // de carta ou de pergaminho) tanto na LEITURA quanto na EDIÇÃO (pedido do dono: editar mantendo a estilização final): editar troca o texto formatado
 // por um título e um texto editáveis EM CIMA DO MESMO PAPEL, com a mesma letra; trocar o tipo na edição troca o papel na hora.
@@ -14,9 +14,15 @@
 // Este módulo só DESENHA e avisa (callbacks). Os dados vêm do main.ts (`receberTodas`, `receber`, `remover`), que fala com o servidor. Online, nada muda
 // aqui antes de o servidor confirmar (política do projeto): salvar manda o pedido e a nota volta pelo evento "nota". As regras de quem lê, edita e exclui
 // são as de src/notas.ts; aqui elas só ESCONDEM botões (quem decide é o servidor).
+//
+// BUSCA, GRUPOS E PASTAS (09/12/2026, pedido do dono: "use o mesmo método de layout do de tokens e ficha; siga o mesmo padrão de tudo"): a PESQUISA mora na barra de
+// cima da bolsa (#bolsa-notas-busca, como as dos tokens e das fichas) e procura no nome, no título e no texto; os GRUPOS (os mesmos dos tokens e fichas) filtram por
+// chips na bolsona e por "Grupos ▾" na bolsinha, e só o mestre põe uma nota num grupo ("Grupos…" no clique direito); as PASTAS de notas usam a barra, os ladrilhos e o
+// arrastar de ui/pastas.ts (a instância é a da bolsa: `opcoes.pastas()`). Pesquisando, a barra das pastas some e aparecem as notas de todas as pastas.
 // =====================================================================
 
 import {
+    MAX_GRUPOS,
     ALTURA_MIN_JANELA_NOTA,
     CHAVE_LUGAR_JANELA_NOTA,
     CHAVE_TAMANHO_JANELA_NOTA,
@@ -57,7 +63,11 @@ import {
     type TipoDeNota,
 } from "../notas";
 import { criarDesenhoNota } from "./desenhoNota";
+import { estado, type Grupo } from "../estado";
+import { corCss } from "./aparenciaToken";
+import type { PastasDaBolsa } from "./pastas";
 import { guardarPreferencia, lerPreferencia } from "./preferencias";
+import { CHAVE_ORDEM_NOTAS } from "../config";
 
 export interface OpcoesNotas {
     /** Quem está usando agora (o id de usuário e se é mestre): muda ao entrar e ao ganhar/perder o poder de mestre. */
@@ -75,6 +85,23 @@ export interface OpcoesNotas {
     enviarImagem(arquivo: File): Promise<{ ok: true; id: string } | { ok: false; erro: string }>;
     /** O endereço de uma imagem ENVIADA (com a sessão: o servidor só a entrega a quem pode ler a nota). */
     enderecoDaImagemEnviada(id: string): string;
+    /** As PASTAS da bolsa (ui/pastas.ts), ou null enquanto a bolsa ainda não existe. */
+    pastas(): PastasDaBolsa | null;
+    /** A visão em pastas da aba Notas está ligada? (o 📁 da barra das pastas) */
+    verPastas(): boolean;
+    /** O "+ Grupo" (só o mestre): a janela de criar grupo da bolsa. */
+    aoCriarGrupo(): void;
+    /** Botão direito (ou duplo clique) num chip de grupo: a janela de editar grupo da bolsa. */
+    aoEditarGrupo(grupo: Grupo): void;
+    /** A SELEÇÃO das notas é a da BOLSA (4ª rodada de 09/12/2026, pedido do dono: "as mesmas mecânicas de tokens e fichas: selecionar, selecionar vários"). Clique num
+     *  cartão: a bolsa decide (o 1º clique seleciona, o 2º abre; Ctrl e Shift somam, na bolsona) e chama `abrir` quando for para abrir. */
+    aoClicarNota(id: number, e: MouseEvent, abrir: () => void): void;
+    /** Clique direito num cartão: com VÁRIAS notas selecionadas (e esta entre elas), a bolsa abre o menu da seleção e devolve true; senão, false (abre o menu da nota). */
+    aoMenuDaNota(id: number, x: number, y: number): boolean;
+    /** As notas que um arrasto até uma pasta leva: as selecionadas, se esta está entre elas; senão, só esta. */
+    idsParaArrastar(id: number): number[];
+    /** A lista foi redesenhada: a bolsa repõe o destaque das selecionadas. */
+    aoRedesenharLista(): void;
 }
 
 export interface PainelNotas {
@@ -87,11 +114,18 @@ export interface PainelNotas {
     mostrar(id: number): void;
     /** Redesenha (ex.: depois de mudar o papel: os botões que aparecem mudam). */
     atualizar(): void;
+    /** Refaz SÓ a lista (as pastas, os grupos ou a pesquisa mudaram): a janela de uma nota aberta, mesmo em edição, não é tocada. */
+    atualizarLista(): void;
+    /** As notas que esta pessoa vê agora (a bolsa conta as de cada pasta). */
+    todas(): readonly Nota[];
 }
 
 function pegar<T extends HTMLElement>(id: string): T {
     return document.getElementById(id) as T;
 }
+
+/** Minúsculas e sem acento (a mesma pesquisa da bolsa): "Carta à Ana" casa com "carta a ana". */
+const normalizar = (texto: string): string => texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 const nomeDoTipo = (tipo: TipoDeNota): string => TIPOS_DE_NOTA.find((t) => t.id === tipo)?.nome ?? "Nota";
 const nomeDoAcesso = (acesso: AcessoDaNota): string => ({ privada: "Privada", leitura: "Todos leem", edicao: "Todos editam" })[acesso];
@@ -99,7 +133,6 @@ const nomeDoAcesso = (acesso: AcessoDaNota): string => ({ privada: "Privada", le
 export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
     const lista = pegar<HTMLUListElement>("notas-lista");
     const vazio = pegar("notas-vazio");
-    const tipoNovo = pegar<HTMLSelectElement>("notas-novo-tipo");
     const botaoCriar = pegar<HTMLButtonElement>("notas-criar");
     const janela = pegar("nota-janela");
     const painel = pegar("nota-janela-painel");
@@ -116,6 +149,46 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
     const menuRenomear = pegar<HTMLButtonElement>("menu-nota-renomear");
     const menuMostrar = pegar<HTMLButtonElement>("menu-nota-mostrar");
     const menuExcluir = pegar<HTMLButtonElement>("menu-nota-excluir");
+    const menuGruposDaNota = pegar<HTMLButtonElement>("menu-nota-grupos"); // "Grupos…" (só o mestre)
+    // A PESQUISA, os FILTROS de grupo e o menu de grupos das notas (09/12/2026; ver o cabeçalho).
+    const campoBusca = pegar<HTMLInputElement>("bolsa-notas-busca");
+    const caixaChips = pegar("notas-grupos-chips");
+    const botaoFiltroGrupos = pegar<HTMLButtonElement>("notas-filtro-grupos");
+    const botaoGrupoNovo = pegar<HTMLButtonElement>("notas-grupo-novo");
+    const menuGrupos = pegar("menu-notas-grupos");
+    const filtroGrupos = new Set<number>(); // os grupos marcados no filtro (vale quem está em QUALQUER um deles)
+    let filtroSemGrupo = false; // "Sem grupo": soma-se aos grupos marcados
+    // A ORDEM da lista (3ª rodada de 09/12/2026, pedido do dono: os filtros iguais aos dos tokens e fichas). O id só sobe, então a ordem do id é a de CRIAÇÃO.
+    type OrdemDasNotas = "recentes" | "antigos" | "grupo" | "nome" | "tipo";
+    const ORDENS_DAS_NOTAS: [OrdemDasNotas, string][] = [
+        ["recentes", "Mais recentes"], // o PADRÃO (como nos tokens e fichas)
+        ["antigos", "Menos recentes"],
+        ["grupo", "Por grupo"],
+        ["nome", "Nome (A–Z)"],
+        ["tipo", "Por tipo"],
+    ];
+    const seletorOrdem = pegar<HTMLSelectElement>("notas-ordem");
+    seletorOrdem.replaceChildren(...ORDENS_DAS_NOTAS.map(([valor, texto]) => new Option(texto, valor)));
+    const ordemGuardada = lerPreferencia(CHAVE_ORDEM_NOTAS);
+    let ordem: OrdemDasNotas = ORDENS_DAS_NOTAS.some(([o]) => o === ordemGuardada) ? (ordemGuardada as OrdemDasNotas) : "recentes";
+    seletorOrdem.value = ordem;
+    seletorOrdem.addEventListener("change", () => {
+        ordem = seletorOrdem.value as OrdemDasNotas;
+        guardarPreferencia(CHAVE_ORDEM_NOTAS, ordem);
+        desenharLista();
+    });
+    /** As notas na ordem escolhida (o desempate é sempre a mais nova primeiro). */
+    function emOrdem(lista: readonly Nota[]): Nota[] {
+        const novas = notasEmOrdem(lista); // (mais nova primeiro)
+        const comparar = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true }).compare;
+        const nomeDoGrupo = (n: Nota): string => estado.grupos.find((g) => n.grupos.includes(g.id))?.nome ?? "\uffff"; // (sem grupo: no fim)
+        const ordemDoTipo = (n: Nota): number => TIPOS_DE_NOTA.findIndex((t) => t.id === n.tipo);
+        if (ordem === "antigos") return novas.reverse();
+        if (ordem === "nome") return novas.sort((a, b) => comparar(nomeDaNota(a), nomeDaNota(b)));
+        if (ordem === "grupo") return novas.sort((a, b) => comparar(nomeDoGrupo(a), nomeDoGrupo(b)));
+        if (ordem === "tipo") return novas.sort((a, b) => ordemDoTipo(a) - ordemDoTipo(b));
+        return novas;
+    }
     const rotuloQuem = pegar("notas-info");
     const leitura = pegar("notas-leitura");
     const form = pegar<HTMLFormElement>("notas-edicao");
@@ -191,7 +264,8 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
     campoNome.maxLength = MAX_NOME_NOTA;
     campoTexto.maxLength = MAX_TEXTO_NOTA;
     // As opções dos <select> vêm das listas de src/notas.ts (uma fonte só).
-    for (const sel of [tipoNovo, campoTipo]) for (const t of TIPOS_DE_NOTA) sel.add(new Option(t.nome, t.id));
+    // (O seletor de tipo da nota NOVA saiu na 3ª rodada de 09/12/2026, pedido do dono: a nota nasce com o 1º tipo permitido e abre na edição, onde se escolhe o tipo.)
+    for (const t of TIPOS_DE_NOTA) campoTipo.add(new Option(t.nome, t.id));
     // A LETRA: cada nome aparece ESCRITO NA PRÓPRIA FONTE (5º ajuste de 06/12/2026, pedido do dono), por uma variável CSS da opção (`--fonte-opcao`, ver notas.css).
     for (const f of FONTES_DE_NOTA) {
         const opcao = new Option(f.id === FONTE_PADRAO_NOTA ? `${f.nome} (padrão)` : f.nome, f.id);
@@ -213,13 +287,11 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
     /** O "Imagem" dos menus de tipo só aparece para o MESTRE (quem não é mestre não cria nem passa uma nota para esse tipo; o servidor também recusa). */
     function ajustarTiposPermitidos(nota: Nota | undefined): void {
         const quem = opcoes.quem();
-        for (const sel of [tipoNovo, campoTipo])
-            for (const opcao of sel.options) {
-                const permitido = podeUsarTipoDeNota(opcao.value as TipoDeNota, quem) || (sel === campoTipo && nota?.tipo === opcao.value); // (o tipo que a nota JÁ tem fica)
-                opcao.hidden = !permitido;
-                opcao.disabled = !permitido;
-            }
-        if (tipoNovo.selectedOptions[0]?.disabled) tipoNovo.selectedIndex = 0;
+        for (const opcao of campoTipo.options) {
+            const permitido = podeUsarTipoDeNota(opcao.value as TipoDeNota, quem) || nota?.tipo === opcao.value; // (o tipo que a nota JÁ tem fica)
+            opcao.hidden = !permitido;
+            opcao.disabled = !permitido;
+        }
     }
 
     /** O endereço de uma imagem da nota ("" = sem imagem). As de exemplo vêm do site; as enviadas, do servidor. */
@@ -494,12 +566,38 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
         campo.addEventListener("blur", () => concluir(true));
     }
 
+    /** As notas que passam pela PESQUISA e pelo filtro de GRUPOS (a mesma regra da bolsa: qualquer grupo marcado, ou "Sem grupo"). */
+    function notasFiltradas(busca: string): Nota[] {
+        const existentes = new Set(estado.grupos.map((g) => g.id));
+        for (const id of [...filtroGrupos]) if (!existentes.has(id)) filtroGrupos.delete(id); // (um grupo excluído sai do filtro)
+        const filtraGrupo = filtroGrupos.size > 0 || filtroSemGrupo;
+        return emOrdem(notas).filter((nota) => {
+            if (busca !== "" && !normalizar(`${nomeDaNota(nota)} ${nota.titulo} ${nota.texto}`).includes(busca)) return false;
+            if (!filtraGrupo) return true;
+            const grupos = nota.grupos.filter((g) => existentes.has(g));
+            return grupos.some((g) => filtroGrupos.has(g)) || (filtroSemGrupo && grupos.length === 0);
+        });
+    }
+
     function desenharLista(): void {
         if (renomeando !== null && notas.some((n) => n.id === renomeando)) return; // (o campo do nome está aberto: redesenha quando ele fechar)
         renomeando = null;
+        renderizarChips();
         lista.replaceChildren();
         const quem = opcoes.quem();
-        for (const nota of notasEmOrdem(notas)) {
+        // A PESQUISA e os GRUPOS; depois, as PASTAS (só sem pesquisa e com a visão em pastas ligada): os ladrilhos no começo e só as notas da pasta aberta.
+        const busca = normalizar(campoBusca.value.trim());
+        const visiveis = notasFiltradas(busca);
+        const pastas = opcoes.pastas();
+        const comPastas = pastas !== null && opcoes.verPastas() && busca === "";
+        if (pastas) {
+            pastas.atualizarBarra("notas");
+            pastas.barra("notas").hidden = busca !== ""; // (pesquisando, a barra some: a pesquisa mostra as notas de todas as pastas)
+        }
+        const ladrilhos = comPastas ? pastas.ladrilhos("notas", "li") : [];
+        const naPasta = comPastas ? pastas.filtrar("notas", visiveis) : visiveis;
+        lista.append(...ladrilhos);
+        for (const nota of naPasta) {
             const item = document.createElement("li");
             const botao = document.createElement("button");
             botao.type = "button";
@@ -515,15 +613,32 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
             // QUEM PODE LER, NA MINIATURA (pedido do dono, 08/12/2026): quem pode mudar o acesso (o dono e o mestre) tem um menu no canto do cartão; os outros leem o texto.
             const mudaAcesso = podeGerenciarNota(nota, quem);
             info.textContent = mudaAcesso ? `${nomeDoTipo(nota.tipo)} · ${dono}${marcados}` : `${nomeDoTipo(nota.tipo)} · ${dono} · ${nomeDoAcesso(nota.acesso)}${marcados}`;
+            // Os GRUPOS da nota: as bolinhas coloridas dos tokens e das fichas (no máximo 3; os nomes de todos vão na dica do mouse).
+            const gruposDaNota = nota.grupos.map((g) => estado.grupos.find((x) => x.id === g)).filter((g): g is Grupo => g !== undefined);
+            if (gruposDaNota.length > 0) {
+                const bolinhas = document.createElement("span");
+                bolinhas.className = "item-grupos";
+                bolinhas.setAttribute("aria-hidden", "true");
+                for (const g of gruposDaNota.slice(0, 3)) {
+                    const ponto = document.createElement("i");
+                    ponto.style.setProperty("--cor-grupo", corCss(g.cor));
+                    bolinhas.append(ponto);
+                }
+                info.append(bolinhas);
+            }
             botao.append(titulo, info);
-            botao.addEventListener("click", () => abrir(nota.id));
-            // CLIQUE DIREITO: o MENU de opções (como nos tokens e fichas)
-            botao.title = "Abrir a nota (clique direito: mais opções)";
+            // O CLIQUE é o da bolsa (como nos tokens e fichas): o 1º seleciona, o 2º abre; na bolsona, Ctrl soma e Shift pega uma faixa.
+            botao.addEventListener("click", (e) => opcoes.aoClicarNota(nota.id, e, () => abrir(nota.id)));
+            if (comPastas) pastas.ligarArrastoDoItem(botao, "notas", () => opcoes.idsParaArrastar(nota.id)); // (arrastar o cartão, ou as selecionadas, até uma pasta, ou até o caminho, as põe lá)
+            // CLIQUE DIREITO: o MENU de opções (como nos tokens e fichas); com várias selecionadas, o menu da SELEÇÃO
+            botao.title = `Clique de novo para abrir (Ctrl: selecionar várias; clique direito: mais opções)${gruposDaNota.length > 0 ? ` [${gruposDaNota.map((g) => g.nome).join(", ")}]` : ""}`;
             botao.addEventListener("contextmenu", (e) => {
                 e.preventDefault();
+                if (opcoes.aoMenuDaNota(nota.id, e.clientX, e.clientY)) return;
                 abrirMenu(nota, e.clientX, e.clientY);
             });
             item.dataset.nota = String(nota.id);
+            item.dataset.id = String(nota.id); // (o `data-id` é o que a seleção da bolsa lê, como nos tokens e fichas)
             item.appendChild(botao);
             if (mudaAcesso) {
                 const acesso = document.createElement("select");
@@ -539,8 +654,166 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
             }
             lista.appendChild(item);
         }
-        vazio.hidden = notas.length > 0;
+        // O AVISO de lista vazia: sem nota nenhuma, a explicação de sempre; com filtro ou pasta, um aviso curto. (O ladrilho da pasta de cima não conta.)
+        const temPastaDentro = ladrilhos.some((l) => !l.classList.contains("bolsa-pasta-acima"));
+        vazio.hidden = naPasta.length > 0 || temPastaDentro;
+        vazio.textContent =
+            notas.length === 0
+                ? "Nenhuma nota ainda. Crie uma anotação, uma carta ou um pergaminho: começa só sua, e você escolhe se os outros podem ler."
+                : visiveis.length === 0
+                  ? "Nenhuma nota com esse filtro."
+                  : "Nenhuma nota nesta pasta.";
+        opcoes.aoRedesenharLista(); // (a bolsa repõe o destaque das notas selecionadas)
     }
+
+    // --- OS FILTROS DE GRUPO (os chips da bolsona e a lista suspensa da bolsinha) e o MENU DE GRUPOS de uma nota (só o mestre) ---
+    /** Um chip de filtro (o visual dos chips da bolsa): o pontinho da cor e o nome; `ligado` = marcado. */
+    function chip(nome: string, cor: string, ligado: boolean, dica: string, aoClicar: () => void): HTMLButtonElement {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "bolsa-chip";
+        b.style.setProperty("--cor-grupo", cor);
+        b.setAttribute("aria-pressed", String(ligado));
+        b.title = dica;
+        const ponto = document.createElement("span");
+        ponto.className = "ponto-grupo";
+        const texto = document.createElement("span");
+        texto.textContent = nome; // (texto de jogador: textContent, nunca HTML)
+        b.append(ponto, texto);
+        b.addEventListener("click", aoClicar);
+        return b;
+    }
+    function renderizarChips(): void {
+        botaoGrupoNovo.disabled = estado.grupos.length >= MAX_GRUPOS;
+        const ligados = filtroGrupos.size + (filtroSemGrupo ? 1 : 0);
+        botaoFiltroGrupos.textContent = ligados > 0 ? `Grupos (${ligados}) ▾` : "Grupos ▾";
+        botaoFiltroGrupos.setAttribute("aria-pressed", String(ligados > 0));
+        const chips = estado.grupos.map((grupo) => {
+            const c = chip(grupo.nome, corCss(grupo.cor), filtroGrupos.has(grupo.id), `Grupo "${grupo.nome}": clique para filtrar (botão direito ou duplo clique: editar)`, () => alternarFiltro(grupo.id));
+            if (estado.mestre) {
+                c.addEventListener("contextmenu", (e) => {
+                    e.preventDefault();
+                    opcoes.aoEditarGrupo(grupo);
+                });
+                c.addEventListener("dblclick", () => opcoes.aoEditarGrupo(grupo));
+            }
+            return c;
+        });
+        const semGrupo = chip("Sem grupo", "#8a8a99", filtroSemGrupo, "Sem grupo: mostra só as notas que não estão em nenhum grupo (soma-se aos grupos marcados)", () => {
+            filtroSemGrupo = !filtroSemGrupo;
+            desenharLista();
+        });
+        semGrupo.classList.add("sem-grupo");
+        caixaChips.replaceChildren(...chips, semGrupo);
+    }
+    function alternarFiltro(id: number): void {
+        if (filtroGrupos.has(id)) filtroGrupos.delete(id);
+        else filtroGrupos.add(id);
+        desenharLista();
+    }
+    botaoGrupoNovo.addEventListener("click", () => opcoes.aoCriarGrupo());
+    campoBusca.addEventListener("input", () => desenharLista());
+
+    /** Uma linha de um menu de grupos: a marca (✓, – ou +), o pontinho da cor (opcional) e o texto. */
+    function linhaDoMenu(marca: string, cor: number | null, texto: string, aoClicar: () => void): HTMLButtonElement {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("role", "menuitem");
+        const m = document.createElement("span");
+        m.className = "marca";
+        m.textContent = marca;
+        b.append(m);
+        if (cor !== null) {
+            const ponto = document.createElement("span");
+            ponto.className = "ponto-grupo";
+            ponto.style.setProperty("--cor-grupo", corCss(cor));
+            b.append(ponto);
+        }
+        const t = document.createElement("span");
+        t.textContent = texto;
+        b.append(t);
+        b.addEventListener("click", aoClicar);
+        return b;
+    }
+    let menuDeGruposDe: { nota: number | null; x: number; y: number } | null = null; // o menu de grupos aberto: o filtro (nota null) ou os grupos de uma nota
+    function posicionarMenuDeGrupos(x: number, y: number): void {
+        menuGrupos.hidden = false;
+        const caixa = menuGrupos.getBoundingClientRect();
+        menuGrupos.style.left = `${Math.max(4, Math.min(x, window.innerWidth - caixa.width - 4))}px`;
+        menuGrupos.style.top = `${Math.max(4, Math.min(y, window.innerHeight - caixa.height - 4))}px`;
+    }
+    function fecharMenuDeGrupos(): void {
+        menuGrupos.hidden = true;
+        menuDeGruposDe = null;
+    }
+    /** A LISTA SUSPENSA do filtro (bolsinha): marcar um grupo liga o filtro; o menu continua aberto para marcar outros. */
+    function abrirFiltroDeGrupos(x: number, y: number): void {
+        menuDeGruposDe = { nota: null, x, y };
+        const linhas = estado.grupos.map((g) => linhaDoMenu(filtroGrupos.has(g.id) ? "✓" : "", g.cor, g.nome, () => {
+            alternarFiltro(g.id);
+            abrirFiltroDeGrupos(x, y);
+        }));
+        const semGrupo = linhaDoMenu(filtroSemGrupo ? "✓" : "", null, "Sem grupo", () => {
+            filtroSemGrupo = !filtroSemGrupo;
+            desenharLista();
+            abrirFiltroDeGrupos(x, y);
+        });
+        const todos = linhaDoMenu("", null, "Mostrar todas", () => {
+            filtroGrupos.clear();
+            filtroSemGrupo = false;
+            desenharLista();
+            fecharMenuDeGrupos();
+        });
+        const extras: HTMLElement[] = estado.mestre ? [document.createElement("hr"), linhaDoMenu("+", null, "Novo grupo…", () => {
+            fecharMenuDeGrupos();
+            opcoes.aoCriarGrupo();
+        })] : [];
+        menuGrupos.replaceChildren(semGrupo, ...linhas, document.createElement("hr"), todos, ...extras);
+        posicionarMenuDeGrupos(x, y);
+    }
+    botaoFiltroGrupos.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!menuGrupos.hidden) return fecharMenuDeGrupos(); // (clicar de novo fecha)
+        const r = botaoFiltroGrupos.getBoundingClientRect();
+        abrirFiltroDeGrupos(r.left, r.bottom + 2);
+    });
+    /** Os GRUPOS DE UMA NOTA (só o mestre; o servidor confere): ✓ = está no grupo; clicar põe ou tira. O menu fica aberto e se refaz quando a nota volta do servidor. */
+    function abrirGruposDaNota(id: number, x: number, y: number): void {
+        const nota = notas.find((n) => n.id === id);
+        if (!nota) return fecharMenuDeGrupos();
+        menuDeGruposDe = { nota: id, x, y };
+        const linhas = estado.grupos.map((g) => {
+            const dentro = nota.grupos.includes(g.id);
+            return linhaDoMenu(dentro ? "✓" : "", g.cor, g.nome, () => {
+                const grupos = dentro ? nota.grupos.filter((x) => x !== g.id) : [...nota.grupos, g.id];
+                opcoes.aoSalvar(nota.id, { grupos }); // (online, o ✓ muda quando o servidor confirmar)
+            });
+        });
+        const novo = linhaDoMenu("+", null, "Novo grupo…", () => {
+            fecharMenuDeGrupos();
+            opcoes.aoCriarGrupo();
+        });
+        menuGrupos.replaceChildren(...linhas, ...(linhas.length > 0 ? [document.createElement("hr")] : []), novo);
+        posicionarMenuDeGrupos(x, y);
+    }
+    /** O menu de grupos aberto se refaz com o estado de agora (a nota voltou do servidor, ou os grupos mudaram). */
+    function refazerMenuDeGrupos(): void {
+        if (!menuDeGruposDe || menuGrupos.hidden) return;
+        const { nota, x, y } = menuDeGruposDe;
+        if (nota === null) abrirFiltroDeGrupos(x, y);
+        else abrirGruposDaNota(nota, x, y);
+    }
+    // O menu de grupos fecha com um aperto fora dele (e fora do botão que o abre), com Esc e ao mudar o tamanho da janela.
+    document.addEventListener("pointerdown", (e) => {
+        if (!menuGrupos.hidden && !menuGrupos.contains(e.target as Node) && e.target !== botaoFiltroGrupos) fecharMenuDeGrupos();
+    }, true);
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !menuGrupos.hidden) {
+            e.stopPropagation();
+            fecharMenuDeGrupos();
+        }
+    }, true);
+    window.addEventListener("resize", fecharMenuDeGrupos);
 
     function desenhar(): void {
         const nota = aberta === null ? undefined : notas.find((n) => n.id === aberta);
@@ -628,7 +901,8 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
 
     botaoCriar.addEventListener("click", () => {
         abrirAProximaMinha = true;
-        opcoes.aoCriar(tipoNovo.value as TipoDeNota);
+        // (o 1º tipo que esta pessoa pode usar; o tipo de verdade se escolhe na edição, que abre sozinha quando a nota chega)
+        opcoes.aoCriar(TIPOS_DE_NOTA.find((t) => podeUsarTipoDeNota(t.id, opcoes.quem()))?.id ?? TIPOS_DE_NOTA[0].id);
     });
     botaoFechar.addEventListener("click", () => abrir(null));
     botaoMostrar.addEventListener("click", () => {
@@ -643,6 +917,7 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
         menuEditar.hidden = !podeEditarNota(nota, quem);
         menuRenomear.hidden = !podeEditarNota(nota, quem);
         menuMostrar.hidden = !quem.mestre;
+        menuGruposDaNota.hidden = !quem.mestre; // (os GRUPOS são só do mestre, como nos tokens e nas fichas)
         menuExcluir.hidden = !podeGerenciarNota(nota, quem);
         menu.hidden = false;
         // Dentro da janela: se não couber à direita/embaixo, abre para o lado oposto do clique (como o menu da bolsa).
@@ -673,6 +948,12 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
         if (item) renomearNaLista(nota, item);
     });
     noMenu(menuMostrar, (nota) => opcoes.aoMostrar(nota.id));
+    let pontoDoMenu = { x: 0, y: 0 }; // onde o menu da nota abriu (o de grupos abre no mesmo lugar)
+    menu.addEventListener("pointerdown", () => {
+        const r = menu.getBoundingClientRect();
+        pontoDoMenu = { x: r.left, y: r.top };
+    });
+    noMenu(menuGruposDaNota, (nota) => abrirGruposDaNota(nota.id, pontoDoMenu.x, pontoDoMenu.y));
     noMenu(menuExcluir, (nota) => {
         if (confirm(`Apagar ${nomeDaNota(nota) ? `a nota "${nomeDaNota(nota)}"` : "esta nota"}? Isso não pode ser desfeito.`)) opcoes.aoExcluir(nota.id);
     });
@@ -883,9 +1164,11 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
             // Editando ESTA nota: não mexe no formulário (o que a pessoa digita não some); o resto se redesenha.
             if (editando && nota.id === aberta) {
                 desenharLista();
+                refazerMenuDeGrupos();
                 return;
             }
             desenhar();
+            refazerMenuDeGrupos(); // (o "Grupos…" aberto mostra o ✓ novo)
         },
         remover(id) {
             notas = notas.filter((n) => n.id !== id);
@@ -898,5 +1181,10 @@ export function criarNotas(opcoes: OpcoesNotas): PainelNotas {
             if (!editando) abrir(id);
         },
         atualizar: desenhar,
+        atualizarLista: () => {
+            desenharLista();
+            refazerMenuDeGrupos();
+        },
+        todas: () => notas,
     };
 }

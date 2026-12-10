@@ -55,27 +55,18 @@
     display: none;
 }
 
-/* A CRIAÇÃO DE TOKEN RECOLHIDA (06/12/2026; a seta ao lado do título "Criar token", ui/bolsa.ts): sobra só o cabeçalho, no lugar dele, e os tokens descem para a linha de
-   baixo, na LARGURA TODA da bolsona. Só na aba Tokens (as outras abas usam a grade como sempre). */
-#bolsa.expandida.aba-tokens.criar-oculto {
-    grid-template-rows: auto auto minmax(0, 1fr);
-}
-#bolsa.expandida.criar-oculto #bolsa-criar > :not(#bolsa-criar-cabecalho) {
-    display: none;
-}
-#bolsa.expandida.aba-tokens.criar-oculto #bolsa-criar {
-    grid-row: 2;
-    overflow: visible;
-}
-#bolsa.expandida.aba-tokens.criar-oculto #bolsa-conteudo {
-    grid-column: 1 / -1;
-    grid-row: 3;
-}
 /* FILTROS OCULTOS (06/12/2026; o botão "Filtros" da bolsinha, ui/bolsa.ts): some a pesquisa e a linha de ordem, favoritos e grupos. Só na bolsinha (a tela cheia mostra sempre). */
 #bolsa.filtros-ocultos:not(.expandida) #bolsa-busca,
 #bolsa.filtros-ocultos:not(.expandida) #bolsa-fichas-busca,
-#bolsa.filtros-ocultos:not(.expandida) #bolsa-organizar {
+#bolsa.filtros-ocultos:not(.expandida) #bolsa-notas-busca,
+#bolsa.filtros-ocultos:not(.expandida) #bolsa-organizar,
+#bolsa.filtros-ocultos:not(.expandida) #notas-organizar {
     display: none;
+}
+/* A pesquisa das NOTAS (09/12/2026) só aparece na aba Notas, como a das fichas só na aba Fichas. (bolsa.css) */
+#bolsa:not(.aba-notas) #bolsa-notas-busca,
+#bolsa:not(.aba-notas) #notas-criar {
+    display: none; /* (o "+ Criar nota" mora na linha da pesquisa na bolsinha: só na aba Notas, como o "+ Criar ficha" só na aba Fichas) */
 }
 
 /* A subaba NOTAS (06/12/2026; notas.css) é um modo à parte da bolsa, como a Status: esconde o que é de tokens e de fichas, e os painéis das outras abas extras. */

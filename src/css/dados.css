@@ -46,11 +46,46 @@
     border-color: #6a6a7a;
     background: #3b3b49;
 }
+/* A FORMA DE CADA DADO (2ª rodada de 09/12/2026, pedido do dono: "o formato do botão deve ser igual ao formato do dado que aparece no chat"): o botão perde a caixa
+   e o fundo é o polígono em SVG de ui/formaDado.ts (o mesmo do chat), com o nome por cima. As cores do polígono são as dos botões dos painéis (variáveis
+   `--dado-fundo` e `--dado-borda`, as mesmas que o chat usa); com o mouse em cima, mais claras. */
+#dados .dados-rapido.com-forma {
+    --dado-fundo: #2f2f3a;
+    --dado-borda: #6a6a7a;
+    position: relative;
+    height: 42px;
+    border: 0;
+    background: none;
+}
+#dados .dados-rapido.com-forma:hover {
+    --dado-fundo: #3b3b49;
+    --dado-borda: #9a9aab;
+    background: none;
+}
+#dados .dados-rapido.com-forma .chat-dado-forma-svg {
+    inset: 1px; /* (a borda do polígono não encosta no vizinho) */
+    width: calc(100% - 2px);
+    height: calc(100% - 2px);
+}
+.dados-rapido-nome {
+    position: relative; /* (acima do SVG, que vem antes) */
+}
+/* O triângulo do d4 é mais largo embaixo: o nome desce um pouco, como no chat. Os nomes compridos (d100, d1000) diminuem para caber no polígono. */
+#dados .dados-rapido[data-lados="4"] .dados-rapido-nome {
+    top: 5px;
+}
+#dados .dados-rapido[data-lados="100"] .dados-rapido-nome {
+    font-size: 11px;
+}
+#dados .dados-rapido[data-lados="1000"] .dados-rapido-nome {
+    font-size: 10px;
+}
 /* QUANTIDADE e MODIFICADOR lado a lado; cada um com − [número] +. */
+/* QUANTIDADE e MODIFICADOR: cada um numa LINHA (3ª rodada de 09/12/2026, pedido do dono; até ali dividiam a largura). */
 #dados-ajustes {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
+    grid-template-columns: 1fr;
+    gap: 10px;
 }
 .dados-ajuste {
     display: flex;
@@ -58,7 +93,65 @@
     gap: 3px;
     min-width: 0;
 }
-/* "Quantidade" e "Modificador" dividem a largura: sem caixa alta nem espaçamento (senão não cabem lado a lado); se ainda faltar lugar, as reticências. */
+/* Em cima: o nome à esquerda e o NÚMERO (um campo pequeno, dá para digitar) à direita. */
+.dados-ajuste-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+.dados-ajuste-topo input {
+    flex: none;
+    box-sizing: border-box;
+    width: 48px;
+    height: 24px;
+    padding: 0 4px;
+    border: 1px solid #3a3a45;
+    border-radius: 6px;
+    background: #26262f;
+    color: #e8e8f0;
+    font: inherit;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    appearance: textfield; /* sem as setinhas nativas: o − e o + do deslizante fazem esse papel */
+}
+.dados-ajuste-topo input::-webkit-inner-spin-button,
+.dados-ajuste-topo input::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+}
+.dados-ajuste-topo input:focus {
+    outline: none;
+    border-color: #9a9aab;
+}
+/* Embaixo: o DESLIZANTE com − e + nas pontas (o mesmo jeito do tamanho do pincel do Fog, css/fog.css). */
+.dados-deslizante {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.dados-deslizante input {
+    flex: 1;
+    min-width: 0;
+    accent-color: #9a9aab;
+}
+.dados-deslizante button {
+    width: 26px;
+    height: 26px;
+    flex: none;
+    padding: 0;
+    border: 1px solid #3a3a48;
+    border-radius: 6px;
+    background: #23232d;
+    color: #e6e6ee;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+.dados-deslizante button:hover {
+    border-color: #6a6a7a;
+}
 #dados .dados-ajuste .dados-rotulo {
     overflow: hidden;
     font-size: 10px;
@@ -66,55 +159,6 @@
     text-transform: none;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-.dados-passo {
-    display: flex;
-    min-width: 0;
-    height: 28px;
-    border: 1px solid #3a3a45;
-    border-radius: 6px;
-    background: #26262f;
-    overflow: hidden;
-}
-.dados-passo button {
-    flex: none;
-    width: 24px;
-    padding: 0;
-    border: 0;
-    background: #2f2f3a;
-    color: #c9c9d4;
-    font: inherit;
-    font-size: 14px;
-    cursor: pointer;
-}
-.dados-passo button:hover {
-    background: #3b3b49;
-    color: #ffffff;
-}
-.dados-passo input {
-    flex: 1;
-    min-width: 0;
-    width: 0; /* (o campo numérico tem uma largura mínima própria: assim ele encolhe para caber entre o − e o +) */
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: #e8e8f0;
-    font: inherit;
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-    appearance: textfield; /* sem as setinhas nativas: o − e o + fazem esse papel */
-}
-.dados-passo input::-webkit-inner-spin-button,
-.dados-passo input::-webkit-outer-spin-button {
-    appearance: none;
-    margin: 0;
-}
-.dados-passo:focus-within {
-    border-color: #9a9aab;
-}
-.dados-passo input:focus {
-    outline: none;
 }
 #dados-formula {
     box-sizing: border-box;

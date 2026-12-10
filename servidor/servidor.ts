@@ -257,7 +257,7 @@ import {
 } from "./dados.ts";
 
 import { filaDeArquivos, naFilaDeArquivos } from "./fila.ts";
-import { carregarNotas, criarNotasDeExemplo, imagensEmUso, notasPara, podeVerImagemDeNota, tratarPedidoDeNota } from "./notas.ts";
+import { carregarNotas, criarNotasDeExemplo, imagensEmUso, moverNotasParaPasta, notasPara, notasSobemDaPasta, podeVerImagemDeNota, refazerVisaoDasNotas, tirarGrupoDasNotas, tratarPedidoDeNota } from "./notas.ts";
 import { apagarImagensSemNota, arquivoDaImagemDeNota, carregarImagensDeNotas, guardarImagemDeNota } from "./imagensNotas.ts";
 import {
     type Conexao,
@@ -1029,6 +1029,7 @@ async function excluirGrupoNoServidor(c: Conexao, id: number): Promise<void> {
     }
     const mudados = excluirGrupo(id);
     avisarTodos({ tipo: "grupo_excluido", id });
+    await tirarGrupoDasNotas(id); // (as NOTAS também perdem a marca do grupo, desde 09/12/2026)
     if (mudados?.status) {
         // Algum status valia para esse grupo: a regra mudou (para todos), então os tokens e a mesa são regravados.
         avisarCada((c) => ({
@@ -1347,13 +1348,14 @@ function podeEditarPasta(c: Conexao, id: number): boolean {
     const nivel = nivelNaPasta(permissoes, id, c.usuario, pastaEAcima(id));
     return nivel === "dono" || nivel === "editor";
 }
-/** Depois de uma mudança que afeta QUEM VÊ as pastas (liberar, mover, apagar): cada um recebe de novo as pastas que vê, e os tokens e fichas que estão em pastas são reconferidos. */
+/** Depois de uma mudança que afeta QUEM VÊ as pastas (liberar, mover, apagar): cada um recebe de novo as pastas que vê, e os tokens, as fichas e as NOTAS que estão em pastas são reconferidos. */
 function refazerVisaoDasPastas(): void {
     for (const pasta of estado.pastas) avisarPasta(pasta);
     sincronizarVisaoDeTodos(
         estado.tokens.filter((t) => t.copiaDe === null && t.pasta != null).map((t) => t.id),
         estado.fichas.filter((f) => f.pasta != null).map((f) => f.id),
     );
+    refazerVisaoDasNotas(); // (as notas também ganham acesso pelas pastas desde 09/12/2026)
 }
 
 /** Trata um pedido com a CENA de quem o mandou (o mapa e o tamanho do tabuleiro dele; ver `comCenaDe`). */
@@ -2086,6 +2088,7 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
                       ? []
                       : estado.fichas.filter((f) => f.grupos.includes(id)).map((f) => f.id);
             sincronizarVisaoDe(usuario, tokensAfetados, fichasAfetadas);
+            if (item === "grupos") refazerVisaoDasNotas(); // (um grupo também dá acesso às NOTAS dele, desde 09/12/2026)
             return;
         }
         case "definir_limites": {
@@ -2304,6 +2307,7 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
                 await apagarDaPasta("pastas", pasta.id);
                 for (const p of mudou.pastas) await gravarNaPasta("pastas", p);
                 for (const f of mudou.fichas) await gravarNaPasta("fichas", f);
+                if (pasta.tipo === "notas") await notasSobemDaPasta(pasta.id, pasta.pai); // (as NOTAS de dentro sobem também; 09/12/2026)
                 await gravarPermissoes();
             });
             for (const t of mudou.tokens) agendarGravacaoDoToken(t.id);
@@ -2319,6 +2323,15 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
                 if (!destino || destino.tipo !== pedido.item || (!c.mestre && !pastaParaConexao(c, destino)))
                     return erro(c.ws, "Essa pasta não existe.");
                 if (!podeEditarPasta(c, destino.id)) return erro(c.ws, "Você não pode pôr itens nesta pasta.");
+            }
+            if (pedido.item === "notas") {
+                // As NOTAS (09/12/2026) moram em servidor/notas.ts: a mesma regra (só as que a pessoa pode EDITAR), gravadas na fila e avisadas a cada um conforme o acesso.
+                const { ids, pasta } = pedido;
+                naFilaDeArquivos(async () => {
+                    const motivo = await moverNotasParaPasta(c, ids, pasta);
+                    if (motivo) erro(c.ws, motivo);
+                });
+                return;
             }
             const permitidos = pedido.ids.filter((id) => {
                 if (pedido.item === "tokens") {

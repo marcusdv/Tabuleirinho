@@ -95,15 +95,28 @@
     font-size: 11px;
 }
 
-/* O topo: Desfazer, Refazer e o "?" das dicas. */
-.visao-topo {
-    display: grid;
-    grid-template-columns: 1fr 1fr 30px;
-    gap: 4px;
-    margin-top: 2px;
+/* O topo: só o "?" das dicas, à direita (os botões Desfazer e Refazer saíram na 3ª rodada de 09/12/2026: Ctrl+Z e Ctrl+Y). */
+/* O "?" das dicas no CABEÇALHO, à esquerda da seta de recolher (4ª rodada de 09/12/2026): o mesmo quadrado de 26 px da seta (css/pilha.css). */
+#visao .cabecalho-acoes {
+    display: flex;
+    align-items: center;
+    gap: 6px;
 }
 #visao-ajuda {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid #4a4a58;
+    border-radius: 6px;
+    background: #2f2f3a;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
     font-weight: 700;
+    line-height: 1;
+}
+#visao-ajuda:hover {
+    background: #3b3b49;
 }
 #visao-ajuda[aria-expanded="true"] {
     border-color: #9a9aab;
@@ -192,14 +205,10 @@
 .visao-limpar {
     gap: 4px;
 }
-#visao-desfazer,
-#visao-refazer,
 #visao [data-visao$="apagar"] {
     display: flex;
     align-items: center;
 }
-#visao-desfazer .icone-svg,
-#visao-refazer .icone-svg,
 #visao [data-visao$="apagar"] .icone-svg {
     width: 19px; /* (08/12/2026: era 16) */
     height: 19px;
@@ -210,11 +219,60 @@
    de outro) funciona em qualquer caixa. Ficam no FIM do arquivo para vencer o `#visao .botao-largo { margin: 0 }` lá de cima (mesmo peso: vale a que vem depois),
    que também zerava o afastamento dos botões Limpar. (O espaço ENTRE as partes é o `gap` do .conteudo, que sempre funcionou.) */
 #visao .visao-grupo > * + *,
-#visao section > * + * {
-    margin-top: 8px;
+#visao .conteudo > section > * + * {
+    /* (3ª rodada de 09/12/2026, pedido do dono: "está tudo colado"; era 8. 4ª rodada: o seletor da seção ganhou o `.conteudo`: sem ele o `#visao .botao-largo
+       { margin: 0 }` vencia e o "Resetar visão" ficava colado no título "Jogadores".) */
+    margin-top: 10px;
+}
+/* OS TÓPICOS SEPARADOS (3ª rodada de 09/12/2026, pedido do dono: "o layout está muito colado entre os diferentes tópicos"): cada grupo (Área visível, Paredes e
+   colunas, Luzes, Jogadores) ganha uma LINHA fina em cima e um respiro antes e depois dela, além do `gap` do .conteudo. */
+#visao .visao-grupo,
+#visao .conteudo > section {
+    padding-top: 14px;
+    border-top: 1px solid #34343f;
+}
+#visao .visao-grupo[open] {
+    padding-bottom: 6px;
+}
+/* A PRÉVIA da Área visível (3ª rodada de 09/12/2026): o quadradinho centralizado (do tamanho comum das prévias, `--lado-previa`) e o "N × N casas" embaixo. */
+.visao-previa-bloco {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+#visao-previa {
+    display: flex;
+    box-sizing: border-box;
+    width: var(--lado-previa);
+    height: var(--lado-previa);
+    overflow: hidden;
+    border: 1px solid #3a3a48;
+    border-radius: 8px;
+    background: #17171f;
+}
+#visao-previa svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+#visao-previa-texto {
+    min-height: 14px;
+    white-space: nowrap;
+    text-align: center;
+    font-size: 11px;
+    color: #9a9aa8;
 }
 #visao .visao-grupo > .visao-limpar,
 #visao .visao-grupo > #visao-limpar-area,
 #visao .visao-grupo > #visao-limpar-luzes {
     margin-top: 14px; /* os botões LIMPAR num bloco à parte, mais afastados das ferramentas */
+}
+/* A LISTA DE LUZES do grupo "Luzes" (2ª rodada de 09/12/2026, pedido do dono): a mesma lista do "Luz ▾" do token (visual em src/css/menuToken.css, `.luz-grupo`),
+   aqui sem a margem de cima (o espaço entre as linhas do grupo já vem da regra acima). Um nome comprido quebra a linha dentro do botão. */
+#visao-luzes-lista .grade-luzes-grupo {
+    margin-top: 0;
+}
+#visao-luzes-lista .luz-grupo {
+    overflow-wrap: anywhere;
 }

@@ -38,6 +38,34 @@
 .lateral-aba:hover {
     color: #e8e8f0;
 }
+/* O ⤢ da aba Bolsa (3ª rodada de 09/12/2026, pedido do dono): um quadradinho ao lado do nome; um clique nele abre a bolsa em TELA CHEIA (main.ts). */
+/* O ⤢ da aba "Bolsa" (abre a bolsona; main.ts): no CANTO SUPERIOR DIREITO da aba (4ª rodada de 09/12/2026, pedido do dono; antes vinha ao lado do nome). */
+#lateral-aba-bolsa {
+    position: relative;
+}
+.lateral-aba-abrir {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    line-height: 1;
+    border: 1px solid #4a4a58;
+    border-radius: 5px;
+    color: #9a9aa8;
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0;
+}
+.lateral-aba-abrir:hover {
+    border-color: #9a9aab;
+    background: #3b3b49;
+    color: #ffffff;
+}
 .lateral-aba[aria-selected="true"] {
     color: #e8e8f0;
     border-bottom-color: #e8e8f0; /* (a aba escolhida: cinza CLARO; era dourada até 06/12/2026, pedido do dono) */

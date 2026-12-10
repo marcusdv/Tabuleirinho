@@ -5,9 +5,12 @@
 // As ferramentas em si (o mouse no tabuleiro) ficam em tabuleiro/paredes.ts.
 // =====================================================================
 
-import { ESCALA_DA_LUZ_DO_MAPA, ESCALA_DO_PINCEL } from "../config";
+import { ESCALA_DO_PINCEL, LUZES_DO_AMBIENTE } from "../config";
+import { criarListaDeLuz } from "./opcoesDeLuz";
+import { desenharPreviaDoPincel, textoDaPrevia, type PincelDaPrevia } from "./previaPincel";
 import type { AlinhamentoDaArea, FormaDaVisao, ModoDaVisao } from "../tabuleiro/paredes";
-import type { GrupoDeParede } from "../visao";
+import { paredeDoGrupo, temAlgoPintado, type GrupoDeParede } from "../visao";
+import { estado } from "../estado";
 
 export interface OpcoesPainelVisao {
     /** Escolheu uma ferramenta (null = voltou a Mover: clicou de novo na que estava ligada). */
@@ -21,8 +24,6 @@ export interface OpcoesPainelVisao {
     /** Mudou o alcance (em metros) da próxima luz do mapa. */
     aoMudarLuz(metros: number): void;
     aoLimparLuzes(): void;
-    aoDesfazer(): void;
-    aoRefazer(): void;
     /** "Limpar paredes", "Limpar portas" e "Limpar janelas": cada botão apaga só o seu grupo (09/12/2026). */
     aoLimparParedes(grupo: GrupoDeParede): void;
     aoLimparColunas(): void;
@@ -35,8 +36,9 @@ export interface PainelVisao {
     marcar(modo: ModoDaVisao | null): void;
     /** A barra está aberta? Lê o BOTÃO de recolher, que muda no INSTANTE do clique (a caixa só muda no fim da animação). Aberta, as paredes e a área aparecem sobre o mapa. */
     aberto(): boolean;
-    /** Liga ou desliga os botões Desfazer e Refazer (há o que desfazer/refazer?). */
-    marcarDesfazer(podeDesfazer: boolean, podeRefazer: boolean): void;
+    /** Os botões LIMPAR só ficam clicáveis quando há o que limpar no mapa (3ª rodada de 09/12/2026, pedido do dono, como o "Apagar tudo" do Desenho). Chamar quando as
+     * paredes, as colunas, a área visível ou os focos de luz mudarem. */
+    atualizarLimpar(): void;
 }
 
 const pegar = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -104,7 +106,25 @@ export function criarPainelVisao(opcoes: OpcoesPainelVisao): PainelVisao {
         raioDaArea = r;
         avisarPincel();
     });
-    const avisarPincel = (): void => opcoes.aoMudarPincelDaArea(raioDaArea, formaDaArea, alinhamento);
+    // A PRÉVIA do pincel da área (3ª rodada de 09/12/2026): o mesmo desenho da do Fog (ui/previaPincel.ts). Ciano pinta (a cor da área visível no mapa); vermelho apaga.
+    const previa = pegar("visao-previa");
+    const previaTexto = pegar("visao-previa-texto");
+    const desenharPrevia = (): void => {
+        const pincel: PincelDaPrevia = {
+            largura: raioDaArea * 2,
+            altura: raioDaArea * 2,
+            forma: formaDaArea,
+            porCasa: alinhamento === "casa",
+            puxar: alinhamento === "area",
+            cor: atual === "area-apagar" ? "#ff7a7a" : "#4dd0e1",
+        };
+        previa.replaceChildren(desenharPreviaDoPincel(pincel));
+        previaTexto.textContent = textoDaPrevia(pincel);
+    };
+    const avisarPincel = (): void => {
+        desenharPrevia();
+        opcoes.aoMudarPincelDaArea(raioDaArea, formaDaArea, alinhamento);
+    };
     grupoDeEscolha("#visao-alinhamento [data-alinhamento]", "alinhamento", (v) => {
         alinhamento = v as AlinhamentoDaArea;
         // Escolher Livre, Casa ou Puxar já liga o PINTAR, se nem Pintar nem Apagar da área estavam ligados (pedido do dono, 07/12/2026).
@@ -122,14 +142,35 @@ export function criarPainelVisao(opcoes: OpcoesPainelVisao): PainelVisao {
     // A COLUNA: só o tamanho (começa com 1 casa de lado). É SEMPRE REDONDA (pedido do dono, 08/12/2026: saiu a escolha círculo/quadrado; as colunas quadradas
     // que já existem nos mapas continuam valendo).
     const formaDaColuna: FormaDaVisao = "circulo";
+    const linhaDaColuna = pegar("visao-linha-coluna");
     let raioDaColuna = controleDeTamanho("visao-tamanho-coluna", 1, (r) => {
         raioDaColuna = r;
         opcoes.aoMudarColuna(raioDaColuna, formaDaColuna);
     });
     opcoes.aoMudarColuna(raioDaColuna, formaDaColuna);
 
-    // A LUZ DO MAPA: o alcance em metros (começa com 12 m, o de uma tocha).
-    opcoes.aoMudarLuz(controleDeEscala("visao-tamanho-luz", ESCALA_DA_LUZ_DO_MAPA, 12, (m) => `${decimal(m)} m`, (m) => opcoes.aoMudarLuz(m)));
+    // A LUZ DO MAPA: o alcance em metros (começa com 12 m, o de uma tocha). Desde a 2ª rodada de 09/12/2026 (pedido do dono) é a MESMA LISTA do botão direito
+    // (ui/opcoesDeLuz.ts: vela, tocha, lamparina... do D&D 5.5, e o campo "Outro"); antes eram − e +. Escolher uma luz já liga a ferramenta Luz (se não estava).
+    const lugarDasLuzes = pegar("visao-luzes-lista");
+    let luzEscolhida = 12;
+    const desenharLuzes = (): void => {
+        lugarDasLuzes.replaceChildren(
+            criarListaDeLuz({
+                atual: luzEscolhida,
+                luzes: LUZES_DO_AMBIENTE, // (as luzes de CENÁRIO: vela, braseiro, tocha, lamparina, lanterna, fogueira)
+                aplicarNoMaisEMenos: true, // (aqui o − e o + já escolhem: só preparam a próxima luz)
+                aoEscolher(metros) {
+                    if (metros <= 0) return; // (sem "Apagar" aqui: a lista só escolhe o alcance da próxima luz)
+                    luzEscolhida = metros;
+                    opcoes.aoMudarLuz(metros);
+                    desenharLuzes(); // (a escolhida fica marcada)
+                    if (atual !== "luz") opcoes.aoEscolher("luz");
+                },
+            }),
+        );
+    };
+    desenharLuzes();
+    opcoes.aoMudarLuz(luzEscolhida);
 
     // O ENCAIXE das paredes e colunas: Grade ou Livre.
     grupoDeEscolha("#visao-encaixe [data-grudar]", "grudar", (v) => opcoes.aoMudarGrudar(v === "sim"));
@@ -140,19 +181,33 @@ export function criarPainelVisao(opcoes: OpcoesPainelVisao): PainelVisao {
     for (const g of grupos) g.addEventListener("toggle", () => {
         if (g.open) for (const outro of grupos) if (outro !== g && outro.open) outro.open = false;
     });
+    // ABRIR a "Área visível" pelo título já liga o PINTAR no modo LIVRE (4ª rodada de 09/12/2026, pedido do dono: "para facilitar"). Só o clique da pessoa no
+    // título conta (o grupo também abre sozinho quando a ferramenta é ligada por outro caminho) e só ao ABRIR (fechar o grupo não muda a ferramenta).
+    const tituloDaArea = document.querySelector<HTMLElement>('#visao .visao-grupo:has([data-visao="area-pintar"]) > summary');
+    tituloDaArea?.addEventListener("click", () => {
+        const grupo = tituloDaArea.parentElement as HTMLDetailsElement;
+        if (grupo.open) return; // (o clique vai FECHAR o grupo)
+        document.querySelector<HTMLButtonElement>('#visao-alinhamento [data-alinhamento="livre"]')?.click();
+        if (atual !== "area-pintar") opcoes.aoEscolher("area-pintar");
+    });
 
     // As DICAS: o "?" mostra e esconde (pedido do dono, 07/12/2026: a dica não fica sempre à vista).
     const ajuda = pegar<HTMLButtonElement>("visao-ajuda");
     const dicas = pegar("visao-dicas");
-    ajuda.addEventListener("click", () => {
-        dicas.hidden = !dicas.hidden;
+    // O "?" fica no CABEÇALHO (4ª rodada de 09/12/2026): o clique nele não chega ao cabeçalho (que recolhe o painel); com o painel recolhido, o "?" o abre já com as dicas.
+    ajuda.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const caixa = ajuda.closest(".caixa-pilha");
+        if (caixa?.classList.contains("recolhida")) {
+            dicas.hidden = false;
+            (caixa.querySelector(".cabecalho") as HTMLElement).click(); // (abre o painel pelo caminho de sempre, ui/pilha.ts)
+        } else {
+            dicas.hidden = !dicas.hidden;
+        }
         ajuda.setAttribute("aria-expanded", String(!dicas.hidden));
     });
 
-    const desfazer = pegar<HTMLButtonElement>("visao-desfazer");
-    const refazer = pegar<HTMLButtonElement>("visao-refazer");
-    desfazer.addEventListener("click", () => opcoes.aoDesfazer());
-    refazer.addEventListener("click", () => opcoes.aoRefazer());
+    // (Os botões Desfazer e Refazer saíram na 3ª rodada de 09/12/2026, pedido do dono: o Ctrl+Z e o Ctrl+Y continuam valendo, ver main.ts.)
     pegar("visao-limpar-paredes").addEventListener("click", () => opcoes.aoLimparParedes("paredes"));
     pegar("visao-limpar-portas").addEventListener("click", () => opcoes.aoLimparParedes("portas"));
     pegar("visao-limpar-janelas").addEventListener("click", () => opcoes.aoLimparParedes("janelas"));
@@ -160,6 +215,20 @@ export function criarPainelVisao(opcoes: OpcoesPainelVisao): PainelVisao {
     pegar("visao-limpar-luzes").addEventListener("click", () => opcoes.aoLimparLuzes());
     pegar("visao-limpar-area").addEventListener("click", () => opcoes.aoLimparArea());
     pegar("visao-resetar").addEventListener("click", () => opcoes.aoResetarVisao());
+
+    // Os LIMPAR só clicáveis quando há o que limpar (as contas usam o que o mestre recebeu do servidor: estado.paredesDoMapa e estado.focosDeLuz).
+    const limpares: [HTMLButtonElement, () => boolean][] = [
+        [pegar("visao-limpar-area"), () => estado.paredesDoMapa.area !== null && temAlgoPintado(estado.paredesDoMapa.area)],
+        [pegar("visao-limpar-paredes"), () => estado.paredesDoMapa.paredes.some((p) => paredeDoGrupo(p, "paredes"))],
+        [pegar("visao-limpar-portas"), () => estado.paredesDoMapa.paredes.some((p) => paredeDoGrupo(p, "portas"))],
+        [pegar("visao-limpar-janelas"), () => estado.paredesDoMapa.paredes.some((p) => paredeDoGrupo(p, "janelas"))],
+        [pegar("visao-limpar-colunas"), () => estado.paredesDoMapa.colunas.length > 0],
+        [pegar("visao-limpar-luzes"), () => estado.focosDeLuz.length > 0],
+    ];
+    const atualizarLimpar = (): void => {
+        for (const [botao, temAlgo] of limpares) botao.disabled = !temAlgo();
+    };
+    atualizarLimpar();
 
     return {
         marcar(modo) {
@@ -174,11 +243,10 @@ export function criarPainelVisao(opcoes: OpcoesPainelVisao): PainelVisao {
             const grupoEmUso = botoes.find((b) => b.dataset.visao === modo)?.closest<HTMLDetailsElement>(".visao-grupo") ?? null;
             for (const g of document.querySelectorAll<HTMLDetailsElement>("#visao .visao-grupo")) g.classList.toggle("em-uso", g === grupoEmUso);
             if (grupoEmUso) grupoEmUso.open = true;
+            linhaDaColuna.hidden = modo !== "coluna"; // (o tamanho da coluna, em casas, só com a Coluna ligada)
+            desenharPrevia(); // (a cor da prévia segue Pintar ou Apagar)
         },
         aberto: () => !pegar("visao-alternar").classList.contains("recolhido"),
-        marcarDesfazer(podeDesfazer, podeRefazer) {
-            desfazer.disabled = !podeDesfazer;
-            refazer.disabled = !podeRefazer;
-        },
+        atualizarLimpar,
     };
 }

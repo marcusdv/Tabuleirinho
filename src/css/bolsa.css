@@ -88,7 +88,8 @@
 /* A linha da pesquisa (bolsa do canto): a barra à ESQUERDA e, à direita, um botão pequeno: "⤢ Criar/editar" na aba Tokens e
    "+ Criar ficha" na aba Fichas. */
 #bolsa-busca,
-#bolsa-fichas-busca {
+#bolsa-fichas-busca,
+#bolsa-notas-busca {
     order: 9;
     flex: 1 1 0;
     min-width: 0;
@@ -128,10 +129,10 @@
 #bolsa.aba-mapas #bolsa-filtros-botao,
 #bolsa.aba-jogadores #bolsa-filtros-botao,
 #bolsa.aba-condicoes #bolsa-filtros-botao,
-#bolsa.aba-status #bolsa-filtros-botao,
-#bolsa.aba-notas #bolsa-filtros-botao {
+#bolsa.aba-status #bolsa-filtros-botao {
     display: none;
 }
+/* (Na aba NOTAS o funil aparece desde a 3ª rodada de 09/12/2026, pedido do dono: mostra ou esconde a pesquisa e os filtros das notas, como em Tokens e Fichas.) */
 /* Na BOLSINHA, a linha [funil][pesquisa][+ Criar] vem logo abaixo das abas e a de ordem/favoritos/grupos vai para BAIXO dela: assim o funil fica sempre no mesmo lugar (no topo da área dos itens), com os filtros à vista ou não. */
 #bolsa:not(.expandida) #bolsa-organizar {
     order: 11;
@@ -143,7 +144,9 @@
 /* Os dois botões da linha da pesquisa têm a MESMA largura nas duas abas: assim a barra de pesquisa também fica com o mesmo
    tamanho (e no mesmo lugar) em Tokens e em Fichas. */
 #bolsa:not(.expandida) #bolsa-criar-token-botao,
-#bolsa:not(.expandida) #bolsa-ficha-criar-botao {
+#bolsa:not(.expandida) #bolsa-ficha-criar-botao,
+#bolsa:not(.expandida) #notas-criar {
+    order: 10; /* (o "+ Criar nota" na linha da pesquisa, no lugar do "+ Criar ficha"; 3ª rodada de 09/12/2026) */
     width: 112px;
     box-sizing: border-box;
     padding: 0 6px;
@@ -153,9 +156,6 @@
 #bolsa.aba-fichas #bolsa-criar-token-botao {
     display: none; /* cada botão é da SUA aba */
 }
-#bolsa.expandida #bolsa-criar-token-botao {
-    display: none; /* a tela cheia já é onde se cria */
-}
 #bolsa.expandida .bolsa-botao-pequeno {
     order: 0;
     height: 30px;
@@ -163,7 +163,8 @@
     font-size: 13px;
     margin-right: auto; /* na tela cheia: título, pesquisa e o botão, e o Fechar na ponta direita */
 }
-#bolsa.expandida #bolsa-fichas-busca {
+#bolsa.expandida #bolsa-fichas-busca,
+#bolsa.expandida #bolsa-notas-busca {
     margin-right: 8px;
 }
 #bolsa:not(.expandida) .bolsa-titulo {
@@ -183,7 +184,8 @@
 #bolsa-fechar:hover {
     background: #3b3b49;
 }
-#bolsa:not(.expandida) #bolsa-criar {
+/* A linha de ações da aba Tokens (o "+ Criar token") só existe na bolsona: na bolsinha o botão mora na linha da pesquisa. */
+#bolsa:not(.expandida) #bolsa-tokens-botoes {
     display: none;
 }
 
@@ -217,7 +219,8 @@
     font-size: 13px;
 }
 #bolsa.expandida #bolsa-busca,
-#bolsa.expandida #bolsa-fichas-busca {
+#bolsa.expandida #bolsa-fichas-busca,
+#bolsa.expandida #bolsa-notas-busca {
     display: block;
     order: 0; /* (no canto a pesquisa vai para a última linha; aqui, fica ao lado do título) */
     flex: 1;
@@ -225,13 +228,8 @@
     max-width: 460px;
     margin: 0 auto 0 12px;
 }
-#bolsa.expandida #bolsa-criar {
-    grid-column: 1;
-    grid-row: 2;
-    overflow-y: auto;
-}
 #bolsa.expandida #bolsa-conteudo {
-    grid-column: 2;
+    grid-column: 1 / -1; /* (a lista na LARGURA TODA, como a das fichas e notas: a criação de token virou janela flutuante na 4ª rodada de 09/12/2026) */
     grid-row: 2;
     overflow-y: auto;
     min-height: 0;
@@ -278,42 +276,51 @@
     font-size: 12px;
 }
 
-/* Criar token (só na bolsa expandida) */
+/* A JANELA FLUTUANTE "Criar token" (4ª rodada de 09/12/2026; ui/bolsa.ts): o fundo escuro cobre a bolsona e o painel fica no meio, como o editor de grupo. */
+#bolsa-criar-janela {
+    position: fixed;
+    inset: 0;
+    z-index: 49; /* (acima da bolsona; ABAIXO do editor de recorte da imagem, 50, que abre por cima desta janela) */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.45);
+    cursor: default;
+}
+#bolsa-criar {
+    width: 340px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 14px 16px 16px;
+    background: #26262f;
+    border: 1px solid #4a4a58;
+    border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+}
 #bolsa-criar h3 {
     margin: 0;
     font-size: 15px;
     font-weight: 600;
     color: #e6e6ea;
 }
-/* O cabeçalho "Criar token" com a SETA de recolher (o padrão dos painéis: o mesmo botão do #dados-alternar e do #desenho-alternar; o cabeçalho inteiro alterna). */
 #bolsa-criar-cabecalho {
-    justify-content: flex-start; /* a seta logo DEPOIS do texto (o .cabecalho geral põe o botão na ponta) */
-    gap: 10px;
     margin-bottom: 4px;
-    cursor: pointer;
 }
-#bolsa-criar-cabecalho:hover h3 {
-    color: #ffffff;
-}
-#bolsa-criar-alternar {
-    width: 26px;
-    height: 26px;
+#bolsa-criar-fechar {
+    width: 28px;
+    height: 28px;
+    padding: 0;
     border: 1px solid #4a4a58;
     border-radius: 6px;
     background: #2f2f3a;
     color: inherit;
-    font-size: 16px;
-    line-height: 1;
+    font-size: 13px;
     cursor: pointer;
 }
-#bolsa-criar-alternar:hover {
+#bolsa-criar-fechar:hover {
     background: #3b3b49;
-}
-#bolsa-criar-alternar .seta {
-    --giro: 45deg; /* aberta, com a criação embaixo: ▾ */
-}
-#bolsa-criar-alternar.recolhido .seta {
-    --giro: 135deg; /* recolhida: ‹ */
 }
 .bolsa-rotulo {
     margin: 12px 0 6px;
@@ -325,6 +332,7 @@
 #bolsa-nome,
 #bolsa-busca,
 #bolsa-fichas-busca,
+#bolsa-notas-busca,
 #bolsa-mapas-busca,
 #editor-token-ficha-busca {
     width: 100%;
@@ -451,6 +459,7 @@
 #bolsa-nome:focus,
 #bolsa-busca:focus,
 #bolsa-fichas-busca:focus,
+#bolsa-notas-busca:focus,
 #bolsa-mapas-busca:focus,
 #editor-token-nome:focus {
     outline: none;

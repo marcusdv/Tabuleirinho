@@ -50,7 +50,9 @@
    Desde 08/12/2026 (pedido do dono) a faixa NÃO OCUPA LUGAR e fica INVISÍVEL: são 10 px por cima da folga direita da janela (o texto usa a largura toda).
    Desde 09/12/2026 (pedido do dono) o que APARECE ao passar o mouse é um BOTÃO COM SETA (◂), igual à aba de ocultar a barra de acesso rápido (src/css/acessoRapido.css):
    uma aba pequena colada na borda direita, no meio da altura, com a seta desenhada em CSS (a `.seta` de src/css/pilha.css, girada para a esquerda). Antes era um rótulo
-   "◂ Variáveis e rolagens" escrito na vertical, da altura toda. Clicar (na faixa ou na aba) mostra o painel. */
+   "◂ Variáveis e rolagens" escrito na vertical, da altura toda. Clicar (na faixa ou na aba) mostra o painel.
+   Desde a 2ª rodada de 09/12/2026 (pedido do dono: "seta lateral sempre visível para indicar que pode abrir") a aba fica SEMPRE À VISTA, SEMITRANSPARENTE,
+   flutuando no meio da altura do texto; com o mouse em cima ela fica opaca. */
 #editor-ficha-painel.lateral-oculta #editor-ficha-lateral {
     display: none;
 }
@@ -67,14 +69,14 @@
     width: 10px; /* (a faixa que "sente" o mouse; a aba com a seta fica por cima dela, um pouco para dentro da janela) */
     margin: 0;
     cursor: pointer;
-    opacity: 0; /* invisível até o mouse chegar (a faixa em si não tem fundo: o que aparece é a aba) */
+    opacity: 0.55; /* SEMPRE À VISTA, semitransparente (a faixa em si não tem fundo: o que aparece é a aba); opaca com o mouse em cima */
     transition: opacity 150ms ease;
 }
 #editor-ficha-painel.lateral-oculta #editor-ficha-divisoria:hover,
 #editor-ficha-painel.lateral-oculta #editor-ficha-divisoria:focus-visible {
     opacity: 1;
 }
-/* Tela de toque (sem "passar o mouse"): a aba fica sempre à vista, como a da barra de acesso rápido. */
+/* Tela de toque (sem "passar o mouse"): a aba fica opaca, como a da barra de acesso rápido. */
 @media (hover: none) {
     #editor-ficha-painel.lateral-oculta #editor-ficha-divisoria {
         opacity: 1;
@@ -150,6 +152,18 @@
 #editor-ficha-previa .cartao-previa-corpo {
     overflow-wrap: anywhere;
     hyphens: auto; /* (as palavras se quebram com hífen: o texto ocupa melhor o cartão) */
+}
+/* AS CORES DA FORMATAÇÃO DENTRO DO CARTÃO (2ª rodada de 09/12/2026, pedido do dono: "mudar a cor do texto de acordo com a formatação"): cada marca ganha um tom da
+   COR DO CARTÃO (`--cor-cartao`; sem cor, o verde-água): TÍTULO no tom mais forte, NEGRITO num tom claro e ITÁLICO num tom discreto puxado para o cinza. O texto
+   comum continua com a cor de sempre. As MESMAS cores valem no chat (src/css/chatCartaoFicha.css). Negrito e itálico juntos: vale a cor do negrito (vem depois). */
+#editor-ficha-previa .cartao-previa-corpo .titulo {
+    color: color-mix(in srgb, var(--cor-cartao, #4dd0b4) 75%, white);
+}
+#editor-ficha-previa .cartao-previa-corpo .italico {
+    color: color-mix(in srgb, var(--cor-cartao, #4dd0b4) 35%, #b8b8c4);
+}
+#editor-ficha-previa .cartao-previa-corpo .negrito {
+    color: color-mix(in srgb, var(--cor-cartao, #4dd0b4) 45%, white);
 }
 /* O botão de esconder/mostrar o texto do cartão: no CANTO DIREITO da caixa (extremo direito, em cima), só o triângulo, sem borda e sem fundo. Escondido, o cartão fica só com o nome. */
 #editor-ficha-previa .cartao-previa-alternar {

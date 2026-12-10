@@ -35,6 +35,17 @@
     font-size: 1.08em;
     font-weight: 700;
 }
+/* AS CORES DA FORMATAÇÃO (2ª rodada de 09/12/2026, pedido do dono): as mesmas da leitura da ficha (src/css/editorFichaJanelas.css), tons da cor do cartão:
+   título forte, negrito claro, itálico discreto; o texto comum não muda. */
+.chat-cartao-titulo {
+    color: color-mix(in srgb, var(--cor-cartao, #4dd0b4) 75%, white);
+}
+.chat-cartao-corpo .italico {
+    color: color-mix(in srgb, var(--cor-cartao, #4dd0b4) 35%, #b8b8c4);
+}
+.chat-cartao-corpo .negrito {
+    color: color-mix(in srgb, var(--cor-cartao, #4dd0b4) 45%, white);
+}
 /* O RESULTADO de uma [expressão]: só o TOTAL em destaque (a fórmula e o que saiu em cada dado aparecem ao passar o mouse). Rolagem (com dado) em dourado; conta (sem dado) em verde-água. */
 .chat-cartao-resultado {
     display: inline-flex;

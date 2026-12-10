@@ -3,11 +3,11 @@
    seletor, ganha das regras antigas de cada aba sem !important.
 
    A REGRA, em todas as abas:
-   1) No ALTO de cada aba, uma LINHA DE AÇÕES: à esquerda o botão PRINCIPAL ("+ Criar ficha", "+ Nova nota", "+ Status", "+ Enviar mapa", "+ Nova condição");
+   1) No ALTO de cada aba, uma LINHA DE AÇÕES: à esquerda o botão PRINCIPAL ("+ Criar ficha", "+ Criar nota", "+ Status", "+ Enviar mapa", "+ Nova condição");
       no meio a PESQUISA da aba (quando ela tem uma própria); à direita os botões secundários ("Mover jogadores", "Restaurar as de fábrica").
    2) TODOS os botões dessas linhas têm a mesma cara: 32 px de altura, cinza com borda, letra de 13 px (a mesma do "+ Pasta" e do "Instruções" do topo).
    3) O conteúdo usa a LARGURA TODA, em CARTÕES numa grade (tokens, fichas, notas, mapas, condições, contas).
-   (A aba Tokens não tem linha de ações: a criação de token tem a seta de recolher no título, no padrão dos painéis; ver bolsa.css.) */
+   (A aba Tokens ganhou a linha de ações na 4ª rodada de 09/12/2026: o "+ Criar token" abre a janela flutuante "Criar token"; antes a criação era uma coluna recolhível.) */
 
 /* ---------- 1) A LINHA DE AÇÕES ---------- */
 #bolsa.expandida .bolsa-barra-acoes,
@@ -27,6 +27,7 @@
 }
 
 /* ---------- 2) OS BOTÕES das linhas de ações: todos iguais ---------- */
+#bolsa.expandida #bolsa-tokens-botoes #bolsa-criar-token-botao,
 #bolsa.expandida #bolsa-fichas-botoes #bolsa-ficha-criar-botao,
 #bolsa.expandida .notas-topo #notas-criar,
 #bolsa.expandida .editor-status .status-novo,
@@ -48,6 +49,7 @@
     border-radius: 6px;
     cursor: pointer;
 }
+#bolsa.expandida #bolsa-tokens-botoes #bolsa-criar-token-botao:hover,
 #bolsa.expandida #bolsa-fichas-botoes #bolsa-ficha-criar-botao:hover,
 #bolsa.expandida .notas-topo #notas-criar:hover,
 #bolsa.expandida .editor-status .status-novo:hover,
@@ -97,31 +99,16 @@
 #bolsa.expandida #bolsa-condicoes-restaurar {
     margin-left: auto;
 }
-/* Notas: o seletor de tipo do lado do botão, na mesma altura. */
-#bolsa.expandida .notas-topo select {
-    height: 32px;
-    box-sizing: border-box;
-}
 
 /* ---------- 3) O CONTEÚDO na largura toda ---------- */
-/* NOTAS: a lista sai da coluna estreita e vira uma grade de cartões (como as fichas). A lista vazia não ocupa a altura (o aviso "nenhuma nota" fica logo abaixo da linha de ações). */
+/* NOTAS: a lista sai da coluna estreita e vira uma grade de cartões (como as fichas). A lista vazia não ocupa a altura (o aviso "nenhuma nota" fica logo abaixo da linha de ações).
+   (O tamanho dos cartões é o comum das três abas: ver "4) OS CARTÕES", no fim do arquivo.) */
 #bolsa.expandida #notas {
     grid-column: 1 / -1;
     grid-row: 2;
 }
 #notas-lista:empty {
     flex: none;
-}
-#bolsa.expandida #notas-lista {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    align-content: start;
-    gap: 10px;
-}
-#bolsa.expandida .nota-item {
-    min-height: 64px;
-    justify-content: center;
-    padding: 10px 12px;
 }
 
 /* MAPAS: cartões com a CAPA (a miniatura de ponta a ponta, com o selo "Atual" por cima) e, embaixo, o nome, o tamanho e a fileira de botões. */
@@ -215,4 +202,80 @@
     background: #3a2224;
     border-color: #ff6b6b;
     color: #ff9a9a;
+}
+
+/* ---------- 4) OS CARTÕES DE TOKENS, FICHAS E NOTAS COM O MESMO TAMANHO (3ª rodada de 09/12/2026, pedido do dono: "a altura dos itens de cada linha de tokens, fichas
+   e notas no mesmo tamanho na bolsona, para dar a sensação de padrão ao trocar de aba; os botões semelhantes no mesmo lugar") ----------
+   As três listas são a MESMA grade: colunas de no mínimo 130 px (esticadas até a borda), 12 px entre os cartões e todas as linhas com a altura `--altura-cartao-bolsona`.
+   Até aqui: token 133 × 182, ficha 137 × 142 e nota 257 × 64. Para mudar a altura de todos de uma vez, é só mudar a variável. */
+#bolsa.expandida {
+    --altura-cartao-bolsona: 160px;
+}
+#bolsa.expandida #bolsa-itens,
+#bolsa.expandida #bolsa-fichas-lista,
+#bolsa.expandida #notas-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    grid-auto-rows: var(--altura-cartao-bolsona);
+    align-content: start;
+    gap: 12px;
+}
+#bolsa.expandida .ficha,
+#bolsa.expandida .bolsa-doc {
+    box-sizing: border-box;
+    height: 100%;
+}
+/* O token: o disco um pouco menor (era até 112 px) para o nome e o tamanho caberem na altura comum. */
+#bolsa.expandida .ficha .disco {
+    width: min(92px, 100%);
+}
+/* A NOTA vira um cartão em PÉ, como a ficha: o título em cima (até 3 linhas), a linha do tipo embaixo dele e o menu "quem pode ler" no PÉ do cartão (na bolsinha ele
+   continua no canto de cima à direita, notas.css). */
+#bolsa.expandida #notas-lista > li {
+    height: 100%;
+    min-width: 0;
+}
+#bolsa.expandida #notas-lista .nota-item {
+    box-sizing: border-box;
+    height: 100%;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 10px;
+}
+#bolsa.expandida #notas-lista li.com-acesso .nota-item {
+    padding: 10px 10px 40px; /* (o lugar do menu, embaixo) */
+}
+#bolsa.expandida #notas .nota-item-acesso {
+    top: auto;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    max-width: none;
+}
+#bolsa.expandida #notas-lista .nota-item-titulo {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+/* A linha de ações, a barra das pastas e os filtros das NOTAS com os MESMOS espaços da aba Fichas (o "+ Criar nota" na mesma altura do "+ Criar ficha"). */
+#bolsa.expandida.aba-notas #notas {
+    padding-top: 0;
+}
+#bolsa.expandida #notas-tela-lista {
+    gap: 0;
+}
+#bolsa.expandida #notas-tela-lista > .notas-topo,
+#bolsa.expandida #notas-tela-lista > .bolsa-pastas-barra {
+    margin: 0 0 14px;
+}
+#bolsa.expandida #notas-tela-lista > #notas-organizar {
+    margin: 0 0 12px;
+}
+
+/* A linha de ações da aba TOKENS (4ª rodada de 09/12/2026) com o MESMO espaço até a barra das pastas da aba Fichas (o "+ Criar token" e as pastas nas mesmas alturas). */
+#bolsa.expandida #bolsa-tokens-botoes {
+    margin-bottom: 12px;
 }

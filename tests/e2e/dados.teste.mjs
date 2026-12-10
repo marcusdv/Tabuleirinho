@@ -74,6 +74,10 @@ await p.click("#dados-qtd-menos"); await p.click("#dados-qtd-menos");
 ok("5f) a quantidade não desce de 1", (await p.inputValue("#dados-qtd")) === "1");
 await p.fill("#dados-mod", "-500"); await p.press("#dados-mod", "Tab");
 ok("5g) um modificador fora do limite volta ao limite (-99) e o negativo aparece na dica", (await p.inputValue("#dados-mod")) === "-99" && (await p.getAttribute('#dados-rapidos [data-lados="20"]', "title")) === "Rolar 1d20-99");
+// O DESLIZANTE (3ª rodada de 09/12/2026): as posições são 1 a 10 e depois 20, 30, 40; o modificador fora da escala (-99) deixa o deslizante na ponta.
+await p.locator("#dados-qtd-deslizante").evaluate((d) => { d.value = "10"; d.dispatchEvent(new Event("input")); });
+ok("5h) o deslizante da quantidade: a 11ª posição vale 20, e o − volta de 1 em 1 (19)", (await p.inputValue("#dados-qtd")) === "20" && (await p.click("#dados-qtd-menos"), (await p.inputValue("#dados-qtd")) === "19"));
+ok("5i) o modificador -99 (digitado) deixa o deslizante na primeira posição (-40)", (await p.inputValue("#dados-mod-deslizante")) === "0");
 
 // ================= 6) fechar pelo cabeçalho
 await p.click("#dados-alternar"); await p.waitForTimeout(450);

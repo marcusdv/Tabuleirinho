@@ -13,14 +13,15 @@
 .bolsa-pastas-barra[hidden] {
     display: none;
 }
-/* Só a barra da ABA ABERTA aparece (as duas moram no mesmo rodapé); nas abas Mapas, Jogadores e Condições, nenhuma. */
+/* Só a barra da ABA ABERTA aparece (as três moram no mesmo rodapé); nas abas Mapas, Jogadores, Condições e Status, nenhuma. A das NOTAS desde 09/12/2026. */
 #bolsa:not(.aba-fichas) .bolsa-pastas-barra[data-tipo="fichas"],
 #bolsa.aba-fichas .bolsa-pastas-barra[data-tipo="tokens"],
+#bolsa:not(.aba-notas) .bolsa-pastas-barra[data-tipo="notas"],
+#bolsa.aba-notas .bolsa-pastas-barra:not([data-tipo="notas"]),
 #bolsa.aba-mapas .bolsa-pastas-barra,
 #bolsa.aba-jogadores .bolsa-pastas-barra,
 #bolsa.aba-condicoes .bolsa-pastas-barra,
-#bolsa.aba-status .bolsa-pastas-barra,
-#bolsa.aba-notas .bolsa-pastas-barra {
+#bolsa.aba-status .bolsa-pastas-barra {
     display: none;
 }
 /* O toggle 📁: um quadrado do tamanho da barra. */

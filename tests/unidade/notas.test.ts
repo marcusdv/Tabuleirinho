@@ -175,3 +175,75 @@ test("ORDEM da lista (08/12/2026): como uma PILHA, a criada por último em cima;
     const nova = novaNota(2, "carta", null, "", 5);
     assert.deepEqual(notasEmOrdem([velha, nova]).map((n) => n.id), [2, 1]);
 });
+
+// ---------- GRUPOS E PASTAS DAS NOTAS (09/12/2026, pedido do dono: "o mesmo padrão de tokens e fichas") ----------
+import { MAX_GRUPOS } from "../../src/config.ts";
+import { limparGruposDaNota } from "../../src/notas.ts";
+import { limparPermissoes, nivelNoItem, nivelPorGruposEPastas } from "../../src/permissoes.ts";
+
+test("grupos e pastas: nota antiga (sem os campos) fica na raiz e sem grupos; lista estragada vira 'sem grupos'; a nota nova nasce assim", () => {
+    const antiga = { ...novaNota(1, "carta", "ana", "Ana", 0) } as Record<string, unknown>;
+    delete antiga.pasta;
+    delete antiga.grupos;
+    const lida = limparNota(antiga);
+    assert.equal(lida?.pasta, null);
+    assert.deepEqual(lida?.grupos, []);
+    assert.deepEqual(limparNota({ ...antiga, pasta: 7, grupos: [3, 3, 5] })?.grupos, [3, 5]);
+    assert.equal(limparNota({ ...antiga, pasta: 7 })?.pasta, 7);
+    assert.equal(limparNota({ ...antiga, pasta: -2 })?.pasta, null);
+    assert.deepEqual(limparNota({ ...antiga, grupos: ["x"] })?.grupos, []);
+    assert.equal(limparGruposDaNota(Array.from({ length: MAX_GRUPOS + 1 }, (_, i) => i + 1)), null);
+    assert.equal(limparNota({ ...antiga, nivelExtra: "editor" })?.nivelExtra, undefined); // (o nível do servidor nunca é gravado)
+    const nova = novaNota(2, "anotacao", null, "", 0);
+    assert.equal(nova.pasta, null);
+    assert.deepEqual(nova.grupos, []);
+});
+
+test("grupos: só o MESTRE muda os grupos de uma nota (mesmo o dono não muda); o protocolo confere a lista", () => {
+    const nota = { ...novaNota(1, "carta", "ana", "Ana", 0), acesso: "edicao" as const };
+    const doDono = mudarNota(nota, { grupos: [4] }, ana, 1);
+    assert.equal(doDono.ok, false);
+    const doMestre = mudarNota(nota, { grupos: [4, 4, 9] }, mestre, 1);
+    assert.ok(doMestre.ok && JSON.stringify(doMestre.nota.grupos) === "[4,9]");
+    // mandar a MESMA lista não é mudança (o dono salva o texto e o formulário pode mandar os grupos de volta)
+    assert.equal(mudarNota({ ...nota, grupos: [4] }, { grupos: [4], texto: "oi" }, ana, 1).ok, true);
+    assert.deepEqual(lerPedido({ tipo: "editar_nota", id: 1, grupos: [2, 2, 3] }), { tipo: "editar_nota", id: 1, grupos: [2, 3] });
+    assert.equal(lerPedido({ tipo: "editar_nota", id: 1, grupos: [0] }), null);
+    assert.equal(lerPedido({ tipo: "editar_nota", id: 1, grupos: "1" }), null);
+    // as pastas de notas: criar e mover
+    assert.deepEqual(lerPedido({ tipo: "criar_pasta", tipoDaPasta: "notas", nome: "Cartas", pai: null }), { tipo: "criar_pasta", tipoDaPasta: "notas", nome: "Cartas", pai: null });
+    assert.deepEqual(lerPedido({ tipo: "mover_para_pasta", item: "notas", ids: [1, 1, 2], pasta: 3 }), { tipo: "mover_para_pasta", item: "notas", ids: [1, 2], pasta: 3 });
+});
+
+test("acesso pelo GRUPO e pela PASTA: soma-se ao acesso próprio da nota (o `extra` de quem pede, ou o `nivelExtra` que veio do servidor)", () => {
+    const privada = novaNota(1, "carta", "ana", "Ana", 0);
+    // sem extra: o Beto não lê a nota privada da Ana
+    assert.equal(podeLerNota(privada, beto), false);
+    // o servidor calcula o extra (aqui, leitor e depois editor)
+    assert.equal(podeLerNota(privada, { ...beto, extra: () => "leitor" }), true);
+    assert.equal(podeEditarNota(privada, { ...beto, extra: () => "leitor" }), false);
+    assert.equal(podeEditarNota(privada, { ...beto, extra: () => "editor" }), true);
+    // no navegador do Beto: o nível veio na nota
+    assert.equal(podeEditarNota({ ...privada, nivelExtra: "editor" }, beto), true);
+    // gerenciar (excluir, mudar o acesso) continua só do dono e do mestre
+    assert.equal(podeGerenciarNota(privada, { ...beto, extra: () => "editor" }), false);
+});
+
+test("nivelPorGruposEPastas: grupo e pasta dão o maior nível; o dono da pasta edita; nivelNoItem continua igual para tokens e fichas", () => {
+    const p = limparPermissoes(null);
+    p.grupos["5"] = { beto: "leitor" };
+    p.pastas["9"] = { dono: null, acessos: { beto: "editor" } };
+    p.pastas["10"] = { dono: "ana", acessos: {} };
+    assert.equal(nivelPorGruposEPastas(p, "beto", [5], []), "leitor");
+    assert.equal(nivelPorGruposEPastas(p, "beto", [5], [9]), "editor");
+    assert.equal(nivelPorGruposEPastas(p, "beto", [], []), null);
+    assert.equal(nivelPorGruposEPastas(p, "ana", [], [10]), "editor"); // (dona da pasta)
+    // tokens e fichas: o próprio item + grupos + pastas, o maior vale (como antes)
+    p.fichas["1"] = { dono: null, acessos: { beto: "leitor" } };
+    assert.equal(nivelNoItem(p, "fichas", 1, "beto", [], []), "leitor");
+    assert.equal(nivelNoItem(p, "fichas", 1, "beto", [], [9]), "editor");
+    p.fichas["2"] = { dono: null, acessos: { beto: "editor" } };
+    assert.equal(nivelNoItem(p, "fichas", 2, "beto", [5], []), "editor");
+    assert.equal(nivelNoItem(p, "fichas", 3, "beto", [5], []), "leitor");
+    assert.equal(nivelNoItem(p, "fichas", 3, "carla", [5], [9]), null);
+});

@@ -19,7 +19,7 @@ Atalhos de uma letra só moram em `src/ui/atalhos.ts` (não valem enquanto se di
 | **Esc** (ferramenta **Parede** do painel Visão, com uma linha em andamento) | Termina a linha de paredes; a ferramenta continua ligada (o 2º Esc volta a Mover) | `main.ts`, `tabuleiro/paredes.ts` |
 | **Delete** | Remove os tokens selecionados do tabuleiro (com "Desfazer") | `main.ts` |
 | **Ctrl+Z** | Desfaz o último desenho seu | `main.ts` |
-| **Ctrl+Z** / **Ctrl+Y** (mestre, com o painel **Visão** aberto em Mover ou com uma ferramenta dele) | Desfaz / refaz a última mudança de paredes, colunas ou área visível (no lugar dos desenhos) | `main.ts` |
+| **Ctrl+Z** / **Ctrl+Y** (mestre, com o painel **Visão** aberto em Mover ou com uma ferramenta dele) | Desfaz / refaz a última mudança de paredes, colunas ou área visível (no lugar dos desenhos). É o ÚNICO jeito: os botões Desfazer/Refazer do painel saíram em 09/12/2026 | `main.ts` |
 | **Ctrl+Y** ou **Ctrl+Shift+Z** | Refaz o desenho desfeito | `main.ts` |
 
 ## Teclado — na bolsa e nas janelas
@@ -29,8 +29,8 @@ Atalhos de uma letra só moram em `src/ui/atalhos.ts` (não valem enquanto se di
 | **Esc** (janela da nota) | Lendo: fecha a janela. Editando: cancela sem salvar | `ui/notas.ts` |
 | **Ctrl+Enter** (janela da nota, editando) | Salva a nota | `ui/notas.ts` |
 | **Ctrl+Z** / **Ctrl+Shift+Z** ou **Ctrl+Y** (janela da nota, editando, fora do título e do texto) | Desfaz / refaz o último traço do DESENHO (também o "Limpar"); no título e no texto vale o desfazer do navegador | `ui/notas.ts`, `ui/desenhoNota.ts` |
-| **Ctrl+A** | Seleciona tudo na bolsa em tela cheia | `ui/bolsa.ts` |
-| **Esc** | Na bolsa em tela cheia: limpa a pesquisa, depois a seleção, depois fecha | `ui/bolsa.ts` |
+| **Ctrl+A** | Seleciona tudo na bolsa em tela cheia (tokens, fichas e, desde 09/12/2026, notas) | `ui/bolsa.ts` |
+| **Esc** | Na bolsa em tela cheia: fecha a janela "Criar token" (se aberta), depois limpa a pesquisa, depois a seleção, depois fecha | `ui/bolsa.ts` |
 | **Ctrl+S** | Salva a ficha aberta | `ui/editorFicha.ts` |
 | **Ctrl+B** / **Ctrl+I** | Negrito e itálico no texto da ficha | `ui/editorFicha.ts` |
 | **Enter** | Confirma a caixa ou o campo em foco | vários |
@@ -64,12 +64,14 @@ Atalhos de uma letra só moram em `src/ui/atalhos.ts` (não valem enquanto se di
 | **Clique** num espaço da **barra de acesso rápido** (pé do mapa) | Rolagem livre daquela rolagem da ficha. **Shift + clique**: rolagem de mestre. **Direito**: menu de rolagem, **Tirar do acesso rápido** (o espaço fica vazio; os outros não mudam de número), a **Cor** do espaço (cores fixas, mesma transparência) e o **Ícone** (os dos pings, no canto de cima à direita) | `ui/acessoRapido.ts` |
 | **Clique** na **aba da seta** no meio do topo da barra de acesso rápido (aparece ao passar o mouse pela barra; no celular, sempre à vista) | Oculta a barra: sobra só a aba, fixa no rodapé da tela; clicar nela mostra a barra de novo. O navegador lembra. Oculta, as teclas 1 a 9 continuam rolando | `ui/acessoRapido.ts` |
 | **Arrastar** um espaço da barra de acesso rápido até outro | Troca os dois de lugar (o número e a tecla ficam com o lugar); num espaço vazio, a rolagem só muda de lugar | `ui/acessoRapido.ts` |
-| **Clique** no título **"Criar token"** ou na **seta** ao lado dele (bolsa em tela cheia, aba Tokens) | Recolhe ou abre a criação de token: recolhida, sobra o título e os tokens tomam a largura toda (o navegador lembra) | `ui/bolsa.ts` |
+| **Clique** no **⤢** dentro da aba **"Bolsa"** da coluna da direita (09/12/2026) / **duplo clique** na aba | Abre a bolsa em tela cheia num clique (o resto da aba só troca para a Bolsa) / o mesmo, com dois cliques | `main.ts` |
+| **Clique** no **"+ Criar token"** (bolsa em tela cheia, aba Tokens; 09/12/2026) | Abre a janela flutuante **Criar token** (fecha no ✕, no Esc, num clique fora ou depois de criar). Na bolsa do canto, o mesmo botão cria um token e abre o "Editar token" | `ui/bolsa.ts` |
+| **Clique** numa nota da **lista** (aba Notas da bolsa; 09/12/2026) | Como nos tokens e fichas: o 1º clique seleciona, o 2º abre. Na tela cheia, **Ctrl + clique** soma, **Shift + clique** pega uma faixa, arrastar no vazio desenha o retângulo de seleção e **Delete** exclui as selecionadas | `ui/bolsa.ts`, `ui/notas.ts` |
 | **Clique** em **"Desfazer"** no aviso "Mapa ... excluído." (mestre, até 15 s depois de excluir) | Devolve o mapa com tudo: imagem, quem vê, grade, fog, tokens nas posições e o "Atual" | `main.ts`, `servidor/servidor.ts` |
 | **Arrastar** na área de desenho da **nota** (editando, no modo **Desenhar**) | Desenha com o **lápis** (na cor escolhida) ou apaga com a **borracha** (os botões da barra de baixo), por cima do texto; no modo **Escrever** o mouse vai para o texto. Vale ao Salvar, Cancelar desfaz | `ui/desenhoNota.ts` |
 | **Arrastar** tokens ou fichas até o ladrilho **Pasta de cima** (o 1º da grade, dentro de uma pasta) / **duplo clique** nele | Tira os itens desta pasta (vão para a pasta pai) / sobe um nível | `ui/pastas.ts` |
 | **Arrastar** a barra de cima / o **canto inferior direito** da janela da **nota** | Move / redimensiona a janela; o navegador lembra o lugar e o tamanho (sem nada guardado, ela abre grande e no meio da tela) | `ui/notas.ts` |
-| **Clique direito** numa nota da **lista** (aba Notas da bolsa) | Abre o **menu da nota** (como nos tokens e fichas): Abrir, Editar, Renomear (o NOME na lista: Enter ou clicar fora salva, Esc cancela), Mostrar aos jogadores (só o mestre) e Excluir; cada item só para quem pode (08/12/2026) | `ui/notas.ts` |
+| **Clique direito** numa nota da **lista** (aba Notas da bolsa) | Com várias notas selecionadas, abre o menu da SELEÇÃO (Grupos… do mestre, Excluir N notas). Com uma só, abre o **menu da nota** (como nos tokens e fichas): Abrir, Editar, Renomear (o NOME na lista: Enter ou clicar fora salva, Esc cancela), Mostrar aos jogadores (só o mestre) e Excluir; cada item só para quem pode (08/12/2026) | `ui/notas.ts` |
 | **Clique direito** num **cartão** da ficha (no texto em leitura ou na lista lateral) | Além de rolar livre/de mestre: **Adicionar ao acesso rápido** e a linha **Cor do cartão** (as cores da barra rápida; escreve `{cor}` no texto e salva, se a ficha não tinha outras mudanças) (08/12/2026) | `ui/editorFicha.ts` |
 | **Clique** no botão **"Rolar <próxima>"** de um cartão de rolagem no chat (rolagens ENCADEADAS: `(Ataque)[..](Dano)[..]` coladas na ficha) | Rola a próxima da corrente, com o mesmo token e do mesmo jeito (de mestre ou livre) da que a criou | `ui/chat.ts`, `main.ts` (`rolarRolagemDeFicha`) |
 

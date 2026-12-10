@@ -388,6 +388,19 @@
 .luz-grupo:hover {
     border-color: #6a6a7a;
 }
+/* O NOME da luz no alto e o ALCANCE na linha de baixo, menor e apagado (3ª rodada de 09/12/2026, pedido do dono). */
+.luz-grupo .luz-nome,
+.luz-grupo .luz-alcance {
+    display: block;
+}
+.luz-grupo .luz-alcance {
+    margin-top: 1px;
+    color: #9a9aab;
+    font-size: 11px;
+}
+.luz-grupo.ativa .luz-alcance {
+    color: #d8d8e2;
+}
 /* "Outro" valor: o campo em metros, a unidade e o Ok, numa linha. */
 .luz-outro {
     display: flex;
@@ -409,6 +422,24 @@
 .luz-outro span {
     color: #9a9aab;
     font-size: 12px;
+}
+/* O − e o + nas pontas do campo de metros (4ª rodada de 09/12/2026): quadrados pequenos, a mesma cara dos botões da lista. */
+.luz-outro .luz-passo {
+    flex: none;
+    width: 26px;
+    padding: 0;
+    text-align: center;
+    font-size: 15px;
+    line-height: 1;
+}
+.luz-outro input {
+    text-align: center;
+    appearance: textfield; /* (sem as setinhas do navegador: o − e o + já fazem isso) */
+}
+.luz-outro input::-webkit-inner-spin-button,
+.luz-outro input::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
 }
 /* O MENU DO FOCO DE LUZ (botão direito num foco; ui/menuFoco.ts): a mesma caixa do painel de ações do token. */
 #menu-foco {

@@ -1,6 +1,7 @@
 // =====================================================================
 // AS PASTAS DA BOLSA (HTML), na bolsa em TELA CHEIA (pedido do dono, 17/11/2026): tokens e fichas podem ser organizados em PASTAS (pasta dentro de pasta), separadas
-// por tipo. Em cada aba aparece:
+// por tipo. Desde 09/12/2026 (pedido do dono) as NOTAS também têm pastas, com a mesma barra, os mesmos ladrilhos e o mesmo arrastar (quem desenha a lista de notas
+// é o ui/notas.ts; a contagem de notas de cada pasta vem por `quantasNotasNaPasta`). Em cada aba aparece:
 //   - a BARRA das pastas, logo acima da grade: o caminho ("Todas › Monstros › Goblins", cada parte clicável) e o botão "+ Pasta" (o nome se digita ali mesmo);
 //   - os LADRILHOS das pastas que estão na pasta aberta, no começo da grade (duplo clique abre; botão direito: Abrir, Renomear, Compartilhar…, Excluir);
 //     dentro de uma pasta, o PRIMEIRO ladrilho é sempre o da PASTA DE CIMA (4º ajuste de 06/12/2026, pedido do dono): soltar itens nele os leva para a pasta pai,
@@ -13,7 +14,8 @@
 import { MAX_NIVEIS_PASTA } from "../config";
 import { cabePastaDentro, caminhoDaPasta, estado, podeMoverPasta, type Pasta } from "../estado";
 
-type TipoDePasta = "tokens" | "fichas";
+export type TipoDePasta = "tokens" | "fichas" | "notas";
+const TIPOS_DE_PASTA: readonly TipoDePasta[] = ["tokens", "fichas", "notas"];
 
 export interface OpcoesPastasDaBolsa {
     aoCriar(tipo: TipoDePasta, nome: string, pai: number | null): void;
@@ -29,6 +31,8 @@ export interface OpcoesPastasDaBolsa {
     ehMestre(): boolean;
     /** A pasta aberta mudou (as listas da bolsa precisam ser refeitas). */
     aoMudarPasta(): void;
+    /** Quantas NOTAS estão nesta pasta (as notas moram no ui/notas.ts, não no estado). */
+    quantasNotasNaPasta(id: number): number;
 }
 
 export interface PastasDaBolsa {
@@ -48,11 +52,13 @@ export interface PastasDaBolsa {
 }
 
 const LIMIAR_ARRASTO = 6; // px que o mouse anda antes de virar arrasto
+/** Como se fala dos itens de cada tipo nas dicas ("arraste tokens para cá"). */
+const nomeDosItens = (tipo: TipoDePasta): string => ({ tokens: "tokens", fichas: "fichas", notas: "notas" })[tipo];
 
 export function criarPastasDaBolsa(opcoes: OpcoesPastasDaBolsa): PastasDaBolsa {
-    const aberta: Record<TipoDePasta, number | null> = { tokens: null, fichas: null };
-    const barras: Record<TipoDePasta, HTMLElement> = { tokens: document.createElement("div"), fichas: document.createElement("div") };
-    for (const tipo of ["tokens", "fichas"] as const) {
+    const aberta: Record<TipoDePasta, number | null> = { tokens: null, fichas: null, notas: null };
+    const barras: Record<TipoDePasta, HTMLElement> = { tokens: document.createElement("div"), fichas: document.createElement("div"), notas: document.createElement("div") };
+    for (const tipo of TIPOS_DE_PASTA) {
         barras[tipo].className = "bolsa-pastas-barra";
         barras[tipo].dataset.tipo = tipo; // (o CSS mostra só a barra da aba aberta)
     }
@@ -191,7 +197,7 @@ export function criarPastasDaBolsa(opcoes: OpcoesPastasDaBolsa): PastasDaBolsa {
         el.tabIndex = 0;
         el.setAttribute("role", "button");
         const nomePai = pai === null ? "\\" : pai.nome;
-        el.title = `Pasta de cima (${nomePai}): duplo clique para subir; arraste tokens ou fichas para cá para tirá-los desta pasta`;
+        el.title = `Pasta de cima (${nomePai}): duplo clique para subir; arraste ${nomeDosItens(tipo)} para cá para tirá-los desta pasta`;
         el.setAttribute("aria-label", `Pasta de cima: ${nomePai}`);
         const icone = document.createElement("span");
         icone.className = "bolsa-pasta-icone";
@@ -286,7 +292,7 @@ export function criarPastasDaBolsa(opcoes: OpcoesPastasDaBolsa): PastasDaBolsa {
         nova.type = "button";
         nova.className = "bolsa-botao-pequeno bolsa-pastas-nova";
         nova.textContent = "+ Pasta";
-        nova.title = "Criar uma pasta aqui (depois é só arrastar tokens ou fichas para ela)";
+        nova.title = `Criar uma pasta aqui (depois é só arrastar ${nomeDosItens(tipo)} para ela)`;
         // (no último nível permitido não dá para criar mais pastas dentro)
         if (!cabePastaDentro(aberta[tipo])) {
             nova.disabled = true;
@@ -332,9 +338,12 @@ export function criarPastasDaBolsa(opcoes: OpcoesPastasDaBolsa): PastasDaBolsa {
                 el.tabIndex = 0;
                 el.setAttribute("role", "button");
                 const quantos =
-                    (tipo === "tokens" ? estado.tokens.filter((t) => t.guardado && t.copiaDe === null && !t.somenteMapa && t.pasta === pasta.id).length : estado.fichas.filter((f) => f.pasta === pasta.id).length) +
-                    estado.pastas.filter((p) => p.pai === pasta.id).length;
-                el.title = `${pasta.nome}: duplo clique para abrir; arraste tokens ou fichas para cá; botão direito: mais opções`;
+                    (tipo === "tokens"
+                        ? estado.tokens.filter((t) => t.guardado && t.copiaDe === null && !t.somenteMapa && t.pasta === pasta.id).length
+                        : tipo === "fichas"
+                          ? estado.fichas.filter((f) => f.pasta === pasta.id).length
+                          : opcoes.quantasNotasNaPasta(pasta.id)) + estado.pastas.filter((p) => p.pai === pasta.id).length;
+                el.title = `${pasta.nome}: duplo clique para abrir; arraste ${nomeDosItens(tipo)} para cá; botão direito: mais opções`;
                 const icone = document.createElement("span");
                 icone.className = "bolsa-pasta-icone";
                 icone.textContent = "📁";

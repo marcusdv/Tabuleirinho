@@ -10,10 +10,11 @@
 // Quem rola de verdade é o main.ts (online, o servidor confere e sorteia). A marcação fica no index.html e o CSS em css/dados.css.
 // =====================================================================
 
-import { DADOS_DISPONIVEIS, MAX_MODIFICADOR_DADOS, MAX_QUANTIDADE_DADOS } from "../config";
+import { DADOS_DISPONIVEIS, ESCALA_MODIFICADOR_DADOS, ESCALA_QUANTIDADE_DADOS, MAX_MODIFICADOR_DADOS, MAX_QUANTIDADE_DADOS } from "../config";
 import { formulaDosDados } from "../dados";
 import { estado, type Mensagem } from "../estado";
 import { analisarConta } from "../formulas";
+import { formaDoDado } from "./formaDado";
 
 export interface OpcoesPainelDados {
     /** Rolar esta fórmula (já conferida aqui: o servidor confere de novo). `secreta` = só o mestre e quem rolou veem. */
@@ -98,11 +99,36 @@ export function criarPainelDados(opcoes: OpcoesPainelDados): PainelDados {
     function atualizarDicas(): void {
         for (const b of botoesDeDado) b.title = `Rolar ${formulaDosDados(quantidade(), Number(b.dataset.lados), modificador())}`;
     }
-    /** Põe no campo o valor já corrigido (ao sair dele ou pelos botões − e +). */
+    // OS DESLIZANTES (3ª rodada de 09/12/2026, pedido do dono): o valor do deslizante é só a POSIÇÃO na escala (config.ts); o número de verdade é o do campo.
+    const deslizanteQtd = pegar<HTMLInputElement>("dados-qtd-deslizante");
+    const deslizanteMod = pegar<HTMLInputElement>("dados-mod-deslizante");
+    const escalaDe = (d: HTMLInputElement): readonly number[] => (d === deslizanteQtd ? ESCALA_QUANTIDADE_DADOS : ESCALA_MODIFICADOR_DADOS);
+    for (const d of [deslizanteQtd, deslizanteMod]) {
+        d.min = "0";
+        d.max = String(escalaDe(d).length - 1);
+    }
+    /** A posição da escala mais perto de `v` (um valor digitado fora da escala, ex.: 15, deixa o deslizante na posição mais perto). */
+    const posicaoDe = (escala: readonly number[], v: number): number => {
+        let melhor = 0;
+        for (let i = 1; i < escala.length; i++) if (Math.abs(escala[i] - v) < Math.abs(escala[melhor] - v)) melhor = i;
+        return melhor;
+    };
+    /** Põe no campo o valor já corrigido (ao sair dele ou pelos botões − e +) e o deslizante na posição dele. */
     function corrigir(): void {
         campoQtd.value = String(quantidade());
         campoMod.value = String(modificador());
+        deslizanteQtd.value = String(posicaoDe(ESCALA_QUANTIDADE_DADOS, quantidade()));
+        deslizanteMod.value = String(posicaoDe(ESCALA_MODIFICADOR_DADOS, modificador()));
+        deslizanteQtd.setAttribute("aria-valuetext", `${quantidade()} ${quantidade() === 1 ? "dado" : "dados"}`);
+        deslizanteMod.setAttribute("aria-valuetext", String(modificador()));
         atualizarDicas();
+    }
+    // Arrastar o deslizante escreve no campo o valor da posição.
+    for (const [d, c] of [[deslizanteQtd, campoQtd], [deslizanteMod, campoMod]] as const) {
+        d.addEventListener("input", () => {
+            c.value = String(escalaDe(d)[Number(d.value)]);
+            corrigir();
+        });
     }
     const passo = (c: HTMLInputElement, delta: number): void => {
         c.value = String((c === campoQtd ? quantidade() : modificador()) + delta);
@@ -122,7 +148,17 @@ export function criarPainelDados(opcoes: OpcoesPainelDados): PainelDados {
         b.type = "button";
         b.className = "dados-rapido";
         b.dataset.lados = String(lados);
-        b.textContent = `d${lados}`;
+        // A FORMA do dado (2ª rodada de 09/12/2026, pedido do dono): o MESMO desenho do chat (ui/formaDado.ts: d4 triângulo, d6 quadrado... d1000 círculo) atrás do
+        // nome; as cores vêm do CSS (css/dados.css). Um dado sem forma fica com a caixinha de sempre.
+        const forma = formaDoDado(lados);
+        if (forma) {
+            b.classList.add("com-forma");
+            b.append(forma);
+        }
+        const nome = document.createElement("span");
+        nome.className = "dados-rapido-nome";
+        nome.textContent = `d${lados}`;
+        b.append(nome);
         b.addEventListener("click", () => {
             corrigir();
             campo.value = formulaDosDados(quantidade(), lados, modificador()); // (a conta fica no campo: dá para ver o que rolou e repetir com Enter)
@@ -131,7 +167,7 @@ export function criarPainelDados(opcoes: OpcoesPainelDados): PainelDados {
         botoesDeDado.push(b);
     }
     grade.replaceChildren(...botoesDeDado);
-    atualizarDicas();
+    corrigir(); // (os deslizantes começam na posição dos números iniciais; as dicas também)
 
     /** As 5 rolagens de fórmula mais recentes MINHAS (a mais nova em cima). Os textos entram por textContent. */
     function atualizarHistorico(): void {

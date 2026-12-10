@@ -3,7 +3,7 @@
 //
 // (08/12/2026: a NOTA DE IMAGEM, passo 10.)
 // (3º ajuste de 06/12/2026: o desenho POR CIMA do texto com os modos Escrever/Desenhar, o "?" de quem vê e a janela grande, centralizada e redimensionável: passos 4d-4f, 8 e 9.)
-// A subaba "Notas" da BOLSA mostra a lista; "+ Nova nota" cria uma e abre a JANELA já na edição, EM CIMA DO PAPEL do tipo (a folha tem a classe do tipo
+// A subaba "Notas" da BOLSA mostra a lista; "+ Criar nota" cria uma e abre a JANELA já na edição, EM CIMA DO PAPEL do tipo (a folha tem a classe do tipo
 // também na edição). Trocar o tipo na edição troca o papel na hora. Salvar volta à leitura com o texto formatado; Esc fecha a janela.
 import { abrirPagina, lancar, ok, terminar } from "./ajuda.mjs";
 
@@ -18,11 +18,11 @@ await p.click("#bolsa-aba-notas");
 ok("1a) clicar em 'Notas' (na bolsa) mostra a lista de notas e esconde os tokens", (await p.locator("#notas").isVisible()) && (await p.locator("#bolsa-conteudo").isHidden()));
 ok("1b) sem notas, aparece o aviso de lista vazia", await p.locator("#notas-vazio").isVisible());
 
-// 2) criar uma CARTA: a janela abre na edição, com o papel da carta
-await p.selectOption("#notas-novo-tipo", "carta");
+// 2) criar uma CARTA: a janela abre na edição e o TIPO se escolhe nela (o seletor de tipo da nota nova saiu na 3ª rodada de 09/12/2026)
 await p.click("#notas-criar");
 await p.waitForSelector("#nota-janela:not([hidden])");
 ok("2a) a janela da nota abre já na edição", await p.locator("#notas-campo-texto").isVisible());
+await p.selectOption("#notas-campo-tipo", "carta");
 ok("2b) na edição a folha JÁ tem o papel do tipo (carta)", ((await p.locator("#nota-folha").getAttribute("class")) ?? "").includes("nota-tipo-carta"));
 
 // 3) trocar o tipo na edição troca o papel na hora
@@ -73,7 +73,13 @@ ok("6d) clicar de novo mostra os filtros", await p.locator("#bolsa-busca").isVis
 // 8) o DESENHO da nota (06/12/2026): lápis, borracha e cor, POR CIMA do texto (3º ajuste). A edição tem DOIS MODOS: Escrever (o mouse vai para o texto) e
 // Desenhar (o mouse vai para o desenho; aparecem as ferramentas). Vale ao Salvar; Cancelar desfaz.
 await p.click("#bolsa-aba-notas");
-await p.locator("#notas-lista .nota-item").first().click();
+// ABRIR uma nota: como nos tokens e fichas (4ª rodada de 09/12/2026), o 1º clique SELECIONA e o 2º abre (se ela já estava selecionada, um clique basta).
+const abrirPrimeiraNota = async () => {
+    const cartao = p.locator("#notas-lista .nota-item").first();
+    await cartao.click();
+    if (await p.locator("#nota-janela").isHidden()) await cartao.click();
+};
+await abrirPrimeiraNota();
 await p.waitForSelector("#nota-janela:not([hidden])");
 // 9) a JANELA abre GRANDE e no MEIO da tela (sem lugar guardado)
 const caixaJanela = () => p.locator("#nota-janela-painel").evaluate((el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, l: r.width, a: r.height }; });
@@ -134,16 +140,16 @@ await p.mouse.move(barra.x - 100, barra.y + 40, { steps: 5 });
 await p.mouse.up();
 const j2 = await caixaJanela();
 await p.click("#nota-janela-fechar");
-await p.locator("#notas-lista .nota-item").first().click();
+await abrirPrimeiraNota();
 await p.waitForSelector("#nota-janela:not([hidden])");
 const j3 = await caixaJanela();
 ok("9c) ao abrir de novo, a janela volta onde foi deixada e com o mesmo tamanho", Math.abs(j3.x - j2.x) <= 1 && Math.abs(j3.y - j2.y) <= 1 && Math.abs(j3.l - j1.l) <= 1, JSON.stringify({ j2, j3 }));
 
 // 10) A NOTA DE IMAGEM (08/12/2026): o mestre cria, escolhe uma imagem de exemplo e a vê ao lado do texto; o jogador nem vê o tipo no menu
 await p.keyboard.press("Escape");
-await p.selectOption("#notas-novo-tipo", "imagem");
 await p.click("#notas-criar");
 await p.waitForSelector("#notas-campo-texto:visible");
+await p.selectOption("#notas-campo-tipo", "imagem"); // (o tipo se escolhe na edição)
 ok("10a) na edição de uma nota de imagem, o mestre vê a seção 'Imagem' com 'Enviar imagem' (sem menu de exemplos)", (await p.locator("#notas-secao-imagem").isVisible()) && (await p.locator("#notas-imagem-enviar").isVisible()) && (await p.locator("#notas-imagem-tirar").isHidden()));
 // (o modo local guarda a imagem só nesta aba: um endereço blob:)
 await p.setInputFiles("#notas-imagem-arquivo", new URL("../../public/images/notas/castelo.png", import.meta.url).pathname);
@@ -157,7 +163,7 @@ ok("10b) na leitura, a imagem ENVIADA aparece EM CIMA do texto (castelo: mais la
 // 10d) o CLIQUE DIREITO abre o MENU (como nos tokens e fichas); "Renomear" muda o NOME na lista (a janela, ajustada à imagem, pode cobrir a lista: fecha antes)
 await p.click("#nota-janela-fechar");
 await p.locator("#notas-lista .nota-item").first().click({ button: "right" });
-ok("10d1) o clique direito numa nota abre o menu, com Abrir, Editar, Renomear, Mostrar aos jogadores e Excluir", (await p.locator("#menu-nota").isVisible()) && (await p.locator("#menu-nota button:visible").count()) === 5);
+ok("10d1) o clique direito numa nota abre o menu, com Abrir, Editar, Renomear, Mostrar aos jogadores, Grupos… (só o mestre, 09/12/2026) e Excluir", (await p.locator("#menu-nota").isVisible()) && (await p.locator("#menu-nota button:visible").count()) === 6);
 await p.click("#menu-nota-renomear");
 await p.fill(".nota-item-campo", "Castelo do barão");
 await p.keyboard.press("Enter");
@@ -169,9 +175,39 @@ const pj = await navegador.newPage({ viewport: { width: 1400, height: 800 } });
 pj.on("pageerror", (e) => erros.push(String(e)));
 await abrirPagina(pj, "?papel=jogador");
 await pj.click("#bolsa-aba-notas");
-const tiposDoJogador = await pj.$$eval("#notas-novo-tipo option", (os) => os.filter((o) => !o.hidden).map((o) => o.value));
-ok("10c) para o jogador, o tipo 'Imagem' não aparece no menu da nota nova", !tiposDoJogador.includes("imagem") && tiposDoJogador.length > 0, tiposDoJogador.join(","));
+await pj.click("#notas-criar");
+await pj.waitForSelector("#notas-campo-texto:visible");
+const tiposDoJogador = await pj.$$eval("#notas-campo-tipo option", (os) => os.filter((o) => !o.hidden).map((o) => o.value));
+ok("10c) para o jogador, o tipo 'Imagem' não aparece no menu de tipo da nota", !tiposDoJogador.includes("imagem") && tiposDoJogador.length > 0, tiposDoJogador.join(","));
 await pj.close();
+
+// 11) SELEÇÃO DAS NOTAS (4ª rodada de 09/12/2026, pedido do dono: "as mesmas mecânicas de tokens e fichas"): na bolsona, Ctrl+clique soma, a barra da seleção aparece
+// (sem a estrela: nota não tem favorito), Ctrl+A pega todas e o clique direito com várias abre o menu da SELEÇÃO ("Excluir N notas").
+for (let i = 0; i < 2; i++) {
+    await p.click("#notas-criar");
+    await p.waitForSelector("#nota-janela:not([hidden])");
+    await p.click("#nota-janela-fechar");
+}
+await p.click("#bolsa-gerenciar");
+await p.click("#bolsa-aba-notas");
+const cartoes = p.locator("#notas-lista li[data-id] .nota-item");
+const selecionadas = () => p.locator("#notas-lista li.selecionada").count();
+const nNotas = await cartoes.count();
+await cartoes.nth(0).click();
+ok("11a) um clique seleciona a nota (e não abre)", (await selecionadas()) === 1 && (await p.locator("#nota-janela").isHidden()));
+await cartoes.nth(1).click({ modifiers: ["Control"] });
+ok("11b) Ctrl+clique soma: 2 selecionadas, a barra da seleção aparece sem a estrela", (await selecionadas()) === 2 && (await p.locator("#bolsa-selecao-barra").isVisible()) && (await p.locator("#bolsa-selecao-favoritar").isHidden()));
+await p.keyboard.press("Control+a");
+ok("11c) Ctrl+A seleciona todas as notas da lista", (await selecionadas()) === nNotas, `${await selecionadas()} de ${nNotas}`);
+await cartoes.nth(0).click({ button: "right" });
+ok("11d) clique direito com várias selecionadas abre o menu da seleção", (await p.locator("#menu-selecao").isVisible()) && (await p.locator("#menu-selecao-excluir").textContent()) === `Excluir ${nNotas} notas`);
+await p.keyboard.press("Escape");
+await p.keyboard.press("Escape");
+ok("11e) Esc tira a seleção", (await selecionadas()) === 0);
+await cartoes.nth(0).click();
+await cartoes.nth(0).click();
+ok("11f) o 2º clique na nota selecionada a abre", await p.locator("#nota-janela").isVisible());
+await p.click("#nota-janela-fechar");
 
 ok("7) nenhum erro de JavaScript durante o teste", erros.length === 0, erros.join(" | "));
 const codigo = terminar(erros);

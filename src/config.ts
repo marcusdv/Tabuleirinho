@@ -7,7 +7,6 @@
 export const CHAVE_VISOES = "tabuleirinho.camera.visoes"; // JSON { [id do mapa]: { z: zoom, x, y } }: o zoom e a posição da câmera em cada mapa, para voltar como estava
 export const CHAVE_ABA_BOLSA = "tabuleirinho.bolsa.aba"; // "tokens" ou "fichas": a última aba escolhida na bolsa
 export const CHAVE_FILTROS_OCULTOS = "tabuleirinho.bolsa.filtrosOcultos"; // "1" = os FILTROS da bolsinha (pesquisa, ordem, favoritos, grupos) escondidos pelo botão "Filtros", "0" = à vista; sem nada guardado (1ª visita) = ESCONDIDOS (o index.html repete a chave)
-export const CHAVE_CRIAR_TOKEN_OCULTO = "tabuleirinho.bolsa.criarTokenOculto"; // "1" = a coluna "Criar token" da bolsona escondida pelo botão "+ Criar token" (os tokens tomam a largura toda)
 export const CHAVE_INICIATIVA_RECOLHIDA = "tabuleirinho.iniciativa.recolhida"; // "1" = a gaveta da Iniciativa está recolhida
 export const CHAVE_FOG_RECOLHIDO = "tabuleirinho.fog.recolhido"; // "1" = a gaveta do Fog está recolhida
 export const MARGEM_GAVETA_PILHA = 16; // (px da tela) o espaço que a gaveta aberta da pilha deixa até o pé da tela (o resto do conteúdo rola por dentro)
@@ -50,6 +49,8 @@ export const ALPHA_RETANGULO_SELECAO = 0.15;
 export const DURACAO_CARTAO_MS = 260; // ms: o texto de um cartão da ficha recolhe e expande suavemente
 export const CHAVE_PASTAS_TOKENS = "tabuleirinho.bolsa.pastas.tokens"; // "0" = a bolsa mostra os tokens SEM pastas (todos juntos); o padrão é com pastas
 export const CHAVE_PASTAS_FICHAS = "tabuleirinho.bolsa.pastas.fichas"; // idem na aba Fichas
+export const CHAVE_PASTAS_NOTAS = "tabuleirinho.bolsa.pastas.notas"; // idem na aba Notas (09/12/2026)
+export const CHAVE_ORDEM_NOTAS = "tabuleirinho.bolsa.ordem.notas"; // a ORDEM da lista de notas (3ª rodada de 09/12/2026)
 export const CHAVE_ORDEM_TOKENS = "tabuleirinho.bolsa.ordem.tokens"; // a ordem escolhida na aba Tokens (ver ORDENS em ui/bolsa.ts)
 export const CHAVE_ORDEM_FICHAS = "tabuleirinho.bolsa.ordem.fichas"; // idem na aba Fichas
 export const CHAVE_STATUS_AJUDA = "tabuleirinho.status.ajuda.v2"; // "1" = a pessoa deixou à MOSTRA as instruções dos status (o "?"); sem escolha guardada: OCULTAS (pedido do dono; a chave é nova de propósito: a escolha antiga, de quando o padrão era à mostra, não vale mais)
@@ -124,15 +125,30 @@ export const MAX_COLUNAS_POR_MAPA = 1000; // as COLUNAS (pilares que bloqueiam a
 // O alcance é em METROS, contado do centro da luz (no token, da borda dele, como a visão no escuro). Sem luz forte e penumbra separadas: o alcance é o total (tocha: 6 m + 6 m = 12 m).
 export const MAX_LUZES_POR_MAPA = 300;
 export const MAX_METROS_DE_LUZ = 60;
-export const LUZES_DO_TOKEN: readonly { metros: number; nome: string }[] = [
-    { metros: 3, nome: "Vela" },
-    { metros: 6, nome: "Pequena" },
-    { metros: 9, nome: "Média" },
-    { metros: 12, nome: "Tocha / magia Luz" },
-    { metros: 18, nome: "Lanterna" },
-    { metros: 24, nome: "Forte" },
+// A LISTA DE LUZES (2ª rodada de 09/12/2026, pedido do dono: "de acordo com a área que temos em D&D 5.5"): os itens e magias do Livro do Jogador 2024 (os
+// mesmos valores do 5e). `metros` = luz plena + penumbra (o alcance total, que é o que o jogo usa); `dica` = como está no livro. Vale no "Luz ▾" do token, no
+// menu do foco de luz e no grupo "Luzes" do painel Visão. Itens com o MESMO alcance ficam numa linha só (a marcada é a do alcance aceso).
+// (A Lanterna Direcional ilumina um CONE no livro; aqui toda luz é um círculo.)
+export const LUZES_DO_TOKEN: readonly { metros: number; nome: string; dica: string }[] = [
+    { metros: 3, nome: "Vela", dica: "Vela: luz plena de 1,5 m e penumbra de mais 1,5 m" },
+    { metros: 6, nome: "Lâmina Flamejante", dica: "Magia Lâmina Flamejante: luz plena de 3 m e penumbra de mais 3 m" },
+    { metros: 12, nome: "Tocha / magia Luz", dica: "Tocha e as magias Luz e Chama Contínua: luz plena de 6 m e penumbra de mais 6 m" },
+    { metros: 13.5, nome: "Lamparina", dica: "Lamparina: luz plena de 4,5 m e penumbra de mais 9 m" },
+    { metros: 18, nome: "Lanterna coberta", dica: "Lanterna coberta: luz plena de 9 m e penumbra de mais 9 m (com o capuz baixado, Ação Bônus: só 1,5 m de penumbra; use o campo de metros)" },
+    { metros: 36, nome: "Lanterna direcional / Luz do Dia", dica: "Lanterna direcional (no livro, um CONE; aqui vira um círculo) e a magia Luz do Dia: luz plena de 18 m e penumbra de mais 18 m" },
 ];
-export const ESCALA_DA_LUZ_DO_MAPA: readonly number[] = [1.5, 3, 4.5, 6, 9, 12, 15, 18, 24, 30, 45, 60]; // os passos do − e + da luz do mapa (em metros)
+// AS LUZES DE CENÁRIO (3ª rodada de 09/12/2026, pedido do dono: "itens que são colocados em cenários, e não itens como espadas: fogueira, tocha, vela"): a lista do
+// grupo "Luzes" do painel Visão, do menu do FOCO DE LUZ (botão direito num foco) e do "Foco de luz" do botão direito do mapa. (A lista do TOKEN, acima, continua com
+// a Lâmina Flamejante e a lanterna direcional: são luzes que se carregam.) Vela, tocha, lamparina e lanterna coberta são do PHB 2024; o BRASEIRO e a FOGUEIRA não
+// têm alcance no livro: os valores são uma escolha da mesa (mudar aqui, se quiser).
+export const LUZES_DO_AMBIENTE: readonly { metros: number; nome: string; dica: string }[] = [
+    { metros: 3, nome: "Vela", dica: "Vela: luz plena de 1,5 m e penumbra de mais 1,5 m" },
+    { metros: 9, nome: "Braseiro", dica: "Braseiro (sem regra no livro; valor da mesa): luz plena de 4,5 m e penumbra de mais 4,5 m" },
+    { metros: 12, nome: "Tocha", dica: "Tocha na parede (e a magia Chama Contínua): luz plena de 6 m e penumbra de mais 6 m" },
+    { metros: 13.5, nome: "Lamparina", dica: "Lamparina: luz plena de 4,5 m e penumbra de mais 9 m" },
+    { metros: 18, nome: "Lanterna coberta", dica: "Lanterna coberta: luz plena de 9 m e penumbra de mais 9 m (com o capuz baixado, Ação Bônus: só 1,5 m de penumbra; use o campo de metros)" },
+    { metros: 24, nome: "Fogueira", dica: "Fogueira (sem regra no livro; valor da mesa): luz plena de 12 m e penumbra de mais 12 m" },
+];
 // O CÍRCULO do foco de luz (semitransparente; quem o criou o arrasta por ele; a borracha do mestre apaga o foco clicando nele). O tamanho ACOMPANHA o alcance
 // (pedido do dono, 08/12/2026): cresce em linha reta do mínimo (luz de 0 m) até o máximo (luz de METROS_DO_PONTO_MAXIMO ou mais). Ver raioDoPontoDeLuz em visao.ts.
 export const RAIO_DO_PONTO_DE_LUZ = 0.4; // (em casas) o raio MÁXIMO do círculo
@@ -270,6 +286,10 @@ export const DADOS_DISPONIVEIS = [4, 6, 8, 10, 12, 20, 100, 1000]; // d4, d6, d8
 export const DADO_INICIAL = 20; // dado escolhido ao abrir
 export const MAX_QUANTIDADE_DADOS = 99; // quantos dados de uma vez (mínimo 1)
 export const MAX_MODIFICADOR_DADOS = 99; // o modificador vai de -99 a +99
+// As POSIÇÕES dos deslizantes de quantidade e modificador do painel Dados (3ª rodada de 09/12/2026, pedido do dono: "as primeiras casas são as pequenas: 1 a 10, 20,
+// 30, 40"). Valores maiores (até os máximos acima) se digitam no campo.
+export const ESCALA_QUANTIDADE_DADOS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30, 40];
+export const ESCALA_MODIFICADOR_DADOS: readonly number[] = [-40, -30, -20, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30, 40];
 export const MAX_DADOS_NO_CARTAO = 12; // o cartão do chat mostra no máximo estes dados individuais (e "…")
 
 // --- Zoom --- (1 = 100%). Cada clique multiplica/divide por PASSO_ZOOM.

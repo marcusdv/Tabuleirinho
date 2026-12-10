@@ -13,9 +13,13 @@
 // A NOTA DE IMAGEM (08/12/2026, pedido do dono): uma IMAGEM com o texto AO LADO, para o mestre apresentar paisagens, personagens, reinos, cidades, itens...
 // Só o MESTRE cria uma nota desse tipo e escolhe a imagem (`imagem`): uma das de EXEMPLO (IMAGENS_DE_EXEMPLO_NOTA, em public/images/notas/) ou uma ENVIADA
 // por ele ao servidor (dados/notas-imagens/; só quem pode ler a nota recebe a imagem: servidor/imagensNotas.ts).
+// GRUPOS E PASTAS (2ª rodada de 09/12/2026, pedido do dono: "use o mesmo método de layout do de tokens e ficha; siga o mesmo padrão de tudo, layout, lógica"):
+// a nota pode estar numa PASTA de notas (`pasta`) e em GRUPOS (`grupos`, os mesmos grupos dos tokens e das fichas; só o mestre os muda). Como nos tokens e fichas,
+// a liberação de um grupo ou de uma pasta (e ser dono da pasta) dá acesso às notas de dentro, SOMADO ao acesso próprio da nota: é o `extra` de quem pede
+// (o servidor o calcula com `nivelPorGruposEPastas`, src/permissoes.ts) ou, no navegador de um jogador, o `nivelExtra` que o servidor manda junto com a nota.
 // =====================================================================
 
-import { ALTURA_DESENHO_NOTA, ESPESSURA_BORRACHA_NOTA, ESPESSURA_LAPIS_NOTA, ESPESSURA_MAX_NOTA, LARGURA_DESENHO_NOTA, MAX_NUMEROS_DESENHO_NOTA, MAX_PESSOAS_NOTA, MAX_TEXTO_NOTA, MAX_NOME_NOTA, MAX_TITULO_NOTA, MAX_TRACOS_NOTA, TAMANHO_FONTE_PADRAO_NOTA, TAMANHOS_FONTE_NOTA } from "./config.ts";
+import { ALTURA_DESENHO_NOTA, ESPESSURA_BORRACHA_NOTA, MAX_GRUPOS, ESPESSURA_LAPIS_NOTA, ESPESSURA_MAX_NOTA, LARGURA_DESENHO_NOTA, MAX_NUMEROS_DESENHO_NOTA, MAX_PESSOAS_NOTA, MAX_TEXTO_NOTA, MAX_NOME_NOTA, MAX_TITULO_NOTA, MAX_TRACOS_NOTA, TAMANHO_FONTE_PADRAO_NOTA, TAMANHOS_FONTE_NOTA } from "./config.ts";
 import { idDeUsuarioValido } from "./permissoes.ts";
 
 /** O TIPO da nota muda o VISUAL (o papel); o da IMAGEM também mostra uma imagem ao lado do texto. O 1º da lista é o da nota NOVA. `soMestre`: só o mestre cria (e escolhe). */
@@ -125,6 +129,10 @@ export interface Nota {
     desenho: TracoDaNota[]; // o DESENHO (lápis e borracha), embaixo do texto; vazio = sem desenho
     imagem: string; // a IMAGEM da nota de imagem (eImagemDeNota): "", "exemplo:<id>" ou "enviada:<id>". As outras notas ficam com "" (desde 08/12/2026)
     atualizada: number; // quando mudou pela última vez (milissegundos): a lista mostra as mais recentes primeiro
+    pasta: number | null; // a PASTA de notas onde ela está (null = a raiz); arquivos de antes de 09/12/2026 ficam na raiz
+    grupos: number[]; // os GRUPOS dela (os mesmos dos tokens e das fichas); só o mestre muda
+    /** SÓ do servidor, para um JOGADOR: o nível que os grupos e as pastas da nota dão a ele (null/ausente = nenhum). Nunca é gravado. */
+    nivelExtra?: NivelNaNota;
 }
 
 const eTexto = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
@@ -178,6 +186,13 @@ export function limparDesenhoDaNota(bruto: unknown): TracoDaNota[] | null {
 /** Quantos números o desenho tem (para a interface avisar quando o limite está perto). */
 export const tamanhoDoDesenho = (desenho: readonly TracoDaNota[]): number => desenho.reduce((soma, t) => soma + t.pontos.length, 0);
 
+/** Confere a lista de GRUPOS de uma nota: só números inteiros positivos, sem repetir, até MAX_GRUPOS. Null se não é uma lista válida. */
+export function limparGruposDaNota(bruto: unknown): number[] | null {
+    if (!Array.isArray(bruto) || bruto.length > MAX_GRUPOS) return null;
+    if (!bruto.every((g) => typeof g === "number" && Number.isSafeInteger(g) && g >= 1)) return null;
+    return [...new Set(bruto as number[])];
+}
+
 /** Confere uma nota que veio de fora (arquivo ou rede). Devolve a nota LIMPA (só os campos conhecidos) ou null se algo não serve. */
 export function limparNota(bruto: unknown): Nota | null {
     if (typeof bruto !== "object" || bruto === null || Array.isArray(bruto)) return null;
@@ -194,7 +209,9 @@ export function limparNota(bruto: unknown): Nota | null {
     const tamanhoFonte = eTamanhoDeFonteDaNota(b.tamanhoFonte) ? b.tamanhoFonte : TAMANHO_FONTE_PADRAO_NOTA; // (idem para o tamanho, desde o 5º ajuste)
     const imagem = eImagemDeNota(b.imagem) ? b.imagem : ""; // (arquivos de antes de 08/12/2026 não têm imagem; um valor estranho vira "sem imagem")
     const nome = eTexto(b.nome, MAX_NOME_NOTA) ? b.nome : ""; // (arquivos de antes de 08/12/2026 não têm nome)
-    return { id: b.id, titulo: b.titulo, nome, tipo: b.tipo, fonte, tamanhoFonte, texto: b.texto, dono: b.dono, donoNome: eTexto(b.donoNome, 200) ? b.donoNome : "", acesso: b.acesso, pessoas, desenho, imagem, atualizada };
+    const pasta = typeof b.pasta === "number" && Number.isSafeInteger(b.pasta) && b.pasta >= 1 ? b.pasta : null; // (arquivos de antes de 09/12/2026: na raiz)
+    const grupos = (b.grupos === undefined ? [] : limparGruposDaNota(b.grupos)) ?? []; // (idem: sem grupos; uma lista estragada também vira "sem grupos")
+    return { id: b.id, titulo: b.titulo, nome, tipo: b.tipo, fonte, tamanhoFonte, texto: b.texto, dono: b.dono, donoNome: eTexto(b.donoNome, 200) ? b.donoNome : "", acesso: b.acesso, pessoas, desenho, imagem, atualizada, pasta, grupos };
 }
 
 /** O título da nota, sem espaços nas pontas. VAZIO quando ela não tem título: aí a interface simplesmente não mostra o título
@@ -207,17 +224,22 @@ export const nomeDaNota = (nota: Pick<Nota, "titulo" | "nome">): string => nota.
 export interface QuemNaNota {
     usuario: string;
     mestre: boolean;
+    /** O nível que os GRUPOS e as PASTAS da nota dão a esta pessoa (o servidor calcula com as permissões). Sem esta função vale o `nivelExtra` que veio na nota. */
+    extra?: (nota: Nota) => NivelNaNota | null;
 }
 
 /** É o DONO da nota? (Uma nota do mestre, `dono: null`, é de qualquer mestre.) */
 export const eDonoDaNota = (nota: Nota, quem: QuemNaNota): boolean => (nota.dono === null ? quem.mestre : nota.dono === quem.usuario);
 /** O nível INDIVIDUAL desta pessoa na nota (marcada pelo dono ou pelo mestre), ou null. */
 export const nivelNaNota = (nota: Nota, quem: QuemNaNota): NivelNaNota | null => nota.pessoas.find((p) => p.usuario === quem.usuario)?.nivel ?? null;
-/** Pode LER: o mestre lê todas; o dono, as suas; os outros, as que não são privadas ou em que foram marcados. */
-export const podeLerNota = (nota: Nota, quem: QuemNaNota): boolean => quem.mestre || eDonoDaNota(nota, quem) || nota.acesso !== "privada" || nivelNaNota(nota, quem) !== null;
-/** Pode EDITAR o título, o tipo, o texto e o desenho: o mestre, o dono, todos numa nota "edicao", ou quem foi marcado como editor. */
+/** O nível que os GRUPOS e as PASTAS da nota dão a esta pessoa (ver `QuemNaNota.extra`), ou null. */
+export const nivelExtraNaNota = (nota: Nota, quem: QuemNaNota): NivelNaNota | null => (quem.extra ? quem.extra(nota) : (nota.nivelExtra ?? null));
+/** Pode LER: o mestre lê todas; o dono, as suas; os outros, as que não são privadas, em que foram marcados, ou que um grupo ou uma pasta liberou a eles. */
+export const podeLerNota = (nota: Nota, quem: QuemNaNota): boolean =>
+    quem.mestre || eDonoDaNota(nota, quem) || nota.acesso !== "privada" || nivelNaNota(nota, quem) !== null || nivelExtraNaNota(nota, quem) !== null;
+/** Pode EDITAR o título, o tipo, o texto e o desenho: o mestre, o dono, todos numa nota "edicao", quem foi marcado como editor, ou editor pelo grupo ou pela pasta. */
 export const podeEditarNota = (nota: Nota, quem: QuemNaNota): boolean =>
-    quem.mestre || eDonoDaNota(nota, quem) || nota.acesso === "edicao" || nivelNaNota(nota, quem) === "editor";
+    quem.mestre || eDonoDaNota(nota, quem) || nota.acesso === "edicao" || nivelNaNota(nota, quem) === "editor" || nivelExtraNaNota(nota, quem) === "editor";
 /** Pode EXCLUIR e mudar o ACESSO e as PESSOAS: só o dono e o mestre. */
 export const podeGerenciarNota = (nota: Nota, quem: QuemNaNota): boolean => quem.mestre || eDonoDaNota(nota, quem);
 
@@ -233,6 +255,7 @@ export interface MudancasDaNota {
     pessoas?: PessoaDaNota[];
     desenho?: TracoDaNota[];
     imagem?: string; // (já conferida por eImagemDeNota no protocolo)
+    grupos?: number[]; // (já conferida por limparGruposDaNota no protocolo; só o mestre muda)
 }
 
 /**
@@ -247,6 +270,8 @@ export function mudarNota(nota: Nota, mudancas: MudancasDaNota, quem: QuemNaNota
     // A NOTA DE IMAGEM é do mestre: só ele passa uma nota para esse tipo e escolhe a imagem (08/12/2026).
     if (mudancas.tipo !== undefined && mudancas.tipo !== nota.tipo && !podeUsarTipoDeNota(mudancas.tipo, quem)) return { ok: false, erro: "Só o mestre cria notas de imagem." };
     if (mudancas.imagem !== undefined && mudancas.imagem !== nota.imagem && !quem.mestre) return { ok: false, erro: "Só o mestre escolhe a imagem da nota." };
+    // Os GRUPOS são só do mestre (como nos tokens e nas fichas: um grupo pode dar acesso).
+    if (mudancas.grupos !== undefined && JSON.stringify(mudancas.grupos) !== JSON.stringify(nota.grupos) && !quem.mestre) return { ok: false, erro: "Só o mestre mexe nos grupos." };
     return {
         ok: true,
         nota: {
@@ -261,6 +286,7 @@ export function mudarNota(nota: Nota, mudancas: MudancasDaNota, quem: QuemNaNota
             ...(mudancas.pessoas !== undefined && { pessoas: mudancas.pessoas.filter((p) => p.usuario !== nota.dono).slice(0, MAX_PESSOAS_NOTA) }), // (o dono não precisa estar na lista)
             ...(mudancas.desenho !== undefined && { desenho: mudancas.desenho }), // (já LIMPO por limparDesenhoDaNota: o protocolo confere antes)
             ...(mudancas.imagem !== undefined && eImagemDeNota(mudancas.imagem) && { imagem: mudancas.imagem }),
+            ...(mudancas.grupos !== undefined && { grupos: [...new Set(mudancas.grupos)].slice(0, MAX_GRUPOS) }),
             atualizada: agora,
         },
     };
@@ -282,6 +308,8 @@ export const novaNota = (id: number, tipo: TipoDeNota, dono: string | null, dono
     desenho: [],
     imagem: "",
     atualizada: agora,
+    pasta: null,
+    grupos: [],
 });
 
 /**

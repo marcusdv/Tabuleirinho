@@ -25,6 +25,7 @@
 import type { PointData } from "pixi.js";
 import {
     CHAVE_PASTAS_FICHAS,
+    CHAVE_PASTAS_NOTAS,
     CHAVE_PASTAS_TOKENS,
     COR_BORDA_INICIAL_TOKEN,
     COR_INICIAL_TOKEN,
@@ -34,7 +35,6 @@ import {
     TAMANHO_INICIAL_TOKEN,
     CHAVE_ABA_BOLSA,
     CHAVE_FILTROS_OCULTOS,
-    CHAVE_CRIAR_TOKEN_OCULTO,
     CHAVE_ORDEM_FICHAS,
     CHAVE_ORDEM_TOKENS,
     MAX_GRUPOS,
@@ -44,9 +44,9 @@ import { criarEditorGrupo } from "./editorGrupo";
 import { criarTokensDaFicha } from "./tokensDaFicha";
 import { criarEditorStatus } from "./editorStatus";
 import { corCss, escolherArquivo, marcarEscolhida, montarPaleta, pintarDisco } from "./aparenciaToken";
-import { criarPastasDaBolsa } from "./pastas";
+import { criarPastasDaBolsa, type PastasDaBolsa, type TipoDePasta } from "./pastas";
+import type { Nota } from "../notas";
 import { guardarPreferencia, lerPreferencia } from "./preferencias";
-import { alternarRecolhida } from "./animarPainel";
 
 /** O que a área "Criar token" pede ao criar. */
 export interface DadosNovoToken {
@@ -115,11 +115,19 @@ export interface OpcoesBolsa {
     /** "Compartilhar…" (só o mestre): abre a janela de liberações de um token, uma ficha ou um grupo. */
     aoCompartilhar(item: "tokens" | "fichas" | "grupos" | "pastas", id: number, nome: string): void;
     /** PASTAS da bolsa em tela cheia (ver ui/pastas.ts): criar, renomear, pôr dentro de outra, apagar e pôr itens numa pasta. */
-    aoCriarPasta(tipo: "tokens" | "fichas", nome: string, pai: number | null): void;
+    aoCriarPasta(tipo: TipoDePasta, nome: string, pai: number | null): void;
     aoRenomearPasta(pasta: Pasta, nome: string): void;
     aoMoverPasta(pasta: Pasta, pai: number | null): void;
     aoExcluirPasta(pasta: Pasta): void;
-    aoMoverParaPasta(tipo: "tokens" | "fichas", ids: number[], pasta: number | null): void;
+    aoMoverParaPasta(tipo: TipoDePasta, ids: number[], pasta: number | null): void;
+    /** As NOTAS que esta pessoa vê (moram no ui/notas.ts): a bolsa precisa delas para as PASTAS de notas (contar o que há em cada pasta e saber se uma nota muda de pasta). */
+    notas(): readonly Nota[];
+    /** A lista de notas precisa ser refeita (a pasta aberta, a visão em pastas ou os grupos mudaram). */
+    aoMudarListaDeNotas(): void;
+    /** Excluir VÁRIAS notas selecionadas (Delete, a barra ou o menu da seleção): quem trata pede uma confirmação e só apaga as que a pessoa pode. */
+    aoExcluirNotas(ids: number[]): void;
+    /** Os GRUPOS de várias notas mudaram pelo menu de grupos da seleção (só o mestre; o servidor confere). */
+    aoAgruparNotas(alteracoes: { id: number; grupos: number[] }[]): void;
     /** A caixa de confirmar do jogo (a bolsa do canto pergunta antes de mudar um item de pasta). */
     confirmar(pergunta: { titulo: string; mensagem: string; confirmar: string }): Promise<boolean>;
     /** Duplo clique (ou Enter) num token da bolsa: abrir a ficha atribuída a ele (sem ficha, quem trata avisa). */
@@ -138,6 +146,8 @@ export interface OpcoesBolsa {
 
 /** As seções da carteira: os tokens guardados (o que a bolsa já era) e as fichas de personagem (em construção). */
 export type AbaBolsa = "tokens" | "fichas";
+/** De quem é uma seleção: os tokens, as fichas ou (4ª rodada de 09/12/2026) as notas. */
+type TipoDeSelecao = AbaBolsa | "notas";
 /** As abas que são um MODO À PARTE da bolsa (o CSS esconde o que é de tokens e fichas e mostra o painel delas): "condicoes" e "status" só existem na bolsa em tela cheia. */
 export type AbaExtra = "mapas" | "jogadores" | "condicoes" | "status" | "notas"; // "notas": a subaba NOTAS (06/12/2026; o painel é o ui/notas.ts)
 const ABAS_EXTRAS: readonly AbaExtra[] = ["mapas", "jogadores", "condicoes", "status", "notas"];
@@ -184,6 +194,22 @@ export interface Bolsa {
     esconderFantasma(): void;
     /** true enquanto a bolsa está EXPANDIDA (tela cheia: criar e editar). */
     readonly expandida: boolean;
+    /** As PASTAS da bolsa (ui/pastas.ts): a aba Notas usa a barra, os ladrilhos e o arrastar das pastas de notas (09/12/2026). */
+    readonly pastas: PastasDaBolsa;
+    /** A SELEÇÃO das notas (4ª rodada de 09/12/2026): o clique num cartão (o 1º seleciona, o 2º chama `abrir`; Ctrl e Shift na bolsona). */
+    clicarNota(id: number, e: MouseEvent, abrir: () => void): void;
+    /** Clique direito numa nota: com várias selecionadas (esta entre elas), abre o menu da seleção e devolve true; senão seleciona só ela e devolve false. */
+    menuDaNota(id: number, x: number, y: number): boolean;
+    /** As notas que um arrasto leva (as selecionadas, se esta está entre elas). */
+    idsParaArrastarNota(id: number): number[];
+    /** A lista de notas foi redesenhada: repõe o destaque das selecionadas. */
+    notasRedesenhadas(): void;
+    /** A visão em pastas da aba Notas está ligada? (o 📁 da barra) */
+    verPastasDasNotas(): boolean;
+    /** Abre a janela de criar grupo (o "+ Grupo" das notas usa a mesma da bolsa). */
+    criarGrupo(): void;
+    /** Abre a janela de editar um grupo (o botão direito num chip de grupo das notas). */
+    editarGrupo(grupo: Grupo): void;
     /** Expande a bolsa (tela cheia). */
     abrir(): void;
     /** Volta a bolsa ao canto (o tamanho de sempre). */
@@ -219,6 +245,12 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
                 if (barra.nextElementSibling !== caixaDeFiltros) caixaDeFiltros.before(barra);
             } else if (barra.parentElement !== rodape.parentElement) rodape.before(barra);
         }
+        // A das NOTAS (09/12/2026): na BOLSONA com a aba Notas aberta, logo acima dos filtros das notas (#notas-organizar), como nas outras abas; senão, no rodapé.
+        const barraDasNotas = pastas.barra("notas");
+        const filtrosDasNotas = pegar("notas-organizar");
+        if (expandida && bolsa.classList.contains("aba-notas")) {
+            if (barraDasNotas.nextElementSibling !== filtrosDasNotas) filtrosDasNotas.before(barraDasNotas);
+        } else if (barraDasNotas.parentElement !== rodape.parentElement) rodape.before(barraDasNotas);
     }
     const vazia = pegar("bolsa-vazia");
     const botaoGerenciar = pegar<HTMLButtonElement>("bolsa-gerenciar"); // o ⤢ do alto: abre a tela cheia
@@ -254,6 +286,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     const menuDocTokens = pegar<HTMLButtonElement>("menu-doc-tokens");
     const fichasVazia = pegar("bolsa-fichas-vazia");
     const listaFichas = pegar("bolsa-fichas-lista");
+    const listaNotas = pegar("notas-lista"); // (quem desenha os cartões é o ui/notas.ts; aqui só a SELEÇÃO deles)
     // As PASTAS (só na tela cheia; ver ui/pastas.ts): a barra (caminho + "+ Pasta") fica logo acima de cada grade, antes do aviso de lista vazia.
     const pastas = criarPastasDaBolsa({
         aoCriar: (tipo, nome, pai) => opcoes.aoCriarPasta(tipo, nome, pai),
@@ -261,6 +294,21 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         aoMoverPasta: (pasta, pai) => opcoes.aoMoverPasta(pasta, pai),
         aoExcluir: (pasta) => opcoes.aoExcluirPasta(pasta),
         aoMoverItens: (tipo, ids, pasta) => {
+            if (tipo === "notas") {
+                // As NOTAS (09/12/2026): o mesmo jeito dos tokens e fichas (só o que muda de pasta; a bolsinha pergunta antes), sem seleção.
+                const mudam = ids.filter((id) => {
+                    const nota = opcoes.notas().find((n) => n.id === id);
+                    return nota !== undefined && nota.pasta !== pasta;
+                });
+                if (mudam.length === 0) return;
+                selecao.notas.ids = new Set(); // (as notas saem da vista: a seleção delas não fica pendurada)
+                if (expandida) return opcoes.aoMoverParaPasta("notas", mudam, pasta);
+                const destino = pasta === null ? "\\ (a raiz)" : (estado.pastas.find((p) => p.id === pasta)?.nome ?? "esta pasta");
+                void opcoes.confirmar({ titulo: "Mudar de pasta?", mensagem: `${mudam.length === 1 ? "Esta nota" : `Estas ${mudam.length} notas`} irá para a pasta "${destino}".`, confirmar: "Mover" }).then((sim) => {
+                    if (sim) opcoes.aoMoverParaPasta("notas", mudam, pasta);
+                });
+                return;
+            }
             // Só conta o que MUDA de pasta (soltar na pasta onde já está não faz nada).
             const lista: { id: number; pasta?: number | null }[] = tipo === "tokens" ? estado.tokens : estado.fichas;
             const pastaDe = (item: { pasta?: number | null }): number | null => item.pasta ?? null;
@@ -285,18 +333,21 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         visaoLigada: (tipo) => pastasLigadas[tipo],
         aoAlternarVisao: (tipo) => {
             pastasLigadas[tipo] = !pastasLigadas[tipo];
-            guardarPreferencia(tipo === "tokens" ? CHAVE_PASTAS_TOKENS : CHAVE_PASTAS_FICHAS, pastasLigadas[tipo] ? "1" : "0");
+            guardarPreferencia(tipo === "tokens" ? CHAVE_PASTAS_TOKENS : tipo === "fichas" ? CHAVE_PASTAS_FICHAS : CHAVE_PASTAS_NOTAS, pastasLigadas[tipo] ? "1" : "0");
             atualizar();
             atualizarFichas();
+            opcoes.aoMudarListaDeNotas();
         },
         ehMestre: () => estado.mestre,
         aoMudarPasta: () => {
             atualizar();
             atualizarFichas();
+            opcoes.aoMudarListaDeNotas();
         },
+        quantasNotasNaPasta: (id) => opcoes.notas().filter((n) => n.pasta === id).length,
     });
     // (no começo a bolsa está no CANTO: as barras das pastas vão para o rodapé, acima do "Abrir bolsa"; depois quem as muda de lugar é o `posicionarOrganizar`)
-    pegar("bolsa-gerenciar").before(pastas.barra("tokens"), pastas.barra("fichas"));
+    pegar("bolsa-gerenciar").before(pastas.barra("tokens"), pastas.barra("fichas"), pastas.barra("notas"));
     /** Os itens que vão junto num arrasto: os selecionados, se este está entre eles; senão, só ele. */
     const idsDoArrasto = (tipo: "tokens" | "fichas", id: number): number[] => (selecao[tipo].ids.has(id) ? [...selecao[tipo].ids] : [id]);
     const botaoCriarFicha = pegar<HTMLButtonElement>("bolsa-ficha-criar-botao");
@@ -322,37 +373,40 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
                 atualizar();
                 atualizarFichas();
             }
+            const campoBuscaNotas = pegar<HTMLInputElement>("bolsa-notas-busca"); // (a das NOTAS, 09/12/2026: quem filtra a lista é o ui/notas.ts)
+            if (campoBuscaNotas.value) {
+                campoBuscaNotas.value = "";
+                opcoes.aoMudarListaDeNotas();
+            }
         }
         mostrarFiltros(visiveis);
         guardarPreferencia(CHAVE_FILTROS_OCULTOS, visiveis ? "0" : "1");
     });
-    // RECOLHER a criação de token (na bolsona; 06/12/2026, pedido do dono: "siga o padrão de toggle do site"): o botão da SETA logo depois do título "Criar token", como os
-    // painéis da pilha e os Dados (▾ aberta, ‹ recolhida), e o cabeçalho inteiro também alterna. Recolhida (classe "criar-oculto", em src/css/estados.css), sobra só o
-    // cabeçalho e os tokens tomam a largura toda logo abaixo. O navegador lembra. Com a ANIMAÇÃO dos painéis (`alternarRecolhida`, ui/animarPainel.ts): a coluna encolhe
-    // até o título, com o topo parado (e cresce ao abrir); só no fim os tokens passam para a largura toda.
-    const secaoCriar = pegar("bolsa-criar");
-    const cabecalhoCriar = pegar("bolsa-criar-cabecalho");
-    const botaoAlternarCriar = pegar<HTMLButtonElement>("bolsa-criar-alternar");
-    function mostrarCriarToken(visivel: boolean): void {
-        bolsa.classList.toggle("criar-oculto", !visivel);
-        secaoCriar.classList.toggle("recolhida", !visivel); // (a classe que a animação consulta para saber o estado)
-        botaoAlternarCriar.classList.toggle("recolhido", !visivel);
-        botaoAlternarCriar.setAttribute("aria-expanded", String(visivel));
-        const texto = visivel ? "Recolher a criação de token" : "Mostrar a criação de token";
-        botaoAlternarCriar.title = texto;
-        botaoAlternarCriar.setAttribute("aria-label", texto);
+    // CRIAR TOKEN numa JANELA FLUTUANTE (4ª rodada de 09/12/2026, pedido do dono: "tirar o Criar token que dropa; um botão Criar token que abre o menu flutuante,
+    // igual ao de fichas e notas"). Na bolsona, o "+ Criar token" fica na linha de ações da aba (onde estão o "+ Criar ficha" e o "+ Criar nota") e abre esta janela;
+    // ela fecha no ✕, no Esc, num clique no fundo escuro e depois de criar o token. (Antes: uma coluna à esquerda dos tokens, recolhível pela seta do título.)
+    const janelaCriar = pegar("bolsa-criar-janela");
+    function abrirJanelaCriar(): void {
+        aviso.textContent = "";
+        janelaCriar.hidden = false;
+        campoNome.focus();
     }
-    mostrarCriarToken(lerPreferencia(CHAVE_CRIAR_TOKEN_OCULTO) !== "1");
-    cabecalhoCriar.addEventListener("click", () => {
-        const recolhida = alternarRecolhida(secaoCriar, "recolhida", (r) => mostrarCriarToken(!r));
-        guardarPreferencia(CHAVE_CRIAR_TOKEN_OCULTO, recolhida ? "1" : "0");
+    function fecharJanelaCriar(): void {
+        if (janelaCriar.hidden) return;
+        janelaCriar.hidden = true;
+        if (expandida) botaoCriarToken.focus(); // (o foco volta para o botão que abriu a janela)
+    }
+    pegar("bolsa-criar-fechar").addEventListener("click", fecharJanelaCriar);
+    janelaCriar.addEventListener("pointerdown", (e) => {
+        if (e.target === janelaCriar) fecharJanelaCriar(); // (o clique no fundo escuro, fora do painel)
     });
     const selectOrdem = pegar<HTMLSelectElement>("bolsa-ordem");
     const botaoFiltroFavoritos = pegar<HTMLButtonElement>("bolsa-filtro-favoritos");
     // A visão em PASTAS é um TOGGLE por aba (lembrado; o padrão é ligada). Desligada, os itens aparecem todos juntos e a barra do caminho some.
-    const pastasLigadas: Record<"tokens" | "fichas", boolean> = {
+    const pastasLigadas: Record<TipoDePasta, boolean> = {
         tokens: lerPreferencia(CHAVE_PASTAS_TOKENS) !== "0",
         fichas: lerPreferencia(CHAVE_PASTAS_FICHAS) !== "0",
+        notas: lerPreferencia(CHAVE_PASTAS_NOTAS) !== "0",
     };
     const verPastas = (tipo: "tokens" | "fichas"): boolean => pastasLigadas[tipo];
     const caixaChips = pegar("bolsa-grupos-chips");
@@ -382,7 +436,13 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     // a EXPANDIDA (tela cheia, para criar e editar tokens). `expandida` = tela cheia.
     let expandida = false;
     // A SELEÇÃO de cada aba (os ids marcados) e a "âncora" (o último item clicado, de onde o Shift+clique conta o intervalo).
-    const selecao = { tokens: { ids: new Set<number>(), ancora: null as number | null }, fichas: { ids: new Set<number>(), ancora: null as number | null } };
+    // A SELEÇÃO de cada aba. As NOTAS entraram na 4ª rodada de 09/12/2026 (pedido do dono: "as mesmas mecânicas de tokens e fichas: selecionar, selecionar vários"):
+    // o ui/notas.ts desenha os cartões e passa o clique para cá (`clicarNota`); o resto (Ctrl, Shift, retângulo, Ctrl+A, Delete, a barra e o menu da seleção) é o mesmo.
+    const selecao = {
+        tokens: { ids: new Set<number>(), ancora: null as number | null },
+        fichas: { ids: new Set<number>(), ancora: null as number | null },
+        notas: { ids: new Set<number>(), ancora: null as number | null },
+    };
 
     // O EDITOR DE STATUS (as barras) da tela cheia, ao lado da prévia: UMA regra para a MESA INTEIRA (pedido do dono: "a regra que muda ali serve para TODOS OS TOKENS", e
     // "não precisa selecionar antes"). Cada mudança (checkbox na hora; nome, variável e cor um instante depois de parar de digitar; "+ Status" e ✕ na hora) vale AO VIVO para
@@ -452,7 +512,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
                     ? `Nenhum token encontrado para "${campoBusca.value.trim()}".`
                     : "Nenhum token neste filtro."
                 : expandida
-                  ? "Nenhum token guardado ainda. Crie um ao lado."
+                  ? "Nenhum token guardado ainda. Crie um no botão + Criar token."
                   : "Arraste tokens para cá para guardá-los.";
         const cheia = quantosModelos() >= MAX_TOKENS;
         botaoCriar.disabled = aguardandoToken || cheia;
@@ -686,18 +746,21 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
 
     // --- criar, editar e excluir grupos ---
     let aguardandoGrupo = false; // online: o pedido de criar grupo já foi ao servidor
-    let pendenteGrupo: { tipo: AbaBolsa; ids: number[] } | null = null; // "Novo grupo…" do menu de grupos: depois de criado, os itens selecionados entram nele
+    let pendenteGrupo: { tipo: TipoDeSelecao; ids: number[] } | null = null; // "Novo grupo…" do menu de grupos: depois de criado, os itens selecionados entram nele
 
     /** Liga (ou desliga) um grupo em vários itens de uma vez (cada item recebe a lista de grupos nova). */
-    function aplicarGrupoAosItens(tipo: AbaBolsa, ids: number[], grupoId: number, ligar: boolean): void {
-        const itensDoTipo: ItemMarcavel[] = tipo === "tokens" ? estado.tokens : estado.fichas;
+    function aplicarGrupoAosItens(tipo: TipoDeSelecao, ids: number[], grupoId: number, ligar: boolean): void {
+        const itensDoTipo = itensDe(tipo);
         const alteracoes = ids.flatMap((id) => {
             const item = itensDoTipo.find((i) => i.id === id);
             if (!item) return [];
             const grupos = ligar ? [...new Set([...item.grupos, grupoId])] : item.grupos.filter((g) => g !== grupoId);
             return [{ id, grupos }];
         });
-        if (alteracoes.length > 0) opcoes.aoAlterarItens(tipo, alteracoes);
+        if (alteracoes.length > 0) {
+            if (tipo === "notas") opcoes.aoAgruparNotas(alteracoes); // (as notas: o ui/notas.ts manda cada uma ao servidor; só o mestre, o servidor confere)
+            else opcoes.aoAlterarItens(tipo, alteracoes);
+        }
         atualizarGrupos();
     }
 
@@ -708,7 +771,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         else atualizarGrupos();
     }
 
-    function criarGrupoNovo(pendente: { tipo: AbaBolsa; ids: number[] } | null): void {
+    function criarGrupoNovo(pendente: { tipo: TipoDeSelecao; ids: number[] } | null): void {
         editorGrupo.abrir({
             aoSalvar: (nome, cor) => {
                 const resultado = opcoes.aoCriarGrupo(nome, cor);
@@ -740,6 +803,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         renderizarChips();
         atualizar();
         atualizarFichas();
+        opcoes.aoMudarListaDeNotas(); // (os chips e as bolinhas de grupo das NOTAS também)
         mostrarStatusDaMesa(); // (os nomes dos grupos nos menus dos status)
     }
 
@@ -758,15 +822,19 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     }
 
     // --- favoritar e o menu de GRUPOS (agem sobre a SELEÇÃO da aba aberta) ---
+    /** Os itens de cada tipo, com o que a estrela e os grupos precisam (as notas não têm estrela: `favorito` é sempre falso). */
+    const itensDe = (tipo: TipoDeSelecao): readonly ItemMarcavel[] =>
+        tipo === "tokens" ? estado.tokens : tipo === "fichas" ? estado.fichas : opcoes.notas().map((n) => ({ id: n.id, nome: n.nome || n.titulo, favorito: false, grupos: n.grupos }));
     const itensSelecionados = (): ItemMarcavel[] => {
         const ids = selDaAba().ids;
-        return (aba === "tokens" ? estado.tokens : estado.fichas).filter((i) => ids.has(i.id));
+        return itensDe(abaDaSelecao()).filter((i) => ids.has(i.id));
     };
 
     /** Estrela nos selecionados: se TODOS já são favoritos, tira; senão, marca todos. */
     function favoritarSelecao(): void {
         const itens = itensSelecionados();
-        if (itens.length === 0) return;
+        const aba = abaDaSelecao();
+        if (itens.length === 0 || aba === "notas") return; // (as notas não têm estrela)
         const marcar = !itens.every((i) => i.favorito);
         opcoes.aoAlterarItens(aba, itens.map((i) => ({ id: i.id, favorito: marcar })));
         refazerLista();
@@ -876,7 +944,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
 
     /** O menu de grupos perto de (x, y): ✓ = todos os selecionados estão no grupo, – = alguns; clicar liga/desliga em todos. */
     function abrirMenuGrupos(x: number, y: number): void {
-        const tipo = aba;
+        const tipo = abaDaSelecao();
         const ids = [...selDaAba().ids];
         if (ids.length === 0) return;
         const itens = itensSelecionados();
@@ -979,8 +1047,15 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
 
     let pontoDoAperto = { x: 0, y: 0 }; // onde o último aperto do mouse começou (para ignorar o clique que sobra de um ARRASTO)
 
-    const selDaAba = (): { ids: Set<number>; ancora: number | null } => (aba === "tokens" ? selecao.tokens : selecao.fichas);
-    const idsVisiveis = (): number[] => (aba === "tokens" ? visiveisTokens.map((t) => t.id) : visiveisFichas.map((f) => f.id));
+    /** De quem é a seleção agora: a aba Notas não muda o `aba` interno (que é só Tokens ou Fichas), então ela se vê pela classe da bolsa. */
+    const abaDaSelecao = (): TipoDeSelecao => (bolsa.classList.contains("aba-notas") ? "notas" : aba);
+    const selDaAba = (): { ids: Set<number>; ancora: number | null } => selecao[abaDaSelecao()];
+    /** Os ids das notas NA ORDEM DA TELA (quem desenha e filtra é o ui/notas.ts: a ordem vem dos cartões). */
+    const idsDasNotasNaTela = (): number[] => [...listaNotas.querySelectorAll<HTMLElement>("li[data-id]")].map((li) => Number(li.dataset.id));
+    const idsVisiveis = (): number[] => {
+        const tipo = abaDaSelecao();
+        return tipo === "tokens" ? visiveisTokens.map((t) => t.id) : tipo === "fichas" ? visiveisFichas.map((f) => f.id) : idsDasNotasNaTela();
+    };
 
     function selecionarSo(s: { ids: Set<number>; ancora: number | null }, id: number): void {
         s.ids = new Set([id]);
@@ -993,13 +1068,15 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         for (const [s, visiveis, lista, seletor] of [
             [selecao.tokens, visiveisTokens.map((t) => t.id), itens, ".ficha"],
             [selecao.fichas, visiveisFichas.map((f) => f.id), listaFichas, ".bolsa-doc"],
+            [selecao.notas, idsDasNotasNaTela(), listaNotas, "li[data-id]"],
         ] as const) {
             for (const id of [...s.ids]) if (!visiveis.includes(id)) s.ids.delete(id);
             if (s.ancora !== null && !visiveis.includes(s.ancora)) s.ancora = null;
             for (const el of lista.querySelectorAll<HTMLElement>(seletor)) el.classList.toggle("selecionada", s.ids.has(Number(el.dataset.id)));
         }
         const n = selDaAba().ids.size;
-        const barra = n > 1 && expandida; // a barra de ações é para VÁRIOS itens, e vários só na tela cheia (com um só, o clique direito e o clique de novo bastam)
+        const abaComItens = abaDaSelecao() === "notas" || bolsa.classList.contains("aba-tokens") || bolsa.classList.contains("aba-fichas"); // (Status, Mapas etc. não têm seleção)
+        const barra = n > 1 && expandida && abaComItens; // a barra de ações é para VÁRIOS itens, e vários só na tela cheia (com um só, o clique direito e o clique de novo bastam)
         // ONDE a barra fica: na aba Fichas em tela cheia, na linha do botão "Instruções"; nos outros casos, na linha da pesquisa (no lugar dela).
         // A barra fica SEMPRE no alto, na linha da pesquisa (nas duas abas): numa linha própria ela empurraria o resto da interface para baixo.
         const destino = botaoFechar.parentElement as HTMLElement;
@@ -1008,10 +1085,26 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         bolsa.classList.toggle("com-selecao", barra); // (a pesquisa continua à vista; a classe só dá o espaço entre ela e a barra)
         contagemSelecao.textContent = `${n} selecionados`;
         atualizarRotulosDeFavorito();
-        menuSelecaoExcluir.textContent = `Excluir ${n} ${aba === "tokens" ? "tokens" : "fichas"}`;
+        const tipo = abaDaSelecao();
+        menuSelecaoExcluir.textContent = `Excluir ${n} ${tipo}`;
+        // As NOTAS não têm estrela; os grupos delas são só do mestre (o servidor confere).
+        botaoSelecaoFavoritar.hidden = menuSelecaoFavorito.hidden = tipo === "notas";
+        botaoSelecaoGrupos.hidden = menuSelecaoGrupos.hidden = tipo === "notas" && !estado.mestre;
     }
 
     /** Na tela cheia, o "+ Criar ficha" fica na linha do botão "Instruções"; na bolsa do canto, volta para a linha da pesquisa (a linha das instruções só existe na tela cheia). */
+    /** O "+ Criar token" (4ª rodada de 09/12/2026): como o "+ Criar ficha", na BOLSONA fica na linha de ações da aba Tokens (e abre a janela "Criar token");
+     *  na BOLSINHA, na linha da pesquisa (e cria um token e abre o "Editar token"). */
+    function posicionarBotaoCriarToken(): void {
+        const linha = pegar("bolsa-tokens-botoes");
+        if (expandida) {
+            if (botaoCriarToken.parentElement !== linha) linha.append(botaoCriarToken);
+        } else {
+            const topo = botaoFechar.parentElement as HTMLElement;
+            if (botaoCriarToken.parentElement !== topo) topo.insertBefore(botaoCriarToken, botaoFechar);
+        }
+    }
+
     function posicionarBotaoCriarFicha(): void {
         const linha = pegar("bolsa-fichas-botoes");
         if (expandida) {
@@ -1019,6 +1112,19 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         } else {
             const topo = botaoFechar.parentElement as HTMLElement;
             if (botaoCriarFicha.parentElement !== topo) topo.insertBefore(botaoCriarFicha, botaoFechar);
+        }
+    }
+
+    /** O "+ Criar nota" (3ª rodada de 09/12/2026, pedido do dono: "os botões semelhantes no mesmo lugar"): como o "+ Criar ficha", na BOLSONA fica na linha de ações
+     *  da aba (.notas-topo) e na BOLSINHA vai para a linha da pesquisa, à direita dela ([funil][pesquisa][+ Criar nota]). O CSS o mostra só na aba Notas. */
+    function posicionarBotaoNovaNota(): void {
+        const botao = pegar("notas-criar");
+        const linha = bolsa.querySelector(".notas-topo") as HTMLElement;
+        if (expandida) {
+            if (botao.parentElement !== linha) linha.append(botao);
+        } else {
+            const topo = botaoFechar.parentElement as HTMLElement;
+            if (botao.parentElement !== topo) topo.insertBefore(botao, botaoFechar);
         }
     }
 
@@ -1076,7 +1182,10 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     /** Exclui o que está selecionado na aba aberta (quem trata pede UMA confirmação, com o número de itens). */
     function excluirSelecionados(): void {
         const s = selDaAba();
-        if (aba === "tokens") {
+        if (abaDaSelecao() === "notas") {
+            const ids = idsDasNotasNaTela().filter((id) => s.ids.has(id));
+            if (ids.length > 0) opcoes.aoExcluirNotas(ids); // (quem trata pede UMA confirmação e só apaga as que a pessoa pode)
+        } else if (aba === "tokens") {
             const lista = visiveisTokens.filter((t) => s.ids.has(t.id));
             if (lista.length === 1) opcoes.aoExcluir(lista[0]);
             else if (lista.length > 1) opcoes.aoExcluirTokens(lista);
@@ -1141,6 +1250,11 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     }
     ligarRetangulo(itens, ".ficha");
     ligarRetangulo(listaFichas, ".bolsa-doc");
+    ligarRetangulo(listaNotas, "li[data-id]");
+    // (o aperto num cartão de nota guarda o ponto: o clique que sobra de um ARRASTO até uma pasta não conta como clique)
+    listaNotas.addEventListener("pointerdown", (e) => {
+        pontoDoAperto = { x: e.clientX, y: e.clientY };
+    }, true);
 
     // Ctrl+A seleciona tudo o que a aba mostra; Delete exclui a seleção (só com o foco na bolsa e fora dos campos de texto).
     bolsa.addEventListener("keydown", (e) => {
@@ -1382,12 +1496,14 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     campoNome.maxLength = MAX_CARACTERES_NOME_TOKEN; // o navegador já corta ao digitar/colar (a regra também vale no estado)
     /** Depois que o token existe (criado aqui, ou confirmado pelo servidor): mensagem, formulário limpo e lista refeita. */
     function aposCriarToken(token: Token): void {
-        aviso.textContent = `"${token.nome}" (${token.size}×${token.size}) criado e guardado na bolsa.`;
+        aviso.textContent = "";
         campoNome.value = ""; // o próximo começa sem nome (e ganha "Token N" se ficar assim)
         campoBusca.value = ""; // limpa a pesquisa: o token novo precisa aparecer na lista
         imagemEscolhida = null; // e sem imagem
         atualizarEscolha();
         atualizar();
+        fecharJanelaCriar(); // (a janela fecha; o token novo fica SELECIONADO na lista, para a pessoa ver onde ele ficou)
+        selecionarSo(selecao.tokens, token.id);
     }
 
     function criar(): void {
@@ -1454,7 +1570,9 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     function abrir(): void {
         if (expandida) return;
         expandida = true;
+        posicionarBotaoCriarToken();
         posicionarBotaoCriarFicha();
+        posicionarBotaoNovaNota();
         aplicarSelecao(); // (a barra de ações muda de lugar na tela cheia)
         opcoes.aoAbrir();
         bolsa.classList.add("expandida");
@@ -1473,13 +1591,16 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     function fechar(): void {
         if (!expandida) return;
         expandida = false;
+        janelaCriar.hidden = true; // (a janela "Criar token" é da bolsona)
         // (as abas Condições, Status e Contas só existem na bolsa em tela cheia: volta à aba de tokens ou fichas de antes; Contas desde 06/12/2026, pedido do dono)
         if (bolsa.classList.contains("aba-condicoes") || bolsa.classList.contains("aba-status") || bolsa.classList.contains("aba-jogadores")) escolherAba(aba);
         // Na bolsa do canto só há UM item selecionado por vez: de uma seleção múltipla da tela cheia fica o último clicado.
-        for (const s of [selecao.tokens, selecao.fichas]) {
+        for (const s of [selecao.tokens, selecao.fichas, selecao.notas]) {
             if (s.ids.size > 1) s.ids = new Set(s.ancora !== null && s.ids.has(s.ancora) ? [s.ancora] : [[...s.ids][0]]);
         }
+        posicionarBotaoCriarToken();
         posicionarBotaoCriarFicha();
+        posicionarBotaoNovaNota();
         aplicarSelecao();
         bolsa.classList.remove("expandida");
         coluna.classList.remove("bolsa-aberta");
@@ -1528,6 +1649,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         bolsa.classList.remove("aba-fichas", "aba-tokens", ...CLASSES_DAS_ABAS_EXTRAS);
         bolsa.classList.add(`aba-${qual}`);
         posicionarOrganizar();
+        aplicarSelecao(); // (a barra da seleção é da aba aberta: na aba Notas, a das notas; nas outras extras, nenhuma)
         for (const botao of botoesAba) {
             const ligada = botao.dataset.aba === qual;
             botao.setAttribute("aria-selected", String(ligada));
@@ -1743,7 +1865,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
             opcoes.aoEditar(resultado);
         }
     }
-    botaoCriarToken.addEventListener("click", criarTokenGenerico);
+    botaoCriarToken.addEventListener("click", () => (expandida ? abrirJanelaCriar() : criarTokenGenerico()));
     /**
      * "Gerar um token" (clique direito numa ficha): cria um token com o NOME da ficha (cortado no limite de nome de token), as cores padrão, já guardado na bolsa
      * e ATRIBUÍDO a ela. Uma ficha pode gerar quantos tokens quiser. Avisa onde o token ficou e ABRE o "Editar token" nele (com a ficha já
@@ -1769,6 +1891,10 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     campoBuscaFichas.addEventListener("input", atualizarFichas); // e esta, só as fichas (cada aba tem a sua pesquisa)
     document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape") return;
+        if (!janelaCriar.hidden) {
+            e.stopImmediatePropagation();
+            return fecharJanelaCriar(); // o 1º Esc fecha a janela "Criar token"; a bolsona continua aberta
+        }
         // Com texto na pesquisa, o primeiro Esc só LIMPA a pesquisa; o seguinte fecha a tela cheia.
         const limpouPesquisa = (): boolean => {
             const campo = document.activeElement === campoBusca ? campoBusca : document.activeElement === campoBuscaFichas ? campoBuscaFichas : null;
@@ -1805,8 +1931,25 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     atualizar();
     atualizarFichas();
     mostrarStatusDaMesa();
+    posicionarBotaoNovaNota(); // (a bolsa começa no CANTO: o "+ Criar nota" vai para a linha da pesquisa)
 
     return {
+        // A SELEÇÃO DAS NOTAS (4ª rodada de 09/12/2026): o ui/notas.ts chama estes pelo main.ts.
+        clicarNota: (id, e, abrir) => aoClicarItem(id, e, abrir),
+        menuDaNota(id, x, y) {
+            if (!selecao.notas.ids.has(id) || selecao.notas.ids.size < 2) {
+                selecionarSo(selecao.notas, id); // (o clique direito seleciona a nota, como nos tokens e fichas)
+                return false;
+            }
+            abrirMenuSelecao(x, y);
+            return true;
+        },
+        idsParaArrastarNota: (id) => (selecao.notas.ids.has(id) ? [...selecao.notas.ids] : [id]),
+        notasRedesenhadas: () => aplicarSelecao(),
+        pastas,
+        verPastasDasNotas: () => pastasLigadas.notas,
+        criarGrupo: () => criarGrupoNovo(null),
+        editarGrupo,
         statusMudaram: mostrarStatusDaMesa,
         get aba() {
             return aba;

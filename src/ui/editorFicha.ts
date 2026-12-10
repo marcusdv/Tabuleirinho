@@ -567,6 +567,19 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         icone.append(forma);
         return icone;
     }
+    /**
+     * O ÍCONE DO EFEITO de uma rolagem (2ª rodada de 09/12/2026, pedido do dono): a ESPADA (`{dano}`) ou o CORAÇÃO (`{cura}`), os mesmos desenhos do chat
+     * (o `atacar.svg` e o `cura.svg` dos pings), ao lado da rolagem na lista lateral e na leitura. Sem etiqueta, null (nada aparece). O desenho é uma máscara no CSS.
+     */
+    function iconeDoEfeito(efeito: "cura" | "dano" | null): HTMLElement | null {
+        if (efeito === null) return null;
+        const icone = document.createElement("span");
+        icone.className = `rolagem-efeito efeito-${efeito}`;
+        icone.setAttribute("role", "img");
+        icone.setAttribute("aria-label", efeito === "cura" ? "Cura" : "Dano");
+        icone.title = efeito === "cura" ? "Cura: arrastar o número até um token soma ao HP" : "Dano: arrastar o número até um token tira do HP";
+        return icone;
+    }
     /** Os termos de dado de uma fórmula ("2d6", "d20"): a quantidade (pode faltar) e os lados. Só conta "dN" inteiro: "d200x" ou "ad6" não. */
     const TERMO_DE_DADO = /(?<![\p{L}\p{N}_])(\d*)[dD](\d+)(?![\p{L}\p{N}_])/gu;
     /** A fórmula como peças: o texto de sempre e, em cada termo de dado, o ÍCONE do dado ao lado e o termo na cor do tipo (ex.: `1d20 + 1d6` -> [d20] 1d20 + [d6] 1d6). */
@@ -850,7 +863,8 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
             const r = analise.rolagens[i];
             const item = itemDaLista("rolagem", r.nome, r.erro ?? r.resolvida ?? "", r.erro !== null ? `${r.nome}: ${r.erro}` : `Clique para rolar: ${r.nome} [${r.formula}]`, r.erro !== null, i); // (o nome e o cálculo podem terminar em reticências: a dica traz o nome inteiro)
             if (TEM_D20.test(r.formula)) item.classList.add("d20"); // (cor levemente diferente: testes e ataques de d20 se acham mais rápido no meio dos danos e outros dados)
-            item.querySelector(".nome")?.prepend(...iconesDosDados(r.formula)); // (o ícone de cada tipo de dado da rolagem, na cor dele, antes do nome)
+            const efeito = iconeDoEfeito(r.efeito); // (a espada do {dano} ou o coração da {cura}, logo depois dos dados)
+            item.querySelector(".nome")?.prepend(...iconesDosDados(r.formula), ...(efeito ? [efeito] : [])); // (o ícone de cada tipo de dado da rolagem, na cor dele, antes do nome)
             const principal = dadoPrincipal(r.formula);
             if (principal !== null) item.dataset.lados = String(principal); // (o botão ganha a cor e o fundo do dado)
             itensDaLista.push(item);
@@ -1247,6 +1261,8 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
                 nome.className = "rolagem-previa-nome";
                 nome.textContent = temNome ? linha.slice(ini, corte).trimEnd() : linha.slice(ini, corte); // (sem a fórmula, o espaço entre o nome e o colchete sobraria)
                 botao.append(nome);
+                const efeito = iconeDoEfeito(rolagem.efeito); // (a espada do {dano} ou o coração da {cura}, ao lado do nome)
+                if (efeito) botao.append(efeito);
                 if (!temNome) {
                     const formula = document.createElement("span");
                     formula.className = "rolagem-previa-formula";

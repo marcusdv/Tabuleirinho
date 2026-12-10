@@ -1,7 +1,7 @@
 /* =====================================================================
    INICIATIVA (a 3ª gaveta da pilha da esquerda; ui/iniciativa.ts): a ordem de combate.
    ===================================================================== */
-/* A gaveta da iniciativa tem a LARGURA PADRÃO das outras (`--largura-barra`, em src/css/pilha.css: 184 px desde 09/12/2026), sem regra própria (pedido do dono). */
+/* A gaveta da iniciativa tem a LARGURA PADRÃO das outras (`--largura-barra`, em src/css/pilha.css: 202 px desde 09/12/2026), sem regra própria (pedido do dono). */
 /* LAYOUT COMPACTO (09/12/2026, pedido do dono: "mais compacto, igual à ficha"): menos espaço entre as partes, itens mais justos, a lista um pouco mais alta e os botões numa linha só. */
 #iniciativa .conteudo section {
     margin-bottom: 8px;
@@ -190,15 +190,19 @@
 #iniciativa-anterior .seta {
     --giro: 135deg;
 }
-/* O Próximo é VERDE (09/12/2026, pedido do dono): o mesmo verde do "Iniciar" (abaixo) e do cartão de quem é a vez. */
-#iniciativa-botoes #iniciativa-proxima {
-    background: #1f4a2c;
-    border-color: #66bb6a;
-    color: #b9f6ca;
+/* AS CORES DOS BOTÕES (3ª rodada de 09/12/2026, pedido do dono: "seguir o padrão de cores da ferramenta Desenho e do Apagar tudo"): todos no CINZA dos botões
+   do Desenho; o PRINCIPAL (Próximo, e o Iniciar em edição) com o destaque do botão LIGADO do Desenho (`.botao-largo.ativo`, css/pilha.css); o Limpar no VERMELHO do
+   "Apagar tudo" (a classe `botao-perigo` no index.html). Até aqui o Próximo e o Iniciar eram verdes. (O cartão de quem é a VEZ continua verde.) */
+#iniciativa-botoes #iniciativa-proxima,
+#iniciativa-botoes #iniciativa-editar.principal {
+    background: #454556;
+    border-color: #9a9aab;
+    color: #ffffff;
     font-weight: 600;
 }
-#iniciativa-botoes #iniciativa-proxima:hover:not(:disabled) {
-    background: #28603a;
+#iniciativa-botoes #iniciativa-proxima:hover:not(:disabled),
+#iniciativa-botoes #iniciativa-editar.principal:hover {
+    background: #50506a;
 }
 /* (O resultado de uma rolagem do chat arrastado por cima da caixa liga a classe `soltando` no #iniciativa, mas ela NÃO desenha borda nenhuma: a borda tracejada foi tirada a pedido do dono, 24/11/2026.) */
 #menu-iniciativa {
@@ -258,21 +262,10 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* As cores dos botões da caixa da iniciativa (pedido do dono): "Confirmar" VERDE e "Limpar" VERMELHO. */
+/* (O "Limpar" é vermelho pela classe `botao-perigo`, a mesma do "Apagar tudo" do Desenho: css/pilha.css. As cores do Iniciar estão junto das do Próximo, acima.) */
+/* EM EDIÇÃO o INICIAR vai para a DIREITA (3ª rodada de 09/12/2026, pedido do dono): "+ | Limpar | Iniciar". Fora da edição o Editar continua à esquerda. */
 #iniciativa-botoes #iniciativa-editar.principal {
-    background: #1f4a2c;
-    border-color: #66bb6a;
-    color: #b9f6ca;
-}
-#iniciativa-botoes #iniciativa-editar.principal:hover {
-    background: #28603a;
-}
-#iniciativa-botoes #iniciativa-limpar {
-    border-color: #a84a4a;
-    color: #ff9a9a;
-}
-#iniciativa-botoes #iniciativa-limpar:hover {
-    background: #4a2a2a;
+    order: 1;
 }
 /* Os ícones das CONDIÇÕES de cada personagem, entre o nome e o valor (pequenos; até caberem: o resto é cortado). */
 .iniciativa-condicoes {

@@ -22,22 +22,15 @@
 #nota-janela [hidden] {
     display: none;
 }
+/* A linha de ações das notas: só na BOLSONA (na bolsinha o "+ Criar nota" vai para a linha da pesquisa e esta linha fica vazia; ui/bolsa.ts). */
 .notas-topo {
     flex: none;
     display: flex;
     align-items: center;
-    gap: 8px; /* (o tipo à esquerda e o "+ Nova nota" à direita, numa linha só; o seletor encolhe se faltar lugar) */
-}
-.notas-topo .notas-rotulo {
-    min-width: 0;
-}
-.notas-topo .notas-rotulo select {
-    min-width: 0;
-    max-width: 100%;
+    gap: 8px;
 }
 #notas-criar {
     flex: none;
-    margin-left: auto;
     white-space: nowrap;
 }
 .notas-rotulo {
@@ -213,7 +206,7 @@
     background: var(--cor-nota);
 }
 #notas-vazio {
-    margin: 4px 0 0;
+    margin: 0; /* (era 4 px em cima: o aviso fica na mesma altura do "nenhuma ficha"; 3ª rodada de 09/12/2026) */
     font-size: 12px;
     color: #9a9aa8;
     line-height: 1.5;
@@ -766,4 +759,84 @@
     max-width: 108px;
     padding: 2px 4px;
     font-size: 11.5px;
+}
+
+/* ---------- BUSCA, GRUPOS E PASTAS DAS NOTAS (09/12/2026, pedido do dono: "o mesmo método de layout de tokens e fichas") ---------- */
+/* A LINHA DE FILTROS: os chips dos grupos (bolsona) ou o "Grupos ▾" (bolsinha) e o "+ Grupo" do mestre; o visual dos chips é o `.bolsa-chip` (bolsaAbas.css). */
+#notas-organizar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+/* A ORDEM das notas: o mesmo visual do "Ordenar" dos tokens e das fichas (#bolsa-ordem, bolsaAbas.css). (`#notas #notas-ordem` vence o `#notas select` daqui.) */
+#notas #notas-ordem {
+    flex: none;
+    max-width: 130px;
+    height: 22px;
+    padding: 0 4px;
+    font: inherit;
+    font-size: 11px;
+    color: #c9c9d4;
+    background: #2f2f3a;
+    border: 1px solid #4a4a58;
+    border-radius: 6px;
+}
+#notas-grupos-chips {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+#notas-grupos-chips::-webkit-scrollbar {
+    display: none;
+}
+#notas-filtro-grupos {
+    flex: 1;
+    min-width: 0;
+    justify-content: space-between;
+}
+/* Na BOLSONA, a barra das PASTAS de notas fica logo acima dos filtros (ui/bolsa.ts a põe ali), com o espaço da lista de notas. */
+#notas-tela-lista > .bolsa-pastas-barra {
+    margin: 0;
+}
+/* Os LADRILHOS DE PASTA na lista de notas da BOLSINHA: como a lista é de cartões largos (uma coluna), o ladrilho vira uma LINHA do tamanho de um cartão: o 📁 à
+   esquerda, o nome e quantos itens tem. Dá para soltar notas nele (arrastando o cartão) e o duplo clique abre. (Na BOLSONA as notas são cartões em pé, como as fichas,
+   e o ladrilho é o mesmo das outras abas.) */
+#bolsa:not(.expandida) #notas-lista .bolsa-pasta {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 44px;
+    padding: 6px 12px;
+    border-radius: 8px;
+}
+#bolsa:not(.expandida) #notas-lista .bolsa-pasta-icone {
+    font-size: 26px;
+}
+#bolsa:not(.expandida) #notas-lista .bolsa-pasta-nome {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+}
+/* Os GRUPOS da nota: as mesmas bolinhas dos tokens e das fichas (`.item-grupos`, bolsaAbas.css), na linha de informação do cartão. */
+.nota-item-info .item-grupos {
+    flex: none;
+}
+/* Arrastar um cartão até uma pasta: o cartão não seleciona texto. (O toque continua rolando a lista: no celular a lista precisa rolar com o dedo.) */
+#notas-lista .nota-item {
+    user-select: none;
+}
+/* Na BOLSINHA a linha de filtros das notas fica logo abaixo da linha da pesquisa, na mesma altura da dos tokens e das fichas (3ª rodada de 09/12/2026, pedido do dono). */
+#bolsa:not(.expandida).aba-notas #notas {
+    padding-top: 0;
+}
+/* Na bolsinha a linha de ações das notas fica vazia (o "+ Criar nota" foi para a linha da pesquisa): some de vez, sem ocupar o espaço entre as linhas. (O `:empty`
+   de cima não basta: sobram os espaços em branco do HTML dentro dela.) E a lista VAZIA também some: o aviso "nenhuma nota" fica na altura do "nenhuma ficha". */
+#bolsa:not(.expandida) .notas-topo,
+#notas-lista:empty {
+    display: none;
 }

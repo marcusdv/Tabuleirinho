@@ -2,6 +2,69 @@
 
 Tudo o que foi decidido e feito, **do mais novo para o mais antigo** (o topo VALE MAIS: onde um item diz "VALE MAIS que...", ele corrige os mais velhos). Moveu-se do `CLAUDE.md` em 15/11/2026, sem alterar o texto. Consultar ao mexer na área do item (use `grep -n palavra docs/historico.md`). Os itens A FAZER ficam no `TODO.md`.
 
+- **4ª RODADA DE AJUSTES DE 09/12/2026 (7 pedidos do dono): SELEÇÃO DAS NOTAS, "+ CRIAR" PADRONIZADO, JANELA "CRIAR TOKEN" E PAINEL VISÃO.** (1) **Notas com a seleção
+  dos tokens e fichas:** a seleção mora no ui/bolsa.ts (`selecao.notas`); o ui/notas.ts desenha os cartões (agora com `data-id`) e passa o clique (`aoClicarNota`), o clique
+  direito (`aoMenuDaNota`) e o arrasto até a pasta (`idsParaArrastar`) para a bolsa. Vale tudo o que já valia: o 1º clique seleciona e o 2º abre (antes um clique abria);
+  na bolsona, Ctrl soma, Shift pega uma faixa, o retângulo, Ctrl+A, Delete, a barra e o menu da seleção. A estrela some com notas (nota não tem favorito) e o "Grupos ▾"
+  é só do mestre; excluir várias usa a mesma confirmação dos tokens e fichas (`excluirVariosComConfirmacao`) e só apaga as que a pessoa pode (`podeGerenciarNota`); os grupos
+  vão nota a nota pelo `aoSalvar` (o servidor confere). O "+ Nova nota" virou **"+ Criar nota"**, como o "+ Criar ficha". (2) O **"Resetar visão"** estava colado no título
+  "Jogadores": a regra `#visao .botao-largo { margin: 0 }` vencia a do espaço entre as linhas; o seletor do espaço ganhou o `.conteudo`. (3) O **"?" das dicas** foi para o
+  CABEÇALHO do painel Visão, à esquerda da seta, no mesmo quadrado dela; o clique não recolhe o painel e, com o painel recolhido, o abre já com as dicas. (4) O **⤢ da aba
+  "Bolsa"** foi para o canto superior direito da aba. (5) **Luzes:** o campo de metros mostra SEMPRE o alcance escolhido (também o de uma luz pronta) e ganhou **− e +**
+  nas pontas, de 1,5 m (uma casa; as luzes prontas são múltiplos de 1,5). No painel Visão o − e o + já escolhem; nos menus do foco e do token só mudam o campo e o "Ok"
+  confirma (escolher fecha o menu) (`aplicarNoMaisEMenos`). As setinhas do navegador no campo saíram. (6) **Abrir o grupo "Área visível"** pelo título liga o Pintar no
+  modo Livre (interpretação: o Livre é posto toda vez que o grupo abre pelo título; abrir pela ferramenta não muda nada). (7) **"Criar token" virou JANELA FLUTUANTE:** a
+  coluna recolhível (`#bolsa-criar-alternar`, `criar-oculto`, `CHAVE_CRIAR_TOKEN_OCULTO`) saiu; na bolsona o "+ Criar token" fica na linha de ações da aba
+  (`#bolsa-tokens-botoes`), no mesmo lugar e tamanho do "+ Criar ficha" e do "+ Criar nota", e abre `#bolsa-criar-janela` (fecha no ✕, no Esc, num clique fora e depois de
+  criar, com o token novo selecionado). A lista de tokens usa a largura toda e fica nas MESMAS alturas da aba Fichas (botão 111, pastas 157, filtros 203, lista 235 px).
+  A janela fica na camada 49 (acima da bolsona, abaixo do editor de recorte, 50). Na bolsinha o "+ Criar token" continua criando um token e abrindo o "Editar token"
+  (interpretação). (8) **Luzes conferidas com a tabela do PHB 2024** que o dono trouxe (vela, lamparina, tocha, lanterna coberta, lanterna direcional): os TOTAIS já batiam
+  (o jogo usa plena + penumbra: tocha 6 + 6 = 12 m). Mostrar "6 m + 6 m" no botão foi testado e o dono preferiu ficar SÓ COM O TOTAL; ficaram só as dicas novas: a
+  lanterna coberta cita o capuz baixado (1,5 m de penumbra, pelo campo de metros) e a direcional diz que o cone vira círculo (o jogo não tem luz em cone nem penumbra
+  separada). Braseiro e fogueira (sem regra no livro) ficaram.
+  `tsc` OK; conferido com capturas e roteiros no Vite de teste (porta 5174); e2e atualizados (`notas` 11a-11f e o abrir com dois cliques,
+  `bolsona-padrao` 1a-1d e 2, `bolsa-expandida` 1c-1e e a janela antes de cada criação, `bolsa-abas` 6a/6b) mas NÃO rodados.
+- **3ª RODADA DE AJUSTES DE 09/12/2026 (14 pedidos do dono): INICIATIVA, VISÃO, LUZES DE CENÁRIO, FOG, DADOS, PRÉVIAS, ATALHO DA BOLSONA E NOTAS.** (1) **Iniciativa:**
+  as cores do Desenho: botões cinza; o Próximo e o Iniciar com o destaque do botão LIGADO (`#454556`/`#9a9aab`, eram verdes; interpretação de "seguir o padrão de cores do
+  Desenho"); o Limpar com a classe `botao-perigo` (o vermelho do Apagar tudo) e só clicável com algo na lista. (2) Em edição o **Iniciar vai para a DIREITA** (`order: 1` com
+  `.principal`): "+ | Limpar | Iniciar". (3)+(11) **Visão mais espaçada:** cada grupo ganhou uma linha fina em cima e 14 px de respiro; as linhas de dentro, 10 px (eram 8). Os
+  botões **Desfazer/Refazer saíram** (Ctrl+Z/Ctrl+Y continuam; `marcarDesfazer` saiu). (4) **Luzes de CENÁRIO:** `LUZES_DO_AMBIENTE` (config.ts): Vela 3 m, Braseiro 9 m,
+  Tocha 12 m, Lamparina 13,5 m, Lanterna coberta 18 m, Fogueira 24 m (braseiro e fogueira não têm alcance no livro: valores da mesa). Usada no painel Visão, no menu do foco e
+  no "Foco de luz" do botão direito do mapa; a do TOKEN (`LUZES_DO_TOKEN`) não mudou. (11) Cada botão de luz mostra o NOME em cima e o ALCANCE embaixo (`.luz-nome`/`.luz-alcance`).
+  (5) **Limpar só com algo para limpar:** os seis Limpar da Visão (`atualizarLimpar`, chamado sempre que a camada das paredes ou a dos focos se redesenha: main.ts embrulha o
+  `atualizar` das duas; e ao pintar a área) e o Limpar da iniciativa (o "Limpar áreas" e o "Apagar tudo" já eram assim). (6) O **tamanho da coluna** (em casas) só aparece com a
+  ferramenta Coluna ligada (`#visao-linha-coluna`). (7) **Fog:** Resetar e Remover foram para o FIM do painel; o "Ativar fog" ficou no topo (é o que se procura com o fog
+  desligado; interpretação). (8) **Dados:** Quantidade e Modificador cada um numa linha, com o número (digitável) em cima e um DESLIZANTE com − e + nas pontas; as posições
+  são `ESCALA_QUANTIDADE_DADOS` (1 a 10, 20, 30, 40) e `ESCALA_MODIFICADOR_DADOS` (−40 a 40, de 1 em 1 entre −10 e 10); o − e o + andam de 1 em 1. (9) **Prévia na Área
+  visível**, com o mesmo desenho da do Fog (`ui/previaPincel.ts`, tirado do painelFog.ts; ciano pinta, vermelho apaga), e as TRÊS prévias (Fog, Área, Área visível) com o
+  mesmo tamanho, `--lado-previa: 132px` (pilha.css). (10) **⤢ na aba "Bolsa"** da coluna da direita: um clique nele abre a bolsona. (12) **Nota nova sem o seletor de tipo:**
+  nasce com o 1º tipo permitido e abre na edição, onde se escolhe o tipo (`#notas-novo-tipo` saiu). (13) **Filtros das notas na bolsinha:** o funil aparece na aba Notas
+  (esconde a pesquisa e os filtros), o "+ Nova nota" vai para a linha da pesquisa como o "+ Criar ficha" (`posicionarBotaoNovaNota`, ui/bolsa.ts) e entrou a ORDEM
+  (`#notas-ordem`: mais/menos recentes, por grupo, nome, tipo; `CHAVE_ORDEM_NOTAS`). Sem favoritos nas notas (precisaria guardar no servidor, por usuário). (14) **Bolsona
+  padronizada:** tokens, fichas e notas na MESMA grade (colunas de no mínimo 130 px, 12 px de espaço) e a MESMA altura de cartão, `--altura-cartao-bolsona: 160px`
+  (bolsonaPadrao.css; antes: token 133 × 182, ficha 137 × 142, nota 257 × 64); o disco do token de 112 para 92 px; a nota virou cartão em pé (título em até 3 linhas, o menu
+  "quem pode ler" no pé). Nas Notas o botão, a barra das pastas, os filtros e a lista ficam nas MESMAS alturas da aba Fichas (bolsona: 111/157/203/237 px; bolsinha: os filtros
+  e o aviso de vazio na altura dos das fichas). `tsc` OK; conferido com capturas e medidas num Vite de teste (porta 5174); e2e atualizados (`notas`, `bolsona-padrao`,
+  `iniciativa` 2e, `dados` 5h/5i) mas NÃO rodados.
+- **NOTAS COM BUSCA, GRUPOS E PASTAS; SETA DA FICHA; SÍMBOLO DE DANO/CURA; CORES NO CARTÃO; LIMPAR EM VERMELHO; DADOS RÁPIDOS COM A FORMA DO DADO; LISTA DE LUZES;
+  PILHA 10% MAIS LARGA (09/12/2026, pedidos do dono).** (1) **Seta da ficha:** com o painel lateral oculto, a divisória (a seta) fica semitransparente (`opacity: 0.55`,
+  era 0) no meio da caixa de texto; o mouse por cima a acende; clicar abre o painel. (2) **Dano/cura na ficha:** a rolagem com `{dano}` ou `{cura}` mostra a espadinha
+  (vermelha) ou o coração (verde) ao lado do nome, na lista lateral e nos botões da leitura (`iconeDoEfeito`, ui/editorFicha.ts; os SVGs dos pings). (3) **Cartão
+  `(Nome)"""texto"""`:** na leitura da ficha e no chat, título, negrito e itálico ganham cores tiradas da cor do cartão (`color-mix`); o texto comum não muda (escolha do
+  dono: "Cor por formatação"). (4) **Vermelho:** classe nova `.botao-perigo` (pilha.css) em Apagar tudo (desenho), Limpar área, Resetar/Remover do Fog e todos os
+  Limpar/Resetar da Visão (interpretação: "limpar área, apagar tudo e resetar visão" incluem os vizinhos do mesmo tipo). (5) **Dados rápidos:** o botão tem a forma do dado
+  do chat (`formaDoDado`, ui/formaDado.ts), com o nome por cima. (6) **Luzes:** `LUZES_DO_TOKEN` (config.ts) virou a lista do PHB 2024 com nome e dica (Vela 3 m, Lâmina
+  Flamejante 6 m, Tocha/Luz 12 m, Lamparina 13,5 m, Lanterna coberta 18 m, Lanterna direcional/Luz do Dia 36 m: a soma da luz plena e da penumbra); o clique direito usa
+  a mesma lista, e o painel Visão trocou o "− / +" da luz por ela (escolher uma liga a ferramenta Luz). `ESCALA_DA_LUZ_DO_MAPA` saiu. (7) **Pilha:** `--largura-barra` de
+  184 para 202 px. (8) **Notas: busca, grupos e pastas** ("o mesmo padrão de tokens e fichas"): a PESQUISA (#bolsa-notas-busca, na barra de cima da bolsa, só na aba
+  Notas) procura no nome, no título e no TEXTO; os GRUPOS são os mesmos da mesa (chips na bolsona, "Grupos ▾" na bolsinha, "Sem grupo", regra OU), e só o MESTRE põe uma
+  nota num grupo ("Grupos…" no clique direito; o servidor recusa dos outros); as PASTAS (`Pasta.tipo` aceita "notas") usam a barra, os ladrilhos e o arrastar de
+  ui/pastas.ts (a instância da bolsa; lembrado em `CHAVE_PASTAS_NOTAS`); pesquisando, a barra some e aparecem as notas de todas as pastas. Permissões (escolha do dono:
+  "Igual a tokens e fichas"): a liberação do grupo e da pasta SOMA-SE ao acesso da nota (`nivelPorGruposEPastas` em permissoes.ts, `QuemNaNota.extra`, `nota.nivelExtra`
+  para o jogador; ver docs/permissoes.md). Servidor (servidor/notas.ts): `moverNotasParaPasta`, `notasSobemDaPasta` (apagar a pasta sobe as notas), `tirarGrupoDasNotas`,
+  `refazerVisaoDasNotas` (liberar uma pasta ou um grupo reenvia as notas). Nota antiga sem os campos = raiz e sem grupos. `tsc` OK (navegador e servidor), `npm run build`
+  OK, `test:unidade` OK (170, com 4 novos em notas.test.ts); e2e `notas` atualizado (o menu tem 6 botões para o mestre) mas NÃO rodado; sem conferência visual (o Vite
+  estava desligado).
 - **PAINEL VISÃO NO PADRÃO DOS OUTROS, ESPAÇO ENTRE AS LINHAS, LIMPAR PORTAS E JANELAS (09/12/2026, pedidos do dono).** (1) **Padrão:** os grupos (Área visível,
   Paredes e colunas, Luzes) perderam a moldura e o preenchimento próprios e seguem o Fog e o Desenho: o título pequeno em maiúsculas (.conteudo h2) e as linhas embaixo;
   o espaço entre as partes é o `gap` de 16 px do .conteudo (o `gap: 12px` próprio saiu). Continuam abrindo e fechando (sanfona de 08/12); a SETA virou a `.seta`

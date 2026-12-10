@@ -185,7 +185,7 @@ import { criarRodaPing } from "./ui/rodaPing";
 import { criarAtalhos } from "./ui/atalhos";
 import { criarTokens } from "./tabuleiro/tokens";
 import { criarBalaoToken } from "./ui/balaoToken";
-import { criarBolsa } from "./ui/bolsa";
+import { criarBolsa, type Bolsa } from "./ui/bolsa";
 import { criarBolsaMapas } from "./ui/bolsaMapas";
 import { definirBiblioteca, definirGradeDaMesa, definirMapa, definirMapaAtual } from "./estado";
 import type { Desenho, NovoDesenho } from "./estado";
@@ -223,10 +223,10 @@ import { cabecalhoDaSessao, lerSessao, modoOnline, type Sessao } from "./sessao"
 import { entrarNaMesa, validarSessao } from "./ui/login";
 import { criarChat } from "./ui/chat";
 import { criarLateral } from "./ui/lateral";
-import { criarNotas } from "./ui/notas";
+import { criarNotas, type OpcoesNotas } from "./ui/notas";
 import { criarCelular } from "./ui/celular";
 import { criarAcessoRapido } from "./ui/acessoRapido";
-import { mudarNota, novaNota, type Nota } from "./notas";
+import { mudarNota, novaNota, podeEditarNota, podeGerenciarNota, type Nota } from "./notas";
 import { criarAviso } from "./ui/aviso";
 import { criarModalAcao } from "./ui/modalAcao";
 import { criarModalAcoes } from "./ui/modalAcoes";
@@ -493,7 +493,9 @@ async function iniciar(): Promise<void> {
     const imagensLocaisDeNotas = new Map<string, string>(); // MODO LOCAL: as imagens enviadas às notas de imagem (id -> endereço `blob:` desta aba)
     let proximaNotaLocal = 1;
     const quemNasNotas = () => ({ usuario: meuUsuario ?? "local", mestre: estado.mestre });
-    const notas = criarNotas({
+    // A BOLSA é criada mais abaixo, mas as notas usam as PASTAS e a janela de GRUPOS dela (09/12/2026): até ela existir, as notas ficam sem pastas.
+    let bolsaPronta: Bolsa | null = null;
+    const opcoesDasNotas: OpcoesNotas = {
         quem: quemNasNotas,
         jogadores: () => jogadores.jogadoresConhecidos(), // (chamado só ao editar: o painel de jogadores já existe nessa hora)
         aoCriar(tipo) {
@@ -517,6 +519,7 @@ async function iniciar(): Promise<void> {
                     ...(mudancas.pessoas !== undefined && { pessoas: mudancas.pessoas }), // (faltava: online, os jogadores marcados um a um não eram salvos; consertado em 06/12/2026)
                     ...(mudancas.desenho !== undefined && { desenho: mudancas.desenho }),
                     ...(mudancas.imagem !== undefined && { imagem: mudancas.imagem }), // (a NOTA DE IMAGEM, 08/12/2026: só o mestre; o servidor confere)
+                    ...(mudancas.grupos !== undefined && { grupos: mudancas.grupos }), // (os GRUPOS da nota, 09/12/2026: só o mestre; o servidor confere)
                 });
             const atual = notasLocais.find((n) => n.id === id);
             if (!atual) return;
@@ -557,7 +560,23 @@ async function iniciar(): Promise<void> {
         },
         // (uma <img> não manda cabeçalhos: a sessão vai no endereço, como no WebSocket)
         enderecoDaImagemEnviada: (id) => imagensLocaisDeNotas.get(id) ?? `/notas-imagens/${id}?token=${encodeURIComponent(lerSessao()?.token ?? "")}`,
-    });
+        // BUSCA, GRUPOS E PASTAS das notas (09/12/2026): as pastas e a janela de grupos são as da BOLSA.
+        pastas: () => bolsaPronta?.pastas ?? null,
+        verPastas: () => bolsaPronta?.verPastasDasNotas() ?? false,
+        aoCriarGrupo: () => bolsaPronta?.criarGrupo(),
+        aoEditarGrupo: (grupo) => bolsaPronta?.editarGrupo(grupo),
+        // A SELEÇÃO das notas é a da BOLSA (4ª rodada de 09/12/2026): o 1º clique seleciona, o 2º abre; Ctrl/Shift, retângulo, Ctrl+A, Delete e a barra, como nos tokens e fichas.
+        aoClicarNota: (id, e, abrir) => (bolsaPronta ? bolsaPronta.clicarNota(id, e, abrir) : abrir()),
+        aoMenuDaNota: (id, x, y) => bolsaPronta?.menuDaNota(id, x, y) ?? false,
+        idsParaArrastar: (id) => bolsaPronta?.idsParaArrastarNota(id) ?? [id],
+        aoRedesenharLista: () => bolsaPronta?.notasRedesenhadas(),
+    };
+    const notas = criarNotas(opcoesDasNotas);
+    /** MODO LOCAL (sem servidor): troca uma nota na lista local e avisa o painel (mudanças de PASTA e de GRUPO, 09/12/2026). */
+    const receberNotaLocal = (nota: Nota): void => {
+        notasLocais = notasLocais.map((n) => (n.id === nota.id ? nota : n));
+        notas.receber(nota);
+    };
     // O chat (coluna da direita). Local: enviar guarda a mensagem no estado e refaz a lista. Online: o servidor cria e avisa.
     const chat = criarChat({
         visivel: () => lateral.chatVisivel(),
@@ -1372,12 +1391,12 @@ async function iniciar(): Promise<void> {
      * (que limita as mensagens por segundo): os pedidos saem em fila, um a cada 50 ms (20 por segundo), para nenhum ser ignorado.
      */
     async function excluirVariosComConfirmacao(
-        tipo: "tokens" | "fichas",
+        tipo: "tokens" | "fichas" | "notas",
         nomes: string[],
         excluirUm: (i: number) => void,
         semConfirmar = false,
     ): Promise<void> {
-        const arquivos = rede?.ativa ? "Os arquivos deles no servidor também serão apagados.\n" : "";
+        const arquivos = rede?.ativa && tipo !== "notas" ? "Os arquivos deles no servidor também serão apagados.\n" : "";
         const confirmou =
             semConfirmar ||
             (await confirmacao.perguntar({
@@ -1410,6 +1429,8 @@ async function iniciar(): Promise<void> {
         } else {
             const mudados = excluirGrupo(grupo.id);
             if (mudados?.status) for (const token of estado.tokens) tokens.redesenhar(token); // (um status valia para esse grupo: as barras mudam)
+            // (as NOTAS também perdem a marca do grupo; online quem faz isso é o servidor, que manda as notas mudadas)
+            for (const nota of notasLocais.filter((n) => n.grupos.includes(grupo.id))) receberNotaLocal({ ...nota, grupos: nota.grupos.filter((g) => g !== grupo.id) });
             bolsa.atualizarGrupos();
             bolsa.statusMudaram();
         }
@@ -1686,14 +1707,38 @@ async function iniciar(): Promise<void> {
                     if (!sim) return;
                     if (rede?.ativa) return void rede.enviar({ tipo: "excluir_pasta", id: pasta.id });
                     excluirPasta(pasta.id);
+                    // (as NOTAS de dentro sobem para a pasta de cima, como os tokens e as fichas; online quem faz isso é o servidor)
+                    for (const nota of notasLocais.filter((n) => n.pasta === pasta.id)) receberNotaLocal({ ...nota, pasta: pasta.pai });
                     atualizarListasDaBolsa();
                 }),
         confirmar: (pergunta) => confirmacao.perguntar(pergunta),
         aoMoverParaPasta: (tipo, ids, pasta) => {
             if (rede?.ativa) return void rede.enviar({ tipo: "mover_para_pasta", item: tipo, ids, pasta });
+            if (tipo === "notas") {
+                // (modo local: as notas moram em `notasLocais`; só as que esta pessoa pode editar mudam, como no servidor)
+                for (const nota of notasLocais.filter((n) => ids.includes(n.id) && podeEditarNota(n, quemNasNotas()))) receberNotaLocal({ ...nota, pasta });
+                return atualizarListasDaBolsa();
+            }
             moverParaPasta(tipo, ids, pasta);
             atualizarListasDaBolsa();
         },
+        // As NOTAS para as pastas de notas (09/12/2026): contar o que há em cada pasta e saber se uma nota muda de pasta.
+        notas: () => notas.todas(),
+        // VÁRIAS NOTAS de uma vez pela seleção (4ª rodada de 09/12/2026): excluir (uma confirmação; só as que a pessoa pode excluir) e mudar os grupos (só o mestre).
+        aoExcluirNotas: (ids) => {
+            const podem = notas.todas().filter((n) => ids.includes(n.id) && podeGerenciarNota(n, quemNasNotas()));
+            if (podem.length === 0) return aviso.mostrar("Você não pode excluir estas notas.", { duracaoMs: TEMPO_AVISO_MAPA_MS });
+            if (podem.length < ids.length) aviso.mostrar(`${ids.length - podem.length} das notas selecionadas não são suas e ficam.`, { duracaoMs: TEMPO_AVISO_MAPA_MS });
+            void excluirVariosComConfirmacao(
+                "notas",
+                podem.map((n) => n.nome || n.titulo || "(sem título)"),
+                (i) => opcoesDasNotas.aoExcluir(podem[i].id),
+            );
+        },
+        aoAgruparNotas: (alteracoes) => {
+            for (const a of alteracoes) opcoesDasNotas.aoSalvar(a.id, { grupos: a.grupos });
+        },
+        aoMudarListaDeNotas: () => notas.atualizarLista(),
         // "Tirar"/"Botar" da caixa "Tokens da ficha": online o servidor confere a regra da ficha única; no modo local vale na hora.
         aoLigarFicha: (token, idFicha) => {
             if (rede?.ativa) {
@@ -1799,9 +1844,14 @@ async function iniciar(): Promise<void> {
         },
         aoExcluirFicha: (ficha) => void excluirFichaComConfirmacao(ficha),
     });
+    bolsaPronta = bolsa; // (as notas passam a ter as PASTAS e os GRUPOS da bolsa)
+    notas.atualizarLista();
 
     // DUPLO CLIQUE na aba "Bolsa" da coluna da direita ABRE a bolsa em tela cheia (o primeiro clique já trocou para a aba; o segundo abre).
     document.getElementById("lateral-aba-bolsa")?.addEventListener("dblclick", () => bolsa.abrir());
+    // O ⤢ dentro da aba "Bolsa" (3ª rodada de 09/12/2026, pedido do dono): UM clique nele abre a tela cheia. O clique continua até a aba (que passa para a Bolsa) e a
+    // bolsona abre logo depois, quando a troca de aba já terminou.
+    document.getElementById("lateral-abrir-bolsona")?.addEventListener("click", () => setTimeout(() => bolsa.abrir(), 0));
 
     // A aba MAPAS da bolsa (a biblioteca de mapas do servidor; só o MESTRE envia, troca e apaga). Sem servidor (modo local) ela só explica. Quem barra de verdade é o servidor: aqui só se decide o que mostrar.
     // A aba "Jogadores" e a janela "Compartilhar" (só do mestre): os pedidos vão ao servidor, que confere o papel de novo e devolve o documento de permissões.
@@ -1839,6 +1889,7 @@ async function iniciar(): Promise<void> {
     const atualizarListasDaBolsa = (): void => {
         bolsa.atualizar();
         bolsa.atualizarFichas();
+        notas.atualizarLista(); // (as pastas de NOTAS também, desde 09/12/2026)
     };
     let listaDeJogadores: Jogador[] = []; // (a última lista que o servidor mandou: o mestre sabe o mapa de cada um)
     const bolsaMapas = criarBolsaMapas({
@@ -2149,14 +2200,12 @@ async function iniciar(): Promise<void> {
         const { paredes: p, colunas: c, area } = estado.paredesDoMapa;
         return { mapa: mapaDaVisao(), paredes: p.map((x) => ({ ...x })), colunas: c.map((x) => ({ ...x })), area: area && temAlgoPintado(area) ? mascaraParaTexto(area) : null };
     };
-    const atualizarBotoesDesfazer = (): void => painelVisao.marcarDesfazer(passosDesfazer.length > 0, passosRefazer.length > 0);
     /** Guarda como está agora (chamado ANTES de cada mudança). */
     function guardarPassoDaVisao(): void {
         if (passosDesfazer.length > 0 && passosDesfazer[passosDesfazer.length - 1].mapa !== mapaDaVisao()) passosDesfazer.length = 0; // (trocou de mapa: as cópias do outro não valem)
         passosDesfazer.push(copiaDaVisao());
         if (passosDesfazer.length > PASSOS_DESFAZER_VISAO) passosDesfazer.shift();
         passosRefazer.length = 0;
-        atualizarBotoesDesfazer();
     }
     /** Põe a cópia em vigor: online, pede ao servidor; no modo local, troca aqui mesmo. Devolve false se não deu (área grande demais). */
     function aplicarCopiaDaVisao(c: CopiaDaVisao): boolean {
@@ -2177,23 +2226,21 @@ async function iniciar(): Promise<void> {
         if (!copia) return;
         if (copia.mapa !== mapaDaVisao()) {
             passosDesfazer.length = 0; // (as cópias eram de outro mapa)
-            return atualizarBotoesDesfazer();
+            return;
         }
         const agora = copiaDaVisao();
         if (aplicarCopiaDaVisao(copia)) passosRefazer.push(agora);
         else passosDesfazer.push(copia);
-        atualizarBotoesDesfazer();
     }
     function refazerVisao(): void {
         const copia = passosRefazer.pop();
         if (!copia || copia.mapa !== mapaDaVisao()) {
             passosRefazer.length = 0;
-            return atualizarBotoesDesfazer();
+            return;
         }
         const agora = copiaDaVisao();
         if (aplicarCopiaDaVisao(copia)) passosDesfazer.push(agora);
         else passosRefazer.push(copia);
-        atualizarBotoesDesfazer();
     }
 
     const paredes = criarParedesDoTabuleiro(camera, {
@@ -2218,6 +2265,7 @@ async function iniciar(): Promise<void> {
             paredes.atualizar();
         },
         aoPintarArea: (tracos) => {
+            painelVisao.atualizarLimpar(); // (o "Limpar área" acende ou apaga na hora; o painel já existe quando alguém pinta)
             if (rede?.ativa) rede.enviar({ tipo: "area_pintar", tracos }); // (aqui já foi pintado na hora)
         },
         antesDeMudar: guardarPassoDaVisao,
@@ -2275,8 +2323,6 @@ async function iniciar(): Promise<void> {
                     estado.focosDeLuz = [];
                     focos.atualizar();
                 }),
-        aoDesfazer: desfazerVisao,
-        aoRefazer: refazerVisao,
         // LIMPAR por tipo (09/12/2026, pedido do dono: faltavam "Limpar portas" e "Limpar janelas"): cada botão apaga só o seu grupo (`paredeDoGrupo`, src/visao.ts).
         aoLimparParedes: (grupo) => {
             const nome = { paredes: "paredes", portas: "portas", janelas: "janelas" }[grupo];
@@ -2311,6 +2357,15 @@ async function iniciar(): Promise<void> {
                     if (sim && rede?.ativa) rede.enviar({ tipo: "visao_resetar" });
                 }),
     });
+    // Os LIMPAR do painel Visão só ficam clicáveis com algo para limpar (3ª rodada de 09/12/2026, pedido do dono): toda vez que a camada das paredes ou a dos focos
+    // se redesenha (o servidor mandou, ou o modo local mudou), o painel confere de novo. (Embrulha o `atualizar` das duas camadas: assim nenhum caminho fica de fora.)
+    for (const camada of [paredes, focos]) {
+        const desenharCamada = camada.atualizar;
+        camada.atualizar = () => {
+            desenharCamada();
+            painelVisao.atualizarLimpar();
+        };
+    }
     // Abrir a barra Visão mostra as paredes e a área sobre o mapa; fechá-la as esconde e, se uma ferramenta dela estava ligada, volta a Mover (o cursor normal).
     // Observa o BOTÃO de recolher, que muda no INSTANTE do clique (pedido do dono, 07/12/2026: a caixa só mudava no fim da animação, e o cursor ficava de pincel um tempo).
     // Vale também quando a Visão fecha porque OUTRA barra da pilha abriu.

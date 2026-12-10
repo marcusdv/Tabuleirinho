@@ -272,7 +272,8 @@
 #bolsa:not(.expandida) .ficha.selecionada .disco {
     box-shadow: 0 0 0 1px #9a9aab;
 }
-#bolsa:not(.expandida) .bolsa-doc.selecionada {
+#bolsa:not(.expandida) .bolsa-doc.selecionada,
+#bolsa:not(.expandida) #notas-lista li.selecionada .nota-item {
     outline-width: 1px;
     outline-offset: -1px;
 }

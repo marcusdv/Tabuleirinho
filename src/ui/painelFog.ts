@@ -5,7 +5,8 @@
 
 import { estado } from "../estado";
 import { ESCALA_DO_PINCEL } from "../config";
-import { casasDaForma, contornoDasCasas, type FormaDeFog } from "../fog";
+import type { FormaDeFog } from "../fog";
+import { desenharPreviaDoPincel, textoDaPrevia, type PincelDaPrevia } from "./previaPincel";
 
 export type ModoDoPincel = "cobrir" | "revelar";
 
@@ -47,8 +48,6 @@ export function criarPainelFog(opcoes: OpcoesPainelFog): PainelFog {
     let modoDeRevelar: "livre" | "casa" | "area" = "livre";
     const previa = pegar("fog-previa");
     const previaTexto = pegar("fog-previa-texto");
-    const NS = "http://www.w3.org/2000/svg";
-    const LADO_PREVIA = 112; // o quadradinho da prévia, em px
 
     const formas = [...document.querySelectorAll<HTMLButtonElement>("#fog-formas button")];
     const predefinidos = [...document.querySelectorAll<HTMLButtonElement>("#fog-tamanhos button")];
@@ -78,97 +77,18 @@ export function criarPainelFog(opcoes: OpcoesPainelFog): PainelFog {
     /** Um passo para cima (+1) ou para baixo (−1) NA ESCALA (nos pequenos o passo é fino; nos grandes, grande). */
     const passo = (v: number, direcao: 1 | -1): number => ESCALA[Math.min(ESCALA.length - 1, Math.max(0, indiceDe(v) + direcao))];
     const texto = (v: number): string => String(v).replace(".", ",");
-    /** Redesenha a PRÉVIA: o formato do pincel, na proporção largura × altura (o maior lado ocupa o quadradinho). Por casa vira um retângulo de casas inteiras; em "Área" mostra uma caixa tracejada. */
+    /** Redesenha a PRÉVIA (o desenho é o de ui/previaPincel.ts, o mesmo da Área visível): o formato na proporção largura × altura; por casa, casas inteiras; no Puxar, a caixa tracejada. */
     function desenharPrevia(): void {
-        const larg = larguraAtual;
-        const alt = alturaAtual;
-        const porCasa = modoDeRevelar === "casa";
-        const nx = porCasa ? Math.max(1, Math.round(larg * 2)) : larg * 2;
-        const ny = porCasa ? Math.max(1, Math.round(alt * 2)) : alt * 2;
-        // A GRADE da prévia: cada quadradinho é 1 CASA. A escala mostra o pincel mais 1 casa de folga de cada lado (no mínimo 4 casas no quadradinho).
-        const emArea = modoDeRevelar === "area";
-        const casasVisiveis = Math.max(4, Math.ceil(Math.max(nx, ny)) + 2);
-        const escala = emArea ? 14 : LADO_PREVIA / casasVisiveis;
-        const w = emArea ? 56 : nx * escala;
-        const h = emArea ? 42 : ny * escala;
-        const cx = LADO_PREVIA / 2;
-        const cy = LADO_PREVIA / 2;
-        const cor = atual === "cobrir" ? "#ff7a45" : "#ffd23f";
-        const svg = document.createElementNS(NS, "svg");
-        svg.setAttribute("viewBox", `0 0 ${LADO_PREVIA} ${LADO_PREVIA}`);
-        svg.setAttribute("width", String(LADO_PREVIA));
-        svg.setAttribute("height", String(LADO_PREVIA));
-        // As linhas passam pelas BORDAS do pincel (assim dá para contar as casas dele). Com casas muito pequenas, só uma linha a cada 5.
-        const grade = document.createElementNS(NS, "path");
-        const passo = escala < 4 ? 5 * escala : escala;
-        const ox = cx - w / 2;
-        const oy = cy - h / 2;
-        let tracos = "";
-        for (let x = ox - Math.floor(ox / passo) * passo; x <= LADO_PREVIA; x += passo) tracos += `M${x} 0V${LADO_PREVIA}`;
-        for (let y = oy - Math.floor(oy / passo) * passo; y <= LADO_PREVIA; y += passo) tracos += `M0 ${y}H${LADO_PREVIA}`;
-        grade.setAttribute("d", tracos);
-        grade.setAttribute("stroke", "#ffffff");
-        grade.setAttribute("stroke-opacity", "0.13");
-        grade.setAttribute("stroke-width", "1");
-        svg.appendChild(grade);
-        let figura: SVGElement;
-        let contorno: SVGElement | null = null; // (por casa: o traço é um desenho à parte, só com o contorno de FORA)
-        if (porCasa && formaAtual !== "quadrado") {
-            // Por casa: o círculo e o triângulo são feitos de CASAS inteiras (a mesma conta do pincel e do servidor), com só o contorno externo (sem as linhas entre as casas).
-            figura = document.createElementNS(NS, "path");
-            const ccx = nx % 2 === 1 ? 0.5 : 0; // (lado ímpar: o centro é o meio de uma casa; par: o canto entre casas)
-            const ccy = ny % 2 === 1 ? 0.5 : 0;
-            const fileiras = casasDaForma(formaAtual, ccx, ccy, nx / 2, ny / 2);
-            let d = "";
-            for (const f of fileiras) d += `M${cx + (f.col - ccx) * escala} ${cy + (f.row - ccy) * escala}h${f.largura * escala}v${escala}h${-f.largura * escala}z`;
-            figura.setAttribute("d", d);
-            let traco = "";
-            for (const s of contornoDasCasas(fileiras)) traco += `M${cx + (s.x1 - ccx) * escala} ${cy + (s.y1 - ccy) * escala}L${cx + (s.x2 - ccx) * escala} ${cy + (s.y2 - ccy) * escala}`;
-            contorno = document.createElementNS(NS, "path");
-            contorno.setAttribute("d", traco);
-            contorno.setAttribute("fill", "none");
-            contorno.setAttribute("stroke", cor);
-            contorno.setAttribute("stroke-width", "2");
-            contorno.setAttribute("stroke-linecap", "square"); // (as quinas se encontram sem falha)
-        } else if (formaAtual === "circulo") {
-            figura = document.createElementNS(NS, "ellipse");
-            figura.setAttribute("cx", String(cx));
-            figura.setAttribute("cy", String(cy));
-            figura.setAttribute("rx", String(w / 2));
-            figura.setAttribute("ry", String(h / 2));
-        } else if (formaAtual === "triangulo") {
-            figura = document.createElementNS(NS, "polygon");
-            figura.setAttribute("points", `${cx},${cy - h / 2} ${cx + w / 2},${cy + h / 2} ${cx - w / 2},${cy + h / 2}`);
-        } else {
-            figura = document.createElementNS(NS, "rect");
-            figura.setAttribute("x", String(cx - w / 2));
-            figura.setAttribute("y", String(cy - h / 2));
-            figura.setAttribute("width", String(w));
-            figura.setAttribute("height", String(h));
-        }
-        figura.setAttribute("fill", cor);
-        figura.setAttribute("fill-opacity", "0.25");
-        figura.setAttribute("stroke", contorno ? "none" : cor);
-        figura.setAttribute("stroke-width", "2");
-        svg.appendChild(figura);
-        if (contorno) svg.appendChild(contorno);
-        if (emArea) {
-            // Na Área, a caixa arrastada aparece tracejada em volta do formato.
-            const caixa = document.createElementNS(NS, "rect");
-            caixa.setAttribute("x", String(cx - w / 2));
-            caixa.setAttribute("y", String(cy - h / 2));
-            caixa.setAttribute("width", String(w));
-            caixa.setAttribute("height", String(h));
-            caixa.setAttribute("fill", "none");
-            caixa.setAttribute("stroke", cor);
-            caixa.setAttribute("stroke-width", "1");
-            caixa.setAttribute("stroke-dasharray", "4 3");
-            svg.appendChild(caixa);
-        }
-        previa.replaceChildren(svg);
-        const casas = (v: number): string => String(v).replace(".", ",");
-        // (no Puxar a caixa vem do arrasto no mapa: sem texto de dica embaixo da prévia)
-        previaTexto.textContent = modoDeRevelar === "area" ? "" : `${casas(porCasa ? nx : nx)} × ${casas(porCasa ? ny : ny)} casas`;
+        const pincel: PincelDaPrevia = {
+            largura: larguraAtual * 2, // (as variáveis guardam a METADE do lado)
+            altura: alturaAtual * 2,
+            forma: formaAtual,
+            porCasa: modoDeRevelar === "casa",
+            puxar: modoDeRevelar === "area",
+            cor: atual === "cobrir" ? "#ff7a45" : "#ffd23f",
+        };
+        previa.replaceChildren(desenharPreviaDoPincel(pincel));
+        previaTexto.textContent = textoDaPrevia(pincel);
     }
     /** Põe a largura e a altura (já limitadas) nos campos, nos números e no pincel. */
     function pôrTamanho(largura: number, alto: number): void {
@@ -228,6 +148,9 @@ export function criarPainelFog(opcoes: OpcoesPainelFog): PainelFog {
         ativar.hidden = estado.fog.ativo;
         resetar.hidden = !estado.fog.ativo;
         remover.hidden = !estado.fog.ativo;
+        // (as SEÇÕES também somem: assim não sobra o espaço de uma seção vazia, nem no topo nem no fim)
+        pegar("fog-ativar-secao").hidden = estado.fog.ativo;
+        pegar("fog-estado-secao").hidden = !estado.fog.ativo;
         for (const b of botoes) b.disabled = !estado.fog.ativo;
     }
     atualizar();

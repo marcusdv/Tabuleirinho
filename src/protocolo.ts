@@ -19,7 +19,7 @@ import { idDeUsuarioValido, LIMITE_MAXIMO_POR_JOGADOR, type NivelDeAcesso, type 
 import { limparCondicao, type Condicao } from "./condicoes.ts";
 import { limparDesenho, type Desenho, type NovoDesenho } from "./estado.ts";
 import { limparTraco, MAX_TRACOS_FOG, type TracoDeFog } from "./fog.ts";
-import { eImagemDeNota, eAcessoDeNota, eFonteDeNota, eTamanhoDeFonteDaNota, eTipoDeNota, limparDesenhoDaNota, limparPessoas, type AcessoDaNota, type FonteDaNota, type Nota, type PessoaDaNota, type TipoDeNota, type TracoDaNota } from "./notas.ts";
+import { eImagemDeNota, eAcessoDeNota, eFonteDeNota, eTamanhoDeFonteDaNota, eTipoDeNota, limparDesenhoDaNota, limparGruposDaNota, limparPessoas, type AcessoDaNota, type FonteDaNota, type Nota, type PessoaDaNota, type TipoDeNota, type TracoDaNota } from "./notas.ts";
 import type { AbaFicha, AcaoDaMesa, AcaoNova, Ficha, GradeDaMesa, Grupo, Mensagem, MudancasToken, Pasta, StatusDoToken, StatusNovo, Token, ValorDeStatus } from "./estado.ts";
 
 /** Os tipos de ping: ponto comum, "?" (Sumiu), "X" (Perigo), duas setas (Avançar), escudo (Ajuda) e os outros que estão em `DADOS_DAS_FORMAS_DE_PING` (config.ts). */
@@ -112,7 +112,7 @@ export type PedidoDoCliente =
     | { tipo: "excluir_ficha"; id: number } // apaga a ficha E o arquivo dela
     | { tipo: "mostrar_nota"; id: number } // MOSTRAR AOS JOGADORES (08/12/2026, só o mestre): a nota abre na tela de todos; uma nota PRIVADA passa a "Todos leem"
     | { tipo: "criar_nota"; tipoNota: TipoDeNota } // NOTAS (06/12/2026): o SERVIDOR dá o id, grava `dados/notas/<id>.json` e devolve "nota" (nasce privada, de quem pediu)
-    | { tipo: "editar_nota"; id: number; titulo?: string; nome?: string; tipoNota?: TipoDeNota; fonte?: FonteDaNota; tamanhoFonte?: number; texto?: string; acesso?: AcessoDaNota; pessoas?: PessoaDaNota[]; desenho?: TracoDaNota[]; imagem?: string } // `pessoas`: os jogadores com acesso individual (a lista inteira); o servidor confere a permissão (`mudarNota`, notas.ts)
+    | { tipo: "editar_nota"; id: number; titulo?: string; nome?: string; tipoNota?: TipoDeNota; fonte?: FonteDaNota; tamanhoFonte?: number; texto?: string; acesso?: AcessoDaNota; pessoas?: PessoaDaNota[]; desenho?: TracoDaNota[]; imagem?: string; grupos?: number[] } // `grupos` (09/12/2026): os grupos da nota, só o mestre; `pessoas`: os jogadores com acesso individual (a lista inteira); o servidor confere a permissão (`mudarNota`, notas.ts)
     | { tipo: "excluir_nota"; id: number } // só o dono e o mestre
     | { tipo: "marcar_ficha"; id: number; favorito?: boolean; grupos?: number[] } // estrela e/ou grupos da ficha: NÃO sobe a versão (não é o conteúdo)
     | { tipo: "criar_grupo"; nome: string; cor: number } // o SERVIDOR dá o id e cria o arquivo em dados/grupos/
@@ -124,10 +124,10 @@ export type PedidoDoCliente =
     | { tipo: "apagar_desenhos"; ids: number[] } // apagar desenhos (a borracha, o Ctrl+Z, "Apagar tudo"): o servidor apaga só os que a pessoa pode (o mestre, todos; os outros, os próprios)
     | { tipo: "liberar"; item: TipoDeItem | "grupos" | "pastas"; id: number; usuario: string; nivel: NivelDeAcesso | null } // o MESTRE libera um token, uma ficha ou um GRUPO a um jogador como leitor ou editor (nivel null = tirar a liberação)
     | { tipo: "definir_limites"; tokens: number; fichas: number } // o MESTRE muda os limites por jogador (configuração da mesa)
-    | { tipo: "criar_pasta"; tipoDaPasta: "tokens" | "fichas"; nome: string; pai: number | null } // PASTAS da bolsa: criar uma (o mestre, ou um jogador: vira o dono)
+    | { tipo: "criar_pasta"; tipoDaPasta: "tokens" | "fichas" | "notas"; nome: string; pai: number | null } // PASTAS da bolsa: criar uma (o mestre, ou um jogador: vira o dono); "notas" desde 09/12/2026
     | { tipo: "editar_pasta"; id: number; nome?: string; pai?: number | null } // renomear e/ou pôr dentro de outra pasta (o dono da pasta, um editor dela ou o mestre)
     | { tipo: "excluir_pasta"; id: number } // apagar (o que estava dentro sobe um nível; nada é apagado junto)
-    | { tipo: "mover_para_pasta"; item: "tokens" | "fichas"; ids: number[]; pasta: number | null } // pôr itens numa pasta (arrastar na bolsa); null = raiz
+    | { tipo: "mover_para_pasta"; item: "tokens" | "fichas" | "notas"; ids: number[]; pasta: number | null } // pôr itens numa pasta (arrastar na bolsa); null = raiz
     | { tipo: "fog_ativar"; mapa: string; ativo: boolean; cobrirTudo?: boolean } // o MESTRE liga/desliga o fog de um mapa (ao ligar, `cobrirTudo` o começa todo coberto)
     | { tipo: "fog_pintar"; tracos: TracoDeFog[] } // o MESTRE pinta o fog do mapa em que está (cobre ou revela, com um pincel redondo)
     | { tipo: "fog_preencher"; cobrir: boolean } // o MESTRE cobre ou revela o mapa inteiro
@@ -462,14 +462,14 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
             return Number.isSafeInteger(p.id) && metros !== null ? { tipo: "luz_token", id: p.id as number, metros } : null;
         }
         case "criar_pasta":
-            return (p.tipoDaPasta === "tokens" || p.tipoDaPasta === "fichas") && eTexto(p.nome, 200) && (p.pai === null || eInteiro(p.pai)) ? { tipo: "criar_pasta", tipoDaPasta: p.tipoDaPasta, nome: p.nome, pai: p.pai as number | null } : null;
+            return (p.tipoDaPasta === "tokens" || p.tipoDaPasta === "fichas" || p.tipoDaPasta === "notas") && eTexto(p.nome, 200) && (p.pai === null || eInteiro(p.pai)) ? { tipo: "criar_pasta", tipoDaPasta: p.tipoDaPasta, nome: p.nome, pai: p.pai as number | null } : null;
         case "editar_pasta":
             if (!eInteiro(p.id) || (p.nome !== undefined && !eTexto(p.nome, 200)) || (p.pai !== undefined && p.pai !== null && !eInteiro(p.pai))) return null;
             return { tipo: "editar_pasta", id: p.id, ...(p.nome !== undefined && { nome: p.nome as string }), ...(p.pai !== undefined && { pai: p.pai as number | null }) };
         case "excluir_pasta":
             return eInteiro(p.id) ? { tipo: "excluir_pasta", id: p.id } : null;
         case "mover_para_pasta":
-            return (p.item === "tokens" || p.item === "fichas") && Array.isArray(p.ids) && p.ids.length >= 1 && p.ids.length <= 500 && p.ids.every((x) => eInteiro(x)) && (p.pasta === null || eInteiro(p.pasta))
+            return (p.item === "tokens" || p.item === "fichas" || p.item === "notas") && Array.isArray(p.ids) && p.ids.length >= 1 && p.ids.length <= 500 && p.ids.every((x) => eInteiro(x)) && (p.pasta === null || eInteiro(p.pasta))
                 ? { tipo: "mover_para_pasta", item: p.item, ids: [...new Set(p.ids as number[])], pasta: p.pasta as number | null }
                 : null;
         case "mover_jogadores":
@@ -578,6 +578,8 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
             if (pessoas === null) return null;
             const desenho = p.desenho === undefined ? undefined : limparDesenhoDaNota(p.desenho); // (o DESENHO: traços conferidos um a um, com limites; ver src/notas.ts)
             if (desenho === null) return null;
+            const grupos = p.grupos === undefined ? undefined : limparGruposDaNota(p.grupos); // (os GRUPOS, 09/12/2026: números inteiros, até MAX_GRUPOS)
+            if (grupos === null) return null;
             return eInteiro(p.id) &&
                 (p.titulo === undefined || eTexto(p.titulo, MAX_TITULO_NOTA)) &&
                 (p.nome === undefined || eTexto(p.nome, MAX_NOME_NOTA)) && // (o NOME da nota na lista; 08/12/2026)
@@ -600,6 +602,7 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
                       ...(pessoas !== undefined && { pessoas }),
                       ...(desenho !== undefined && { desenho }),
                       ...(p.imagem !== undefined && { imagem: p.imagem as string }),
+                      ...(grupos !== undefined && { grupos }),
                   }
                 : null;
         }

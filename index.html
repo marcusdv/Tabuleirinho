@@ -129,7 +129,7 @@
                     </section>
 
                     <section>
-                        <button id="desenho-apagar-tudo" class="botao-largo" title="Apagar todas as pinturas do mapa">
+                        <button id="desenho-apagar-tudo" class="botao-largo botao-perigo" title="Apagar todas as pinturas do mapa">
                             Apagar tudo
                         </button>
                     </section>
@@ -171,7 +171,7 @@
                         <input id="area-cor" type="color" value="#42a5f5" aria-label="Escolher outra cor da área" title="Escolher outra cor da área" />
                     </section>
                     <section>
-                        <button id="area-limpar" class="botao-largo" title="Apaga as áreas do mapa (o mestre apaga todas; os outros, só as próprias). Ctrl+Z desfaz.">Limpar áreas</button>
+                        <button id="area-limpar" class="botao-largo botao-perigo" title="Apaga as áreas do mapa (o mestre apaga todas; os outros, só as próprias). Ctrl+Z desfaz.">Limpar áreas</button>
                     </section>
                 </div>
             </aside>
@@ -204,9 +204,9 @@
                     <section id="iniciativa-botoes" class="so-mestre">
                         <!-- O "+" (acrescentar uma criatura) e o "Limpar" SÓ APARECEM em modo de edição. -->
                         <button id="iniciativa-criatura" class="botao-largo" title="Acrescenta uma criatura que não é um token (para quando não há tabuleiro ou token)" aria-label="Acrescentar uma criatura">+</button>
-                        <button id="iniciativa-limpar" class="botao-largo" title="Limpa a iniciativa (a lista, a vez e a rodada)">Limpar</button>
+                        <button id="iniciativa-limpar" class="botao-largo botao-perigo" title="Limpa a iniciativa (a lista, a vez e a rodada)">Limpar</button>
                         <!-- Próximo e Anterior SÓ APARECEM depois de Iniciar (em edição somem). Os nomes eram "Próximo turno", "Retornar" e "Confirmar" até 06/12/2026.
-                             Desde 09/12/2026 (pedido do dono: área menor) os botões ficam numa LINHA SÓ: o Anterior é só a seta (◂), o Próximo (verde) ocupa o resto, e o Editar fica no fim. -->
+                             Desde 09/12/2026 (pedido do dono: área menor) os botões ficam numa LINHA SÓ: o Anterior é só a seta (◂), o Próximo ocupa o resto, e o Editar fica no começo; em edição o Iniciar vai para a direita. Cores: as do Desenho (o Limpar no vermelho do Apagar tudo). -->
                         <button id="iniciativa-anterior" class="botao-largo" title="Anterior: devolve a vez ao personagem anterior (do primeiro da lista, volta ao último da rodada anterior)" aria-label="Anterior"><span class="seta" aria-hidden="true">‹</span></button>
                         <button id="iniciativa-proxima" class="botao-largo" title="Passa a vez para o próximo da lista">Próximo</button>
                         <button id="iniciativa-editar" class="botao-largo" title="Edita a ordem e a rodada: em edição aparecem + Criatura e Limpar, e o Próximo e o Anterior somem até Iniciar">Editar</button>
@@ -221,16 +221,11 @@
                     <button id="fog-alternar" title="Recolher o fog" aria-expanded="true"><span class="seta" aria-hidden="true">▴</span></button>
                 </div>
                 <div class="conteudo">
-                    <!-- LIGAR, RESETAR E REMOVER o fog deste mapa (eram uma caixinha "Fog neste mapa" até 08/12/2026, pedido do dono). Desligado, só aparece "Ativar fog";
-                         ligado, aparecem "Resetar fog" e "Remover fog" (o painelFog.ts troca qual se vê pelo atributo hidden). Todos pedem confirmação (main.ts). -->
                     <!-- SITE DE TESTE (modo local, sem servidor; 08/12/2026, pedido do dono): o aviso de que o fog só funciona de verdade online. O main.ts o mostra se !modoOnline(). -->
                     <p id="fog-aviso-local" hidden>Site de teste: o fog só funciona no modo online (com o servidor). Aqui dá para pintar e ver, mas não há jogadores para ele esconder.</p>
-                    <section>
-                        <div id="fog-estado">
-                            <button type="button" id="fog-ativar" class="botao-largo" title="Ativa a névoa neste mapa: começa todo coberto e os jogadores só veem o que você revelar (e nem recebem as peças e os desenhos que estão sob o fog)">Ativar fog</button>
-                            <button type="button" id="fog-resetar" class="botao-largo" hidden title="Cobre o mapa inteiro de novo: tudo o que você já revelou volta para baixo da névoa">Resetar fog</button>
-                            <button type="button" id="fog-remover" class="botao-largo" hidden title="Tira a névoa deste mapa: os jogadores passam a ver o mapa, as peças e os desenhos todos">Remover fog</button>
-                        </div>
+                    <!-- O "Ativar fog" fica no TOPO (com o fog desligado, é o que se procura); o Resetar e o Remover, no FIM (3ª rodada de 09/12/2026, pedido do dono). -->
+                    <section id="fog-ativar-secao">
+                        <button type="button" id="fog-ativar" class="botao-largo" title="Ativa a névoa neste mapa: começa todo coberto e os jogadores só veem o que você revelar (e nem recebem as peças e os desenhos que estão sob o fog)">Ativar fog</button>
                     </section>
                     <section>
                         <h2>Prévia</h2>
@@ -280,20 +275,29 @@
                             <button type="button" data-raio="12" title="24 casas de lado">12</button>
                         </div>
                     </section>
+                    <!-- LIGAR, RESETAR E REMOVER o fog deste mapa (eram uma caixinha "Fog neste mapa" até 08/12/2026, pedido do dono). Desligado, só aparece "Ativar fog";
+                         ligado, aparecem "Resetar fog" e "Remover fog" (o painelFog.ts troca qual se vê pelo atributo hidden). Todos pedem confirmação (main.ts).
+                         Ficam no FIM do painel desde a 3ª rodada de 09/12/2026 (pedido do dono; antes, no topo). -->
+                    <section id="fog-estado-secao">
+                        <div id="fog-estado">
+                            <button type="button" id="fog-resetar" class="botao-largo botao-perigo" hidden title="Cobre o mapa inteiro de novo: tudo o que você já revelou volta para baixo da névoa">Resetar fog</button>
+                            <button type="button" id="fog-remover" class="botao-largo botao-perigo" hidden title="Tira a névoa deste mapa: os jogadores passam a ver o mapa, as peças e os desenhos todos">Remover fog</button>
+                        </div>
+                    </section>
                 </div>
             </aside>
             <!-- A VISÃO (5ª barra da pilha; SÓ DO MESTRE; sistema de visão, 07/12/2026): a ÁREA VISÍVEL, as PAREDES e as COLUNAS que cortam a visão no escuro dos jogadores, Desfazer/Refazer, as dicas (o "?") e "Resetar visão dos jogadores". Ids usados no ui/painelVisao.ts. Com a barra aberta, tudo aparece sobre o mapa (só para o mestre). -->
             <aside id="visao" class="caixa-pilha so-mestre">
                 <div class="cabecalho">
                     <h1>Visão</h1>
-                    <button id="visao-alternar" title="Recolher a visão" aria-expanded="true"><span class="seta" aria-hidden="true">▴</span></button>
+                    <!-- O "?" das dicas mora no CABEÇALHO, ao lado da seta de recolher (4ª rodada de 09/12/2026, pedido do dono). -->
+                    <span class="cabecalho-acoes">
+                        <button type="button" id="visao-ajuda" aria-expanded="false" aria-controls="visao-dicas" aria-label="Dicas" title="Dicas do painel Visão">?</button>
+                        <button id="visao-alternar" title="Recolher a visão" aria-expanded="true"><span class="seta" aria-hidden="true">▴</span></button>
+                    </span>
                 </div>
                 <div class="conteudo">
-                    <div class="visao-topo">
-                        <button type="button" id="visao-desfazer" class="botao-largo" disabled aria-label="Desfazer" title="Desfazer a última mudança de paredes, colunas ou área (Ctrl+Z)"><span class="icone-svg icone-desfazer" aria-hidden="true"></span></button>
-                        <button type="button" id="visao-refazer" class="botao-largo" disabled aria-label="Refazer" title="Refazer (Ctrl+Y)"><span class="icone-svg icone-refazer" aria-hidden="true"></span></button>
-                        <button type="button" id="visao-ajuda" class="botao-largo" aria-expanded="false" aria-controls="visao-dicas" aria-label="Dicas" title="Dicas do painel Visão">?</button>
-                    </div>
+                    <!-- (Os botões Desfazer e Refazer saíram na 3ª rodada de 09/12/2026, pedido do dono: o Ctrl+Z e o Ctrl+Y continuam valendo com o painel aberto.) -->
                     <div id="visao-dicas" hidden>
                         <p>Tudo aqui corta a <b>visão no escuro</b> dos tokens dos jogadores (com o fog ligado). Só você vê; com a barra aberta aparece em ciano sobre o mapa.</p>
                         <p><b>Área visível:</b> o chão por onde se anda. Fora dela nada é visto, e a borda corta a visão como uma parede. Sem nada pintado, vale o mapa todo.</p>
@@ -301,11 +305,16 @@
                         <p><b>Portas e janelas:</b> desenhadas como as paredes. A PORTA fechada tapa a visão; clique nela com o botão direito (a qualquer hora, com o painel aberto ou não) para abrir ou fechar. A JANELA tapa a visão, menos para o token que está NA MESMA CASA que ela (a janela na linha entre duas casas vale para as duas). Clicar perto da ponta de uma parede, porta ou janela gruda nela: as junções ficam fechadas.</p>
                         <p><b>Colunas:</b> cada clique põe um pilar que esconde o que está atrás dele.</p>
                         <p><b>Luzes:</b> cada clique põe um FOCO DE LUZ (fogueira, tocha na parede) que dá visão a todos os jogadores, cortada pelas paredes. O círculo do foco se arrasta; o botão direito nele muda o alcance ou o apaga. Os jogadores também criam focos (botão direito no mapa). A luz de um TOKEN (tocha na mão) fica no botão direito do token.</p>
-                        <p><b>Desfazer:</b> Ctrl+Z e Ctrl+Y com o painel aberto. Resetar a visão dos jogadores não se desfaz.</p>
+                        <p><b>Desfazer:</b> Ctrl+Z e Ctrl+Y com o painel aberto (não há botões). Resetar a visão dos jogadores não se desfaz.</p>
                     </div>
                     <!-- Os 3 GRUPOS abrem e fecham (pedido do dono, 08/12/2026): clique no título. O da ferramenta ligada abre sozinho e fica em destaque (ui/painelVisao.ts). -->
                     <details class="visao-grupo" name="visao-grupos">
                         <summary><h2>Área visível</h2></summary>
+                        <!-- A PRÉVIA do pincel (3ª rodada de 09/12/2026, pedido do dono: "igual à do Fog e da Área"; o desenho é o de ui/previaPincel.ts). -->
+                        <div class="visao-previa-bloco">
+                            <div id="visao-previa" title="Como o pincel vai pintar (o formato e o tamanho; cada quadradinho é uma casa)"></div>
+                            <div id="visao-previa-texto"></div>
+                        </div>
                         <div class="visao-linha visao-2">
                             <button type="button" class="botao-largo" data-visao="area-pintar" aria-pressed="false" title="Pintar a área visível (o chão por onde se anda): fora dela nada é visto, e a borda corta a linha de visão como uma parede">Pintar</button>
                             <button type="button" class="botao-largo" data-visao="area-apagar" aria-pressed="false" aria-label="Apagar" title="Apagar parte da área visível"><span class="icone-svg icone-borracha" aria-hidden="true"></span></button>
@@ -326,7 +335,7 @@
                                 <button type="button" data-passo="1" aria-label="Aumentar o pincel" title="Aumentar o pincel">+</button>
                             </div>
                         </div>
-                        <button type="button" id="visao-limpar-area" class="botao-largo" title="Tira a área visível deste mapa (a visão volta a valer no mapa todo)">Limpar área</button>
+                        <button type="button" id="visao-limpar-area" class="botao-largo botao-perigo" title="Tira a área visível deste mapa (a visão volta a valer no mapa todo)">Limpar área</button>
                     </details>
                     <details class="visao-grupo" name="visao-grupos">
                         <summary><h2>Paredes e colunas</h2></summary>
@@ -344,7 +353,8 @@
                             <button type="button" class="botao-largo ativo" data-grudar="nao" aria-pressed="true" title="Livre: paredes e colunas exatamente onde clicar (cavernas)">Livre</button>
                             <button type="button" class="botao-largo" data-grudar="sim" aria-pressed="false" title="Grade: as pontas das paredes vão para a grade (nas pontas, no meio e entre os dois: a cada 1/4 de casa) e as colunas ficam alinhadas às casas">Grade</button>
                         </div>
-                        <div class="visao-linha visao-forma-tamanho">
+                        <!-- O TAMANHO DA COLUNA (em casas) só aparece com a ferramenta Coluna ligada (3ª rodada de 09/12/2026, pedido do dono: só a coluna usa casas; ui/painelVisao.ts). -->
+                        <div class="visao-linha visao-forma-tamanho" id="visao-linha-coluna" hidden>
                             <!-- (sem a escolha círculo/quadrado: a coluna é SEMPRE redonda, pedido do dono, 08/12/2026) -->
                             <div class="visao-tamanho" id="visao-tamanho-coluna">
                                 <button type="button" data-passo="-1" aria-label="Diminuir a coluna" title="Diminuir a coluna">−</button>
@@ -354,25 +364,23 @@
                         </div>
                         <!-- Os LIMPAR por tipo (09/12/2026, pedido do dono: faltavam portas e janelas): cada um apaga só o seu grupo (ui/painelVisao.ts -> main.ts). -->
                         <div class="visao-linha visao-1 visao-limpar">
-                            <button type="button" id="visao-limpar-paredes" class="botao-largo" title="Apaga todas as paredes comuns deste mapa (as portas e as janelas têm o próprio botão)">Limpar paredes</button>
-                            <button type="button" id="visao-limpar-portas" class="botao-largo" title="Apaga todas as portas deste mapa">Limpar portas</button>
-                            <button type="button" id="visao-limpar-janelas" class="botao-largo" title="Apaga todas as janelas deste mapa">Limpar janelas</button>
-                            <button type="button" id="visao-limpar-colunas" class="botao-largo" title="Apaga todas as colunas deste mapa">Limpar colunas</button>
+                            <button type="button" id="visao-limpar-paredes" class="botao-largo botao-perigo" title="Apaga todas as paredes comuns deste mapa (as portas e as janelas têm o próprio botão)">Limpar paredes</button>
+                            <button type="button" id="visao-limpar-portas" class="botao-largo botao-perigo" title="Apaga todas as portas deste mapa">Limpar portas</button>
+                            <button type="button" id="visao-limpar-janelas" class="botao-largo botao-perigo" title="Apaga todas as janelas deste mapa">Limpar janelas</button>
+                            <button type="button" id="visao-limpar-colunas" class="botao-largo botao-perigo" title="Apaga todas as colunas deste mapa">Limpar colunas</button>
                         </div>
                     </details>
                     <details class="visao-grupo" name="visao-grupos">
                         <summary><h2>Luzes</h2></summary>
                         <button type="button" class="botao-largo" data-visao="luz" aria-pressed="false" title="Pôr um foco de luz no mapa (fogueira, tocha na parede): dá visão a TODOS os jogadores dentro do alcance. As paredes cortam a luz. Arraste o círculo para mudar o lugar.">Luz</button>
-                        <div class="visao-tamanho" id="visao-tamanho-luz">
-                            <button type="button" data-passo="-1" aria-label="Diminuir o alcance da luz" title="Diminuir o alcance da luz">−</button>
-                            <span class="visao-tamanho-valor" aria-live="polite">12 m</span>
-                            <button type="button" data-passo="1" aria-label="Aumentar o alcance da luz" title="Aumentar o alcance da luz">+</button>
-                        </div>
-                        <button type="button" id="visao-limpar-luzes" class="botao-largo" title="Apaga todos os focos de luz deste mapa (também os dos jogadores)">Limpar luzes</button>
+                        <!-- O ALCANCE da próxima luz (2ª rodada de 09/12/2026, pedido do dono: "uma lista de opções como a do botão direito"): a MESMA lista do "Luz ▾" do token e do menu
+                             do foco (ui/opcoesDeLuz.ts: vela, tocha, lamparina... do D&D 5.5, e "Outro" em metros). Antes eram − e +. Escolher uma liga a ferramenta Luz. -->
+                        <div id="visao-luzes-lista"></div>
+                        <button type="button" id="visao-limpar-luzes" class="botao-largo botao-perigo" title="Apaga todos os focos de luz deste mapa (também os dos jogadores)">Limpar luzes</button>
                     </details>
                     <section>
                         <h2>Jogadores</h2>
-                        <button type="button" id="visao-resetar" class="botao-largo" aria-label="Resetar a visão dos jogadores" title="Resetar a visão dos jogadores: esquece o que eles já exploraram neste mapa (o véu some e fica só o que cada um vê agora)">Resetar visão</button>
+                        <button type="button" id="visao-resetar" class="botao-largo botao-perigo" aria-label="Resetar a visão dos jogadores" title="Resetar a visão dos jogadores: esquece o que eles já exploraram neste mapa (o véu some e fica só o que cada um vê agora)">Resetar visão</button>
                     </section>
                 </div>
             </aside>
@@ -395,20 +403,29 @@
                          da fórmula). Os botões dos dados vêm de DADOS_DISPONIVEIS (config.ts), criados pelo ui/painelDados.ts. -->
                     <h2 class="dados-rotulo">Rolagem rápida</h2>
                     <div id="dados-rapidos" role="group" aria-label="Rolar um dado"></div>
+                    <!-- QUANTIDADE e MODIFICADOR (3ª rodada de 09/12/2026, pedido do dono): cada um numa LINHA, com o nome e o número (dá para digitar) em cima e, embaixo, um
+                         DESLIZANTE com − e + nas pontas. As posições do deslizante andam de 1 em 1 até 10 e depois 20, 30, 40 (ESCALA_QUANTIDADE_DADOS e ESCALA_MODIFICADOR_DADOS,
+                         config.ts); o − e o + andam de 1 em 1 (o deslizante vai para a posição mais perto). -->
                     <div id="dados-ajustes">
                         <div class="dados-ajuste">
-                            <label for="dados-qtd" class="dados-rotulo">Quantidade</label>
-                            <div class="dados-passo">
-                                <button type="button" id="dados-qtd-menos" title="Um dado a menos" aria-label="Um dado a menos">−</button>
+                            <div class="dados-ajuste-topo">
+                                <label for="dados-qtd" class="dados-rotulo">Quantidade</label>
                                 <input id="dados-qtd" type="number" min="1" max="99" step="1" value="1" inputmode="numeric" title="Quantos dados rolar de uma vez" />
+                            </div>
+                            <div class="dados-deslizante">
+                                <button type="button" id="dados-qtd-menos" title="Um dado a menos" aria-label="Um dado a menos">−</button>
+                                <input type="range" id="dados-qtd-deslizante" step="1" aria-label="Quantidade de dados" />
                                 <button type="button" id="dados-qtd-mais" title="Um dado a mais" aria-label="Um dado a mais">+</button>
                             </div>
                         </div>
                         <div class="dados-ajuste">
-                            <label for="dados-mod" class="dados-rotulo">Modificador</label>
-                            <div class="dados-passo">
-                                <button type="button" id="dados-mod-menos" title="Modificador menos 1" aria-label="Modificador menos 1">−</button>
+                            <div class="dados-ajuste-topo">
+                                <label for="dados-mod" class="dados-rotulo">Modificador</label>
                                 <input id="dados-mod" type="number" min="-99" max="99" step="1" value="0" inputmode="numeric" title="O número somado ao total (negativo subtrai)" />
+                            </div>
+                            <div class="dados-deslizante">
+                                <button type="button" id="dados-mod-menos" title="Modificador menos 1" aria-label="Modificador menos 1">−</button>
+                                <input type="range" id="dados-mod-deslizante" step="1" aria-label="Modificador" />
                                 <button type="button" id="dados-mod-mais" title="Modificador mais 1" aria-label="Modificador mais 1">+</button>
                             </div>
                         </div>
@@ -567,7 +584,7 @@
                 <button id="lateral-aba-chat" class="lateral-aba" role="tab" data-aba="chat" aria-selected="false" aria-controls="chat-painel" tabindex="-1">
                     Chat<span id="lateral-novas" hidden></span>
                 </button>
-                <button id="lateral-aba-bolsa" class="lateral-aba" role="tab" data-aba="bolsa" aria-selected="true" aria-controls="bolsa">Bolsa</button>
+                <button id="lateral-aba-bolsa" class="lateral-aba" role="tab" data-aba="bolsa" aria-selected="true" aria-controls="bolsa">Bolsa<!-- O ATALHO para a bolsona (3ª rodada de 09/12/2026, pedido do dono): um clique NESTE sinal abre a bolsa em tela cheia (main.ts); no resto da aba, só troca de aba. --><span id="lateral-abrir-bolsona" class="lateral-aba-abrir" title="Abrir a bolsa em tela cheia (Q)" aria-hidden="true">⤢</span></button>
                 <button id="lateral-minimizar" type="button" title="Minimizar o chat e a bolsa" aria-label="Minimizar o chat e a bolsa" aria-expanded="true"><span class="seta">▴</span></button>
             </div>
             <!-- Painel do CHAT: mensagens de cima para baixo, a mais nova embaixo. -->
@@ -582,13 +599,16 @@
                     <span class="bolsa-titulo">Bolsa</span>
                     <!-- FILTROS (06/12/2026, pedido do dono): só um ÍCONE (o funil), como o 📁 das pastas, no topo da área dos tokens e das fichas, à esquerda da pesquisa.
                          Mostra ou esconde a pesquisa, a ordem, os favoritos e os grupos da bolsinha (abas Tokens e Fichas). O navegador lembra (ui/bolsa.ts). -->
-                    <button id="bolsa-filtros-botao" type="button" aria-pressed="true" aria-controls="bolsa-organizar" aria-label="Mostrar ou esconder os filtros"><span class="icone-svg icone-filtro" aria-hidden="true"></span></button>
+                    <button id="bolsa-filtros-botao" type="button" aria-pressed="true" aria-controls="bolsa-organizar notas-organizar" aria-label="Mostrar ou esconder os filtros"><span class="icone-svg icone-filtro" aria-hidden="true"></span></button>
                     <!-- Pesquisa as fichas pelo nome (ou pelo tamanho, ex.: 3x3). -->
                     <input type="search" id="bolsa-busca" placeholder="Pesquisar token…" aria-label="Pesquisar token" autocomplete="off" />
                     <!-- A pesquisa da aba FICHAS: é outro campo, independente da dos tokens (cada aba tem o seu texto e o seu filtro). -->
                     <input type="search" id="bolsa-fichas-busca" placeholder="Pesquisar ficha…" aria-label="Pesquisar ficha" autocomplete="off" />
-                    <!-- O botão pequeno à direita da pesquisa (a mesma linha nas duas abas): "+ Criar token" (abre a tela cheia, onde se cria) e "+ Criar ficha". -->
-                    <button id="bolsa-criar-token-botao" class="bolsa-botao-pequeno" title="Criar um token (abre a tela cheia)">+ Criar token</button>
+                    <!-- A pesquisa da aba NOTAS (09/12/2026, pedido do dono: "busca, grupos e pastas nas notas, como nos tokens e fichas"): pelo nome, pelo título e pelo texto. ui/notas.ts. -->
+                    <input type="search" id="bolsa-notas-busca" placeholder="Pesquisar nota…" aria-label="Pesquisar nota" autocomplete="off" />
+                    <!-- O botão pequeno à direita da pesquisa (a mesma linha nas duas abas): "+ Criar token" e "+ Criar ficha". Na bolsona, o ui/bolsa.ts os leva para a
+                         linha de ações da aba; lá o "+ Criar token" abre a janela flutuante "Criar token" (na bolsinha cria um token e abre o "Editar token"). -->
+                    <button id="bolsa-criar-token-botao" class="bolsa-botao-pequeno" title="Criar um token">+ Criar token</button>
                     <button id="bolsa-ficha-criar-botao" class="bolsa-botao-pequeno">+ Criar ficha</button>
                     <!-- ORDENAR e FILTRAR (ids usados no ui/bolsa.ts): a ordem de cada aba, o filtro de favoritos (★), os GRUPOS como "chips" clicáveis e o "+" que cria um grupo. -->
                     <div id="bolsa-organizar">
@@ -627,16 +647,19 @@
                     </div>
                 </div>
                 <div id="bolsa-conteudo">
+                    <!-- A linha de AÇÕES da aba Tokens na bolsona (4ª rodada de 09/12/2026, pedido do dono: "o botão igual ao de fichas e notas"): o ui/bolsa.ts traz para cá o
+                         "+ Criar token", no mesmo lugar do "+ Criar ficha" e do "+ Criar nota". Na bolsinha o botão volta para a linha da pesquisa. -->
+                    <div id="bolsa-tokens-botoes" class="bolsa-barra-acoes"></div>
                     <p id="bolsa-vazia">Arraste tokens para cá para guardá-los.</p>
                     <div id="bolsa-itens"></div>
                 </div>
-                <!-- Só aparece com a bolsa expandida: criar tokens novos (tamanho + cor). -->
-                <section id="bolsa-criar" aria-label="Criar token">
-                    <!-- O título com o botão de RECOLHER, no padrão do site (a seta dos painéis: ▾ aberto, ‹ recolhido; o cabeçalho inteiro também alterna). Recolhida, sobra só
-                         esta linha e os tokens tomam a largura toda logo abaixo. O navegador lembra (ui/bolsa.ts). -->
+                <!-- CRIAR TOKEN: uma JANELA FLUTUANTE (4ª rodada de 09/12/2026, pedido do dono: "tirar o Criar token que dropa; um botão que abre o menu flutuante"), aberta
+                     pelo "+ Criar token" da bolsona. Fecha no ✕, no Esc, num clique fora e depois de criar o token. (Antes era uma coluna recolhível à esquerda dos tokens.) -->
+                <div id="bolsa-criar-janela" hidden role="dialog" aria-modal="true" aria-labelledby="bolsa-criar-titulo">
+                <section id="bolsa-criar">
                     <div id="bolsa-criar-cabecalho" class="cabecalho">
-                        <h3>Criar token</h3>
-                        <button id="bolsa-criar-alternar" type="button" title="Recolher a criação de token" aria-label="Recolher a criação de token" aria-expanded="true" aria-controls="bolsa-criar"><span class="seta" aria-hidden="true">▴</span></button>
+                        <h3 id="bolsa-criar-titulo">Criar token</h3>
+                        <button id="bolsa-criar-fechar" type="button" title="Fechar (Esc)" aria-label="Fechar">✕</button>
                     </div>
                     <!-- Prévia GRANDE do token que será criado: na COLUNA de "Criar token" (desde 06/12/2026, pedido do dono), para a lista de tokens tomar a altura toda. -->
                     <div id="bolsa-previa-area">
@@ -672,6 +695,7 @@
                     <button id="bolsa-criar-botao" class="botao-largo">Criar token</button>
                     <p id="bolsa-aviso" aria-live="polite"></p>
         </section>
+                </div>
                 <!-- Aba FICHAS: um botão "Criar ficha" e a GRADE de documentos (organizada como a de tokens). Cada ficha é um arquivo
                      guardado no servidor, criado no instante do clique. Os nomes começam com "bolsa-ficha"/"bolsa-doc" para não se
                      misturar com a classe ".ficha", que é a fichinha de um TOKEN na aba Tokens. Ids usados no ui/bolsa.ts. -->
@@ -779,10 +803,19 @@
                 <!-- A subaba NOTAS da bolsa (06/12/2026; pedido do dono: "uma subaba da bolsinha"): cartas, pergaminhos e anotações. Aqui fica a LISTA; clicar numa nota abre a JANELA da nota (#nota-janela, perto da janela da ficha). Ids usados no ui/notas.ts. -->
                 <section id="notas" aria-label="Notas">
                     <div id="notas-tela-lista">
+                        <!-- O "+ Criar nota" (3ª rodada de 09/12/2026, pedido do dono): SEM o seletor de tipo (o tipo se escolhe DENTRO da nota, que abre na edição). Como o
+                             "+ Criar ficha": na BOLSONA fica nesta linha de ações; na BOLSINHA, o ui/bolsa.ts o leva para a linha da pesquisa ([funil][pesquisa][+ Criar nota]). -->
                         <div class="notas-topo">
-                            <!-- O TIPO da nota nova à ESQUERDA e o "+ Nova nota" à DIREITA, na MESMA linha (08/12/2026, pedido do dono; como o "+ Criar token" e o "+ Criar ficha"). -->
-                            <label class="notas-rotulo">Tipo <select id="notas-novo-tipo" aria-label="Tipo da nota nova"></select></label>
-                            <button id="notas-criar" type="button" class="notas-botao">+ Nova nota</button>
+                            <button id="notas-criar" type="button" class="notas-botao bolsa-botao-pequeno" title="Criar uma nota (o tipo se escolhe dentro dela)">+ Criar nota</button>
+                        </div>
+                        <!-- Os FILTROS das notas (09/12/2026): os GRUPOS como chips na bolsa em tela cheia e como lista suspensa ("Grupos ▾") na bolsinha, e o "+ Grupo" do
+                             mestre, como a linha de filtros dos tokens e fichas (#bolsa-organizar). Na bolsona a barra das PASTAS de notas vem logo acima (ui/bolsa.ts). -->
+                        <div id="notas-organizar">
+                            <!-- A ORDEM da lista (3ª rodada de 09/12/2026, pedido do dono: "as opções de filtro iguais às de tokens e fichas"), lembrada no navegador. -->
+                            <select id="notas-ordem" aria-label="Ordenar as notas" title="Ordenar a lista"></select>
+                            <div id="notas-grupos-chips" aria-label="Filtrar as notas por grupo"></div>
+                            <button id="notas-filtro-grupos" type="button" class="bolsa-chip" aria-haspopup="menu" title="Filtrar por grupo">Grupos ▾</button>
+                            <button id="notas-grupo-novo" type="button" class="bolsa-chip so-mestre" title="Criar um grupo (nome e cor)" aria-label="Criar um grupo">+ Grupo</button>
                         </div>
                         <ul id="notas-lista"></ul>
                         <p id="notas-vazio">Nenhuma nota ainda. Crie uma anotação, uma carta ou um pergaminho: começa só sua, e você escolhe se os outros podem ler.</p>
@@ -871,6 +904,7 @@
             <button id="menu-nota-editar" role="menuitem">Editar</button>
             <button id="menu-nota-renomear" role="menuitem" title="Muda o nome que aparece na lista (sem mudar o título escrito no papel)">Renomear</button>
             <button id="menu-nota-mostrar" role="menuitem" title="Abre esta nota na tela de todos os jogadores (uma nota privada passa a &quot;Todos leem&quot;)">Mostrar aos jogadores</button>
+            <button id="menu-nota-grupos" role="menuitem" title="Põe a nota em grupos (ou tira): os mesmos grupos dos tokens e das fichas">Grupos…</button>
             <button id="menu-nota-excluir" role="menuitem">Excluir nota</button>
         </div>
         <!-- Menu do clique direito numa ABA (página) da ficha. -->
@@ -886,6 +920,8 @@
         </div>
         <!-- Menu de GRUPOS: lista os grupos com ✓ (todos os selecionados estão nele), – (alguns) ou vazio; clicar liga/desliga; "+ Novo grupo…" cria e já adiciona. -->
         <div id="menu-grupos" hidden role="menu"></div>
+        <!-- O menu de GRUPOS das NOTAS (09/12/2026; ui/notas.ts): o filtro da bolsinha ("Grupos ▾") e o "Grupos…" do clique direito numa nota. O visual é o do #menu-grupos. -->
+        <div id="menu-notas-grupos" hidden role="menu"></div>
         <!-- Janela de NOME e COR de um grupo (ui/editorGrupo.ts). -->
         <div id="editor-grupo" hidden role="dialog" aria-modal="true" aria-labelledby="editor-grupo-titulo">
             <div id="editor-grupo-painel">

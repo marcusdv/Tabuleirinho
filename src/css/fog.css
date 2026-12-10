@@ -10,14 +10,15 @@
     font-size: 11px;
     line-height: 1.4;
 }
-/* Ativar / Resetar / Remover: desligado, "Ativar fog" ocupa a linha toda; ligado, "Resetar" e "Remover" dividem a linha (o [hidden] da camada de utilitários esconde o que não vale). */
+/* Resetar / Remover (no FIM do painel): ligado, os dois dividem a linha (o [hidden] da camada de utilitários esconde o que não vale). */
 #fog-estado {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 4px;
 }
 /* A mesma altura de Revelar/Pintar (36 px), mas como MÍNIMO: em coluna estreita ou com fonte larga (ex.: monoespaçada) o texto quebra em 2 linhas e o botão cresce, em vez de a palavra vazar. */
-#fog-estado .botao-largo {
+#fog-estado .botao-largo,
+#fog-ativar {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -28,9 +29,7 @@
     padding: 4px 6px;
     line-height: 1.2;
 }
-#fog-ativar {
-    grid-column: 1 / -1;
-}
+/* (o "Ativar fog" mora sozinho na seção do topo desde a 3ª rodada de 09/12/2026: ocupa a largura toda por ser um botão-largo) */
 #fog-botoes {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -150,9 +149,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    justify-self: center;
     box-sizing: border-box;
-    width: 100%;
-    aspect-ratio: 1; /* sempre quadrada, do tamanho que o painel deixar */
+    width: var(--lado-previa); /* o tamanho COMUM das prévias da pilha (Fog, Área e Área visível; css/pilha.css). Até 09/12/2026 era a largura toda do painel */
+    height: var(--lado-previa);
     margin: 0;
     overflow: hidden;
     border: 1px solid #3a3a48;

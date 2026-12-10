@@ -763,7 +763,7 @@ export function montarGrupo(nome: string, cor: number): Grupo | null {
 export interface Pasta {
     id: number;
     nome: string;
-    tipo: "tokens" | "fichas"; // pastas de tokens e pastas de fichas são separadas
+    tipo: "tokens" | "fichas" | "notas"; // pastas de tokens, de fichas e de NOTAS (09/12/2026) são separadas
     pai: number | null; // a pasta de cima (null = na raiz)
     nivel?: "dono" | "editor" | "leitor"; // SÓ do servidor, para um JOGADOR: o que ele pode fazer com esta pasta
 }
@@ -809,7 +809,7 @@ export const cabePastaDentro = (pai: number | null): boolean => nivelDaPasta(pai
 
 /** Monta uma pasta NOVA (sem guardar): confere o tipo, o nome e a pasta de cima (que precisa existir e ser do mesmo tipo). null se não dá. */
 export function montarPasta(tipo: unknown, nome: unknown, pai: unknown): Pasta | null {
-    if (tipo !== "tokens" && tipo !== "fichas") return null;
+    if (tipo !== "tokens" && tipo !== "fichas" && tipo !== "notas") return null;
     if (estado.pastas.length >= MAX_PASTAS) return null;
     const idPai = typeof pai === "number" && Number.isSafeInteger(pai) ? pai : null;
     if (idPai !== null && !estado.pastas.some((p) => p.id === idPai && p.tipo === tipo)) return null;
@@ -832,7 +832,7 @@ export function pastaValida(bruto: unknown): Pasta | null {
     if (typeof bruto !== "object" || bruto === null || Array.isArray(bruto)) return null;
     const p = bruto as Record<string, unknown>;
     if (typeof p.id !== "number" || !Number.isSafeInteger(p.id) || p.id < 1) return null;
-    if (p.tipo !== "tokens" && p.tipo !== "fichas") return null;
+    if (p.tipo !== "tokens" && p.tipo !== "fichas" && p.tipo !== "notas") return null;
     const pai = typeof p.pai === "number" && Number.isSafeInteger(p.pai) && p.pai >= 1 && p.pai !== p.id ? p.pai : null;
     return { id: p.id, nome: limparNomeDePasta(p.nome), tipo: p.tipo, pai };
 }
