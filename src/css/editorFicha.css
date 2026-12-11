@@ -1253,14 +1253,14 @@
     -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12' height='13' rx='2'/%3E%3Cpath d='M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2'/%3E%3C/svg%3E");
     mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12' height='13' rx='2'/%3E%3Cpath d='M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2'/%3E%3C/svg%3E");
 }
-:is(#ajuda-fichas-corpo, #ajuda-tags-textos) ul {
+:is(#ajuda-fichas-corpo, #ajuda-tags-textos, #ajuda-ia-corpo) ul {
     margin: 0 0 12px;
     padding-left: 22px;
 }
-:is(#ajuda-fichas-corpo, #ajuda-tags-textos) li {
+:is(#ajuda-fichas-corpo, #ajuda-tags-textos, #ajuda-ia-corpo) li {
     margin: 0 0 5px;
 }
-:is(#ajuda-fichas-corpo, #ajuda-tags-textos) {
+:is(#ajuda-fichas-corpo, #ajuda-tags-textos, #ajuda-ia-corpo) {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -1271,7 +1271,7 @@
     scroll-behavior: smooth;
 }
 /* O TÍTULO de cada PARTE: grande, em destaque, com uma barra dourada e uma LINHA DIVISÓRIA acima separando-o da parte anterior (pedido do dono, 19/11/2026). */
-:is(#ajuda-fichas-corpo, #ajuda-tags-textos) h4 {
+:is(#ajuda-fichas-corpo, #ajuda-tags-textos, #ajuda-ia-corpo) h4 {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -1284,7 +1284,7 @@
     color: #f2f2f6;
     scroll-margin-top: 6px;
 }
-:is(#ajuda-fichas-corpo, #ajuda-tags-textos) h4::before {
+:is(#ajuda-fichas-corpo, #ajuda-tags-textos, #ajuda-ia-corpo) h4::before {
     content: "";
     flex: none;
     width: 6px;
@@ -1292,7 +1292,7 @@
     border-radius: 3px;
     background: #9a9aab;
 }
-:is(#ajuda-fichas-corpo, #ajuda-tags-textos) h4:first-child {
+:is(#ajuda-fichas-corpo, #ajuda-tags-textos, #ajuda-ia-corpo) h4:first-child {
     margin-top: 0;
     padding-top: 0;
     border-top: 0;
@@ -1306,7 +1306,7 @@
     font-weight: 700;
     color: #e8e8f0;
 }
-:is(#ajuda-fichas-corpo, #ajuda-tags-textos) p {
+:is(#ajuda-fichas-corpo, #ajuda-tags-textos, #ajuda-ia-corpo) p {
     margin: 0 0 10px;
 }
 /* O ÍNDICE do alto: um botão por parte, para ir direto a ela. */
@@ -1372,7 +1372,7 @@
     margin-left: 14px;
 }
 #ajuda-fichas-paginas button,
-#ajuda-fichas-corpo .ajuda-ir-tags {
+:is(#ajuda-fichas-corpo, #ajuda-ia-corpo) .ajuda-ir-tags {
     padding: 5px 14px;
     border: 1px solid #4a4a58;
     border-radius: 14px;
@@ -1383,7 +1383,7 @@
     cursor: pointer;
 }
 #ajuda-fichas-paginas button:hover,
-#ajuda-fichas-corpo .ajuda-ir-tags:hover {
+:is(#ajuda-fichas-corpo, #ajuda-ia-corpo) .ajuda-ir-tags:hover {
     border-color: #6a6a7a;
     color: #ffffff;
 }

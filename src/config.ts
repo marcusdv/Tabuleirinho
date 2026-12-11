@@ -708,6 +708,8 @@ export const DISTANCIA_MIN_PONTO_NOTA = 2; // unidades: um ponto novo só entra 
 export const LARGURA_MAX_CELULAR = 700; // px: até esta largura vale o layout de celular (o CSS repete o número no @media)
 export const MS_SEGURAR_TOQUE = 550; // segurar o dedo parado por este tempo no mapa = botão DIREITO (menu do mapa ou do token)
 export const PX_TOLERANCIA_SEGURAR = 10; // se o dedo andar mais que isto, não é "segurar" (é arrastar)
+export const MS_SEGURAR_ARRASTO_BOLSA = 220; // no TOQUE, segurar o dedo parado num token da BOLSA por este tempo começa a arrastá-lo (um deslize mais rápido rola a lista; 11/12/2026)
+export const PX_ARRASTO_TIRA_BOLSA = 12; // no celular, o arrasto que sai da bolsa e anda mais que isto troca a vista para o MAPA (a bolsa cobre a tela: senão não há onde soltar)
 export const MAX_PESSOAS_NOTA = 50; // quantos jogadores, um a um, podem ganhar acesso a uma nota
 export const MAX_ACESSO_RAPIDO = 9; // quantas rolagens cabem no ACESSO RÁPIDO (pedido do dono, 06/12/2026)
 export const CHAVE_ONLINE_OCULTO = "tabuleirinho.onlineOculto"; // "1" = a lista de QUEM ESTÁ ONLINE oculta (só a aba da seta, no pé da tela; 08/12/2026)

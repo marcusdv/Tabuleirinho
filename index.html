@@ -1348,6 +1348,7 @@
                     <div id="ajuda-fichas-paginas" role="tablist" aria-label="Páginas das instruções">
                         <button type="button" role="tab" data-pagina-ajuda="fichas" aria-selected="true">Fichas</button>
                         <button type="button" role="tab" data-pagina-ajuda="tags" aria-selected="false">Tags</button>
+                        <button type="button" role="tab" data-pagina-ajuda="ia" aria-selected="false">Fichas com IA</button>
                     </div>
                     <button id="ajuda-fichas-copiar" type="button" title="Copiar todo o texto das instruções (para colar numa IA, por exemplo)"><span class="icone-svg icone-copiar" aria-hidden="true"></span><span id="ajuda-fichas-copiar-texto">Copiar tudo</span></button>
                 </div>
@@ -1657,6 +1658,123 @@ Dano: <span class="trecho cartao-formula">[8d6]{dano:fogo}</span> de fogo.
                             <div id="ajuda-cartoes-previa" aria-label="Prévia do cartão no chat"></div>
                         </div>
                     </div>
+                </div>
+                <!-- A PÁGINA "FICHAS COM IA" (11/12/2026, pedido do dono): um texto pronto (uma "skill") para colar numa IA e pedir a ficha. As listas de tipos de dano e cura são
+                     preenchidas por ui/ajudaFichas.ts a partir de config.ts (assim não ficam velhas). O botão "Copiar tudo" do topo copia só o texto da skill nesta página. -->
+                <div id="ajuda-ia-corpo" hidden>
+                    <h4>Fazer fichas com uma IA</h4>
+                    <p>Copie o texto abaixo e cole numa conversa com uma IA. Depois descreva o personagem ou o monstro (sistema, classe, nível, atributos) ou cole a ficha dele. A IA devolve um bloco por página: no editor da ficha, crie as páginas com o botão <b>+</b> e cole cada bloco na sua.</p>
+                    <p><button type="button" id="ajuda-ia-copiar" class="ajuda-ir-tags">Copiar o texto para a IA</button></p>
+<pre id="ajuda-ia-texto">Você vai escrever fichas de RPG para o Tabuleirinho, uma mesa virtual. A ficha é texto comum com algumas marcações que o programa lê. Siga estas regras à risca.
+
+FORMATO DA RESPOSTA
+- Uma ficha tem até 8 páginas. Escreva cada página num bloco de código separado, com o nome da página antes do bloco (ex.: "Página: Ficha").
+- O usuário cria as páginas no editor e cola cada bloco na sua.
+- Não use emojis nem tabelas: só texto comum e as marcações abaixo.
+
+PÁGINAS
+1. Ficha: nome, descrição curta, atributos, modificadores, variáveis calculadas (CA, CD de magia, bônus de ataque), recursos (PV, espaços de magia, usos) e ataques.
+2. Testes: a Iniciativa e as perícias (título "## Testes") e as salvaguardas (título "## Salvaguardas"), uma rolagem por linha.
+3. Habilidades: características de classe, espécie e talentos, uma por cartão.
+4. Magias: no alto, as rolagens rápidas (ataque, dano e cura das magias mais usadas); embaixo, uma magia por cartão, agrupadas por nível ("## Truques", "## 1º nível"...).
+5. Inventário: ouro e itens contáveis como recursos; o equipamento em texto; itens com efeito como cartões.
+Um monstro simples cabe numa página só (Ficha, com os testes e os ataques nela).
+
+VARIÁVEIS
+- NOME:: valor   (uma por linha; nome em MAIÚSCULAS, sem acento e sem espaço: use _)
+- O valor é um número ou uma conta com + - * / e parênteses, que pode usar outras variáveis. A divisão arredonda para baixo.
+- Ex.: FOR:: 16   MOD_FOR:: (FOR - 10) / 2   CD_MAGIA:: 8 + PROF + MOD_SAB
+- As variáveis valem em todas as páginas. Defina todas na página Ficha.
+- Nunca formate a linha de uma variável (sem #, ** ou * nela).
+- Nomes que o programa procura: PV (pontos de vida, obrigatório para ter barra de vida), VISAO_NOTURNA (visão no escuro, em metros) e a rolagem (Iniciativa).
+
+RECURSOS (valores que mudam durante o jogo)
+- NOME::mínimo:atual:máximo   Ex.: PV::0:44:44   OURO::0:150:999999999   ESPACOS_NIVEL_1::0:4:4
+- Uma conta vai entre parênteses e usa só variáveis fixas, sem dados: PV::0:(PV_MAX):(PV_MAX)
+- Uma ficha com recurso vira ficha única (um token só): use em personagens de jogador. Em monstros, escreva PV:: 22 (sem recurso), para vários tokens usarem a mesma ficha.
+
+ROLAGENS
+- (Nome)[fórmula]   nome e fórmula colados. A fórmula tem pelo menos um dado (1d20, 2d6...) e pode usar variáveis.
+- Ex.: (Ataque com espada)[1d20 + MOD_FOR + PROF]
+- Nada de formatação na linha nem dentro da rolagem.
+- Encadeadas: a próxima colada na anterior, sem espaço, faz o chat oferecer a rolagem seguinte: (Ataque)[1d20 + MOD_FOR + PROF](Dano)[1d8 + MOD_FOR]{dano:corte-aleatorio}
+- Crítico: dobre os dados, não o modificador: (Dano crítico)[2d8 + MOD_FOR]{dano:corte-aleatorio}
+
+DANO E CURA
+- {dano} logo depois do colchete: o número tira vida ao ser arrastado até um token. {cura}: soma vida.
+- Com tipo, escolhe a animação no token: [2d6]{dano:fogo}   [1d8]{cura:luz}. Use só tipos desta lista (escreva o tipo exatamente assim):
+<span id="ajuda-ia-tipos"></span>
+- Escolha o tipo que combina com a arma ou a magia (espada: corte-aleatorio; maça: concussao; arco: flecha; bola de fogo: fogo; poção: pocao).
+
+CARTÕES (magias, habilidades, itens)
+(Nome)"""
+## Nome
+Texto com **negrito**, *itálico* e rolagens: Dano [2d6]{dano:fogo}.
+"""
+- Nome e três aspas colados. O texto vai inteiro ao chat quando se clica no nome.
+- Uma conta sem dado mostra um valor já calculado: Salvaguarda de Destreza CD [CD_MAGIA].
+- Cor opcional entre o nome e as aspas: (Bola de Fogo){vermelho}"""...""". Cores: vermelho, laranja, amarelo, lima, verde, ciano, azul, anil, roxo, rosa, ou um código como {#2a5bb8}.
+
+TEXTO
+- # Título, ## Subtítulo, ### menor; **negrito**, *itálico*.
+- Distâncias em metros (1,5 m = 5 pés).
+
+EXEMPLO (resumido)
+Página: Ficha
+# Helga Martelo-de-Sol
+Anã, Clériga nível 3. Deslocamento 9 m.
+
+NIVEL:: 3
+PROF:: 2
+FOR:: 13
+DES:: 8
+CON:: 14
+SAB:: 17
+MOD_FOR:: (FOR - 10) / 2
+MOD_DES:: (DES - 10) / 2
+MOD_CON:: (CON - 10) / 2
+MOD_SAB:: (SAB - 10) / 2
+CA:: 18
+PV_MAX:: (8 + MOD_CON) + (NIVEL - 1) * (5 + MOD_CON)
+CD_MAGIA:: 8 + PROF + MOD_SAB
+VISAO_NOTURNA:: 18
+
+## Recursos
+PV::0:(PV_MAX):(PV_MAX)
+ESPACOS_NIVEL_1::0:4:4
+
+## Ataques
+(Ataque com a maça)[1d20 + MOD_FOR + PROF](Dano da maça)[1d6 + MOD_FOR]{dano:concussao}
+
+Página: Testes
+## Testes
+(Iniciativa)[1d20 + MOD_DES]
+(Percepção)[1d20 + MOD_SAB]
+## Salvaguardas
+(Salvaguarda de Sabedoria)[1d20 + MOD_SAB + PROF]
+(Salvaguarda de Constituição)[1d20 + MOD_CON]
+
+Página: Magias
+## Rolagens rápidas
+(Curar Ferimentos)[2d8 + MOD_SAB]{cura:luz}
+## Truques
+(Chama Sagrada){amarelo}"""
+## Chama Sagrada (truque)
+Alcance 18 m. Salvaguarda de Destreza CD [CD_MAGIA].
+Dano: [1d8]{dano:radiante}
+"""
+
+Página: Inventário
+OURO::0:8:999999999
+POCOES_DE_CURA::0:2:10
+Cada uma: (Poção de Cura)[2d4 + 2]{cura:pocao}
+Cota de Malha, Escudo, Maça, Símbolo Sagrado.
+
+ANTES DE RESPONDER, CONFIRA
+- Cada variável numa linha, sem formatação; toda variável usada numa conta foi definida.
+- Nenhuma rolagem formatada; todo tipo de dano e cura é da lista.
+- A ficha tem PV e a rolagem (Iniciativa).
+Se faltar informação sobre o personagem, pergunte ao usuário antes de escrever a ficha.</pre>
                 </div>
                 <div id="ajuda-fichas-rodape">
                     <p>(ou peça a alguma ia pra fazer uma ficha pra você com essas instruções)</p>

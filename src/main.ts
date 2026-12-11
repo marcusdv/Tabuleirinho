@@ -146,6 +146,7 @@ import {
     TOLERANCIA_PORTA,
     PASSOS_DESFAZER_VISAO,
     MAX_BYTES_DESFAZER_AREA,
+    PX_ARRASTO_TIRA_BOLSA,
 } from "./config";
 import { areaNoPonto, distanciaEmCasas } from "./desenhos";
 import { preverGrade } from "./coordenadas";
@@ -502,7 +503,7 @@ async function iniciar(): Promise<void> {
     // A COLUNA da direita tem duas abas, "Chat" e "Bolsa" (ver ui/lateral.ts). O chat e a lateral dependem um do outro: cada um recebe uma função que só
     // roda depois de os dois existirem.
     const lateral = criarLateral({ aoMostrarChat: () => chat.mostrou() });
-    criarCelular(lateral); // (o layout do celular: a barra de baixo e a gaveta das ferramentas; no computador não aparece)
+    const celular = criarCelular(lateral); // (o layout do celular: a barra de baixo e a gaveta das ferramentas; no computador não aparece)
     let meuUsuario: string | null = null; // o id de usuário desta pessoa (o servidor o manda ao entrar; declarado aqui em cima porque as notas o leem já na criação)
     // A aba NOTAS (06/12/2026): online, cada pedido vai ao SERVIDOR e a nota volta pelo evento "nota" (nada muda antes); no modo local, as notas vivem só nesta aba do navegador.
     let notasLocais: Nota[] = [];
@@ -1653,13 +1654,22 @@ async function iniciar(): Promise<void> {
     });
 
     // A bolsa de tokens (canto inferior direito). Os arrastos que começam nela passam pelos tokens.
+    let inicioDoArrastoDaBolsa: { x: number; y: number } | null = null; // (onde o arrasto saiu da bolsa: no celular, andar dali tira a bolsa da frente)
     const bolsa = criarBolsa({
         aoComecarArrasto: (id, ponto) => {
             if (calibragem.ativa || ferramentaAtual !== "mover") return false; // com uma ferramenta ligada, os tokens ficam parados
             tokens.iniciarArrastoDaBolsa(id, ponto);
+            inicioDoArrastoDaBolsa = ponto;
             return tokens.arrastando;
         },
-        aoArrastar: (ponto) => tokens.arrastarPara(ponto),
+        aoArrastar: (ponto) => {
+            // No CELULAR a bolsa cobre a tela: quando o arrasto ANDA de verdade (um clique não tira a bolsa), a vista vai para o mapa (ui/celular.ts).
+            if (inicioDoArrastoDaBolsa && Math.hypot(ponto.x - inicioDoArrastoDaBolsa.x, ponto.y - inicioDoArrastoDaBolsa.y) > PX_ARRASTO_TIRA_BOLSA) {
+                inicioDoArrastoDaBolsa = null;
+                celular.aoArrastarDaBolsa();
+            }
+            tokens.arrastarPara(ponto);
+        },
         aoSoltar: () => tokens.soltar(),
         aoCriarToken: ({ nome, cor, corBorda, tamanho, imagem, ficha }) => {
             if (rede?.ativa) {

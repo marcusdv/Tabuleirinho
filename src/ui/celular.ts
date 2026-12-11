@@ -15,10 +15,16 @@ import type { AbaLateral, Lateral } from "./lateral";
 
 type Vista = "mapa" | AbaLateral;
 
-export function criarCelular(lateral: Lateral): void {
+/** O que o resto do app pede ao layout do celular. */
+export interface Celular {
+    /** Um token está sendo ARRASTADO da bolsa (11/12/2026, pedido do dono): no celular a bolsa cobre a tela, então a vista vai para o MAPA, onde ele pode ser solto. */
+    aoArrastarDaBolsa(): void;
+}
+
+export function criarCelular(lateral: Lateral): Celular {
     const barra = document.getElementById("barra-celular");
     const botaoFerramentas = document.getElementById("celular-ferramentas");
-    if (!barra || !botaoFerramentas) return;
+    if (!barra || !botaoFerramentas) return { aoArrastarDaBolsa: () => {} };
     const botoes = [...barra.querySelectorAll<HTMLButtonElement>("button[data-vista]")];
     const tela = window.matchMedia(`(max-width: ${LARGURA_MAX_CELULAR}px)`);
     let vista: Vista = "mapa"; // no celular começa pelo MAPA
@@ -53,4 +59,9 @@ export function criarCelular(lateral: Lateral): void {
     tela.addEventListener("change", () => {
         if (!tela.matches) fecharFerramentas();
     });
+    return {
+        aoArrastarDaBolsa() {
+            if (tela.matches && vista !== "mapa") mostrar("mapa"); // (fica no mapa depois de soltar: a pessoa vê onde o token caiu; a barra de baixo volta à bolsa)
+        },
+    };
 }

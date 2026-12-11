@@ -38,6 +38,8 @@ import {
     CHAVE_ORDEM_FICHAS,
     CHAVE_ORDEM_TOKENS,
     MAX_GRUPOS,
+    MS_SEGURAR_ARRASTO_BOLSA,
+    PX_TOLERANCIA_SEGURAR,
 } from "../config";
 import { estado, fichaDeJogador, podeConfigurarToken, podeEditarFicha, podeExcluirFicha, podeExcluirToken, fichaUnicaComVariosTokens, modelosDaFicha, motivoFichaOcupada, quantosModelos, type Ficha, type Grupo, type Pasta, type StatusNovo, type Token } from "../estado";
 import { criarEditorGrupo } from "./editorGrupo";
@@ -483,17 +485,56 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
     // ---------------------------------------------------------------
 
     /** Acompanha o mouse pelo documento até soltar (o clique começou fora do canvas). */
-    function acompanhar(): void {
+    function acompanhar(aoTerminar?: () => void): void {
         const mover = (e: PointerEvent): void => opcoes.aoArrastar({ x: e.clientX, y: e.clientY });
         const terminar = (): void => {
             document.removeEventListener("pointermove", mover);
             document.removeEventListener("pointerup", terminar);
             document.removeEventListener("pointercancel", terminar);
+            aoTerminar?.();
             opcoes.aoSoltar();
         };
         document.addEventListener("pointermove", mover);
         document.addEventListener("pointerup", terminar);
         document.addEventListener("pointercancel", terminar);
+    }
+
+    /**
+     * O ARRASTO PELO TOQUE (celular e tablet; 11/12/2026, pedido do dono: no celular não dava para pôr tokens no mapa). Com o dedo, começar o arrasto no
+     * aperto brigava com a ROLAGEM da lista (o navegador rola e cancela o arrasto). Agora: SEGURAR o dedo parado por MS_SEGURAR_ARRASTO_BOLSA começa o
+     * arrasto (e a partir daí a página não rola); deslizar antes disso é rolagem, e tocar e soltar é o clique de sempre (selecionar).
+     * No celular, quando o arrasto anda, a vista vai para o mapa (main.ts + ui/celular.ts), porque lá a bolsa cobre a tela.
+     */
+    let arrastandoPorToque = false;
+    function segurarParaArrastar(alvo: HTMLElement, aperto: PointerEvent, id: number): void {
+        const inicio = { x: aperto.clientX, y: aperto.clientY };
+        let ponto = inicio;
+        const desistir = (): void => {
+            window.clearTimeout(temporizador);
+            alvo.removeEventListener("pointermove", mexeu);
+            alvo.removeEventListener("pointerup", desistir);
+            alvo.removeEventListener("pointercancel", desistir);
+        };
+        const mexeu = (e: PointerEvent): void => {
+            ponto = { x: e.clientX, y: e.clientY };
+            if (Math.hypot(ponto.x - inicio.x, ponto.y - inicio.y) > PX_TOLERANCIA_SEGURAR) desistir(); // (andou: é rolagem)
+        };
+        const temporizador = window.setTimeout(() => {
+            desistir();
+            if (!opcoes.aoComecarArrasto(id, ponto)) return;
+            arrastandoPorToque = true;
+            // (o toque "prende" o ponteiro no item da lista; solto, os movimentos seguintes vão para o que está sob o dedo: o mapa, quando a bolsa sai da frente)
+            if (alvo.hasPointerCapture(aperto.pointerId)) alvo.releasePointerCapture(aperto.pointerId);
+            const semRolar = (t: TouchEvent): void => t.preventDefault(); // (cancelar o touchmove impede a página de rolar durante o arrasto)
+            document.addEventListener("touchmove", semRolar, { passive: false });
+            acompanhar(() => {
+                document.removeEventListener("touchmove", semRolar);
+                arrastandoPorToque = false;
+            });
+        }, MS_SEGURAR_ARRASTO_BOLSA);
+        alvo.addEventListener("pointermove", mexeu);
+        alvo.addEventListener("pointerup", desistir);
+        alvo.addEventListener("pointercancel", desistir);
     }
 
     /** Minúsculas, sem acento e com "×" virando "x": "Goblin Ágil 3×3" casa com "agil" e com "3x3". */
@@ -576,6 +617,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
                 ficha.addEventListener("pointerdown", (e) => {
                     pontoDoAperto = { x: e.clientX, y: e.clientY };
                     if (e.button !== 0 || expandida) return; // só o botão esquerdo, e não na tela cheia (a média arrasta para o mapa)
+                    if (e.pointerType === "touch") return segurarParaArrastar(ficha, e, token.id); // (no toque: segurar um instante; deslizar rola a lista)
                     e.preventDefault(); // sem selecionar texto nem arrastar a "imagem" do botão
                     if (opcoes.aoComecarArrasto(token.id, { x: e.clientX, y: e.clientY })) acompanhar();
                 });
@@ -588,6 +630,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
                 // Botão direito: menu de ações (em vez do menu do navegador). Num item fora da seleção, ele vira a seleção (como no Windows).
                 ficha.addEventListener("contextmenu", (e) => {
                     e.preventDefault();
+                    if (arrastandoPorToque) return; // (o dedo parado DURANTE o arrasto não abre o menu)
                     if (!selecao.tokens.ids.has(token.id)) selecionarSo(selecao.tokens, token.id);
                     if (selecao.tokens.ids.size > 1) abrirMenuSelecao(e.clientX, e.clientY);
                     else abrirMenuFicha(token, e.clientX, e.clientY);
