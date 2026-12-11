@@ -74,9 +74,6 @@
 #bolsa.expandida #bolsa-mapas-enviar {
     order: 1;
 }
-#bolsa.expandida #bolsa-mapas-busca {
-    order: 2;
-}
 #bolsa.expandida #bolsa-mapas-configurar {
     order: 4;
 }
@@ -85,8 +82,8 @@
     order: 5;
     flex-basis: 100%;
 }
+
 /* A PESQUISA de cada aba (Mapas e Condições têm a sua; Tokens e Fichas usam a do topo): mesma altura dos botões, esticando até um limite. */
-#bolsa.expandida #bolsa-mapas-busca,
 #bolsa.expandida #bolsa-condicoes-busca {
     flex: 1 1 220px;
     max-width: 460px;

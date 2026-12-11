@@ -33,19 +33,19 @@ ok("1b) o cartão EMBAIXO continua com 'Remover do tabuleiro' (a confirmação, 
 ok("1c) sem status nos tokens de teste, o menu explica que nenhuma ação vale para todos, mas oferece 'Add condição'", (await p.locator("#menu-grupo-mapa .grupo-vazio").count()) === 1 && (await p.locator("#menu-grupo-mapa button", { hasText: "Add condição" }).count()) === 1);
 
 await p.locator("#menu-grupo-mapa button", { hasText: "Add condição" }).click();
-ok("1d) a grade de condições aparece (as 18)", (await p.locator("#menu-grupo-mapa .condicao-grupo").count()) === 18);
-await p.locator("#menu-grupo-mapa .condicao-grupo", { hasText: "Caído" }).first().click();
+ok("1d) a grade de condições aparece (as 18), no painel ao lado", (await p.locator("#menu-grupo-lado .condicao-grupo").count()) === 18);
+await p.locator("#menu-grupo-lado .condicao-grupo", { hasText: "Caído" }).first().click();
 const c1 = await estadoToken(1), c2 = await estadoToken(2);
 ok("1e) a condição foi ligada nos DOIS tokens", c1.condicoes.includes("Caido") && c2.condicoes.includes("Caido"), JSON.stringify([c1.condicoes, c2.condicoes]));
-ok("1f) o menu CONTINUA aberto ao escolher (dá para escolher várias condições) e o botão ficou marcado", (await p.locator("#menu-grupo-mapa").isVisible()) && (await p.locator("#menu-grupo-mapa .condicao-grupo.ativa").count()) === 1);
+ok("1f) o menu CONTINUA aberto ao escolher (dá para escolher várias condições) e o botão ficou marcado", (await p.locator("#menu-grupo-mapa").isVisible()) && (await p.locator("#menu-grupo-lado .condicao-grupo.ativa").count()) === 1);
 await p.keyboard.press("Escape"); // (fecha o painel para o resto do teste)
 await p.waitForTimeout(150);
 
 // clicar de novo (todos já têm): desliga de todos
 await selecionarDois();
 await p.locator("#menu-grupo-mapa button", { hasText: "Add condição" }).click();
-ok("1g) a condição que todos têm aparece marcada", (await p.locator("#menu-grupo-mapa .condicao-grupo.ativa").count()) === 1);
-await p.locator("#menu-grupo-mapa .condicao-grupo.ativa").click();
+ok("1g) a condição que todos têm aparece marcada", (await p.locator("#menu-grupo-lado .condicao-grupo.ativa").count()) === 1);
+await p.locator("#menu-grupo-lado .condicao-grupo.ativa").click();
 ok("1h) clicar nela tira de todos", !(await estadoToken(1)).condicoes.includes("Caido") && !(await estadoToken(2)).condicoes.includes("Caido"));
 
 // dano em área: dá uma ficha de PV aos dois tokens (pelo estado) e abre o menu de novo

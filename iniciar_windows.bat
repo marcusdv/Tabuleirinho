@@ -1,10 +1,12 @@
 @echo off
 rem =====================================================================
-rem INICIAR O TABULEIRINHO (Windows): liga o servidor do jogo. Dê dois cliques neste arquivo.
+rem INICIAR O TABULEIRINHO (Windows): liga o servidor do jogo. De dois cliques neste arquivo.
 rem Confere o que o servidor precisa e, se faltar algo, diz o que fazer. Quem baixou o CODIGO e mexeu nele tem o site gerado de novo
 rem sozinho (npm run build) quando o codigo e mais novo que a pasta dist (scripts\site-desatualizado.mjs; 08/12/2026).
 rem =====================================================================
-chcp 65001 >nul
+rem SEM ACENTOS NESTE ARQUIVO e sem chcp 65001 (10/12/2026): no Windows 10, um .bat em UTF-8 com letras acentuadas faz o cmd perder
+rem a posicao no arquivo (o acento tem 2 bytes) e executar pedacos de linhas ('ULEIRINHO' nao e reconhecido...). As mensagens do
+rem servidor continuam com acento: quem as escreve e o Node, que mostra acentos no console sem precisar do chcp.
 cd /d "%~dp0"
 title Tabuleirinho - servidor
 
@@ -46,15 +48,15 @@ goto depois_de_instalar
 
 :erro_instalar
 echo.
-echo Não deu para baixar as bibliotecas (veja o erro acima).
-echo   - Confira a internet e dê dois cliques em iniciar_windows.bat de novo.
+echo Nao deu para baixar as bibliotecas (veja o erro acima).
+echo   - Confira a internet e de dois cliques em iniciar_windows.bat de novo.
 echo.
 pause
 exit /b 1
 
 :gerar_site
 echo.
-echo O código do site mudou desde a última vez: gerando o site de novo (npm run build)...
+echo O codigo do site mudou desde a ultima vez: gerando o site de novo (npm run build)...
 echo.
 call npm run build
 if errorlevel 1 goto erro_build
@@ -62,24 +64,24 @@ goto conferir_site
 
 :erro_build
 echo.
-echo Não deu para gerar o site (veja o erro acima).
-echo   - Corrija o erro e dê dois cliques em iniciar_windows.bat de novo.
+echo Nao deu para gerar o site (veja o erro acima).
+echo   - Corrija o erro e de dois cliques em iniciar_windows.bat de novo.
 echo.
 pause
 exit /b 1
 
 :sem_node
 echo.
-echo O Node.js não foi encontrado.
-echo   - Instale o Node, versão 22.18 ou mais nova, em https://nodejs.org
-echo   - Depois dê dois cliques em iniciar_windows.bat de novo.
+echo O Node.js nao foi encontrado.
+echo   - Instale o Node, versao 22.18 ou mais nova, em https://nodejs.org
+echo   - Depois de dois cliques em iniciar_windows.bat de novo.
 echo.
 pause
 exit /b 1
 
 :node_antigo
 echo.
-echo O Node.js é antigo demais. O Tabuleirinho precisa da versão 22.18 ou mais nova.
+echo O Node.js e antigo demais. O Tabuleirinho precisa da versao 22.18 ou mais nova.
 echo   - Baixe a atual em https://nodejs.org
 echo.
 pause
@@ -87,16 +89,16 @@ exit /b 1
 
 :sem_site
 echo.
-echo O site ainda não foi gerado, falta a pasta dist.
-echo   - Se você baixou o pacote pronto, ele veio incompleto: baixe de novo.
-echo   - Se você baixou o código, rode: npm install e depois npm run build
+echo O site ainda nao foi gerado, falta a pasta dist.
+echo   - Se voce baixou o pacote pronto, ele veio incompleto: baixe de novo.
+echo   - Se voce baixou o codigo, rode: npm install e depois npm run build
 echo.
 pause
 exit /b 1
 
 :sem_modulos
 echo.
-echo Falta a dependência do servidor, a pasta node_modules\ws.
+echo Falta a dependencia do servidor, a pasta node_modules\ws.
 echo   - Rode: npm install --omit=dev
 echo.
 pause

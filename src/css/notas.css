@@ -763,7 +763,8 @@
 
 /* ---------- BUSCA, GRUPOS E PASTAS DAS NOTAS (09/12/2026, pedido do dono: "o mesmo método de layout de tokens e fichas") ---------- */
 /* A LINHA DE FILTROS: os chips dos grupos (bolsona) ou o "Grupos ▾" (bolsinha) e o "+ Grupo" do mestre; o visual dos chips é o `.bolsa-chip` (bolsaAbas.css). */
-#notas-organizar {
+#notas-organizar,
+#bolsa-mapas-organizar {
     flex: none;
     display: flex;
     align-items: center;
@@ -771,7 +772,8 @@
     min-width: 0;
 }
 /* A ORDEM das notas: o mesmo visual do "Ordenar" dos tokens e das fichas (#bolsa-ordem, bolsaAbas.css). (`#notas #notas-ordem` vence o `#notas select` daqui.) */
-#notas #notas-ordem {
+#notas #notas-ordem,
+#bolsa-mapas #bolsa-mapas-ordem {
     flex: none;
     max-width: 130px;
     height: 22px;
@@ -783,7 +785,8 @@
     border: 1px solid #4a4a58;
     border-radius: 6px;
 }
-#notas-grupos-chips {
+#notas-grupos-chips,
+#bolsa-mapas-grupos-chips {
     flex: 1;
     min-width: 0;
     display: flex;
@@ -791,10 +794,12 @@
     overflow-x: auto;
     scrollbar-width: none;
 }
-#notas-grupos-chips::-webkit-scrollbar {
+#notas-grupos-chips::-webkit-scrollbar,
+#bolsa-mapas-grupos-chips::-webkit-scrollbar {
     display: none;
 }
-#notas-filtro-grupos {
+#notas-filtro-grupos,
+#bolsa-mapas-filtro-grupos {
     flex: 1;
     min-width: 0;
     justify-content: space-between;

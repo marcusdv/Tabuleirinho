@@ -8,7 +8,7 @@ const erros = [];
 p.on("pageerror", (e) => erros.push(String(e)));
 await abrirPagina(p);
 await p.evaluate(() => window.__tabuleirinho.semear([{ id: 81, nome: "Goblin", imagem: null, col: 0, row: 0, cor: 0xe5484d, corBorda: 0xffffff, size: 1, guardado: true }, { id: 82, nome: "Orc", imagem: null, col: 0, row: 0, cor: 0x2fc28a, corBorda: 0xffffff, size: 1, guardado: true }]));
-await p.click("#bolsa-gerenciar");
+await p.click("#lateral-abrir-bolsona");
 await p.waitForTimeout(400);
 const nomes = () => p.locator("#bolsa-itens .ficha .ficha-nome").allInnerTexts();
 

@@ -48,4 +48,4 @@ Ao ligar, em bullets por tema: SERVIDOR (endereço e pasta de dados), COMO ENTRA
 ## Túnel (cloudflared)
 
 - Comando (igual no Linux, macOS e Windows; só a instalação muda): `cloudflared tunnel --url http://127.0.0.1:3737`. O endereço `https://algo.trycloudflare.com` que ele mostra é o que se manda aos jogadores e muda a cada vez.
-- O README tem a instalação passo a passo por sistema.
+- O `LEIA-ME.txt` tem a instalação passo a passo por sistema. Página oficial de download: https://developers.cloudflare.com/tunnel/downloads/ (GitHub: https://github.com/cloudflare/cloudflared)

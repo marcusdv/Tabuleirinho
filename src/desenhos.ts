@@ -118,6 +118,19 @@ function conjuntoDaArea(d: DadosDaArea): Set<number> {
     if (!conjunto) casasGuardadas.set(d, (conjunto = conjuntoDeCasas(casasDaArea(d))));
     return conjunto;
 }
+/**
+ * A ÁREA DE EFEITO sob o ponto `p` (em casas): a de CIMA (a última da lista) que tem a casa desse ponto pintada; null = nenhuma. As EMANAÇÕES não contam (pedido do
+ * dono, 11/12/2026: soltar um dano ou uma cura do chat numa área vale para todos os tokens dela, menos nas emanações). Usado por main.ts ao soltar o número.
+ */
+export function areaNoPonto(desenhos: readonly Desenho[], p: Ponto): (Desenho & { tipo: "area" }) | null {
+    const chave = chaveDaCasa(Math.floor(p.x), Math.floor(p.y));
+    for (let i = desenhos.length - 1; i >= 0; i--) {
+        const d = desenhos[i];
+        if (d.tipo === "area" && d.forma !== "emanacao" && conjuntoDaArea(d).has(chave)) return d;
+    }
+    return null;
+}
+
 /** A borracha (centro `p`, alcance `folga`, em casas) toca numa casa pintada desta área? (A área é PREENCHIDA: tocar dentro dela a apaga.) */
 function areaAtingida(d: DadosDaArea, p: Ponto, folga: number): boolean {
     const conjunto = conjuntoDaArea(d);

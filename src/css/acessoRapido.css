@@ -219,6 +219,32 @@
         linear-gradient(to top right, transparent 45%, #e5484d 45%, #e5484d 55%, transparent 55%),
         #24242c;
 }
+/* AS CORES de um menu (barra rápida e cartão; 10/12/2026, ui/seletorDeCor.ts `coresDoMenu`): a PALETA_DE_CORES numa grade de --colunas (12) amostras menores. */
+#menu-rolagem .acesso-rapido-amostras.menu-cores {
+    grid-template-columns: repeat(var(--colunas, 12), 16px);
+    gap: 3px;
+}
+#menu-rolagem .menu-cores .acesso-rapido-amostra {
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+}
+/* Embaixo da grade: o "sem cor" e a barra "Outra cor" (o seletor livre), que ocupa o resto da linha. */
+#menu-rolagem .menu-cores-baixo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+#menu-rolagem .menu-cores-baixo .seletor-cor-botao {
+    flex: 1;
+    height: 24px;
+    margin-top: 0;
+}
+/* A cor de agora veio do seletor livre (fora da paleta): a barra fica marcada, como uma amostra escolhida. */
+#menu-rolagem .menu-cores-baixo.com-cor-livre .seletor-cor-botao {
+    outline: 2px solid #9a9aab;
+    outline-offset: 1px;
+}
 .acesso-rapido-icone-amostra {
     width: 16px;
     height: 16px;

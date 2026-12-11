@@ -8,7 +8,7 @@
 // =====================================================================
 
 import { Container, Graphics, Sprite, Texture, type PointData } from "pixi.js";
-import { ALFA_ESCURO_EXPLORADO, ALFA_FOG_MESTRE, ALFA_FOG_MESTRE_EXPLORADO, ALFA_FOG_MESTRE_VISTO, ESCALA_SOMBRA_LISA, MARGEM_DA_BORDA_DA_LUZ, MAX_PIXELS_SOMBRA_LISA, TAMANHO_CASA } from "../config";
+import { ALFA_ESCURO_EXPLORADO, ALFA_FOG_MESTRE, ALFA_FOG_MESTRE_EXPLORADO, ALFA_FOG_MESTRE_LUZ, ALFA_FOG_MESTRE_VISTO, ESCALA_SOMBRA_LISA, MAX_PIXELS_SOMBRA_LISA, TAMANHO_CASA } from "../config";
 import { estado } from "../estado";
 import { casasDaForma, contornoDasCasas, pintarTraco, RAIO_MAX_FOG, RAIO_MIN_FOG, SUB_FOG, type FormaDeFog, type MascaraDeFog, type TracoDeFog } from "../fog";
 import type { Camera } from "./camera";
@@ -40,6 +40,8 @@ export interface FogDoTabuleiro extends FerramentaDeArrasto {
     pairar(ponto: PointData | null): void;
     /** Esconde a camada de fog (o mestre está configurando o mapa e precisa ver o mapa limpo). */
     ocultar(esconder: boolean): void;
+    /** As LUZES do mapa para o MESTRE (11/12/2026; os polígonos vêm de tabuleiro/luzesDoMestre.ts): onde há luz, o fog do mestre fica limpo (ALFA_FOG_MESTRE_LUZ). */
+    definirLuzesDoMestre(poligonos: number[][]): void;
 }
 
 export function criarFog(camera: Camera, opcoes: OpcoesFog): FogDoTabuleiro {
@@ -55,6 +57,7 @@ export function criarFog(camera: Camera, opcoes: OpcoesFog): FogDoTabuleiro {
 
     let canvas: HTMLCanvasElement | null = null;
     let canvasDaLuz: HTMLCanvasElement | null = null; // (onde os polígonos de visão são pintados: ver luzDosPoligonos)
+    let luzesDoMestre: number[][] = []; // (os polígonos de todas as luzes do mapa, só para o mestre: ver tabuleiro/luzesDoMestre.ts)
     let textura: Texture | null = null;
     let pedidoDeDesenho = 0;
     let modo: "cobrir" | "revelar" | null = null;
@@ -109,18 +112,38 @@ export function criarFog(camera: Camera, opcoes: OpcoesFog): FogDoTabuleiro {
         // escadinha), e sim dos polígonos, recortados por cima no fim. Na grade, o que se vê agora conta como "já explorado". Sem polígonos, a grade decide, como antes.
         const poligonos = (visao ? visao.poligonos : filtros?.poligonos) ?? [];
         const comPoligonos = poligonos.length > 0;
+        // A BEIRA EXATA (pedido do dono, 11/12/2026: "a visão vai até a borda e não ultrapassa, no formato da borda, sem serrilhar"). A grade do "vê agora" passa um
+        // pouquinho do polígono, em escadinha; esses pontinhos, fora do polígono, não podem ganhar o véu do "explorado" (seria uma faixa serrilhada além da borda).
+        // Cada um fica com o tom do que está EM VOLTA dele fora da visão: véu, se ali perto há terreno já explorado; escuro, se não há. Dentro do polígono a luz limpa tudo.
+        const RAIO_EM_VOLTA = 2; // (em pontinhos: a grade passa do polígono no máximo ~1 pontinho)
+        const exploradoEmVolta = (visto: MascaraDeFog, explorado: MascaraDeFog, i: number): boolean => {
+            const x = i % w;
+            const y = (i - x) / w;
+            for (let yy = Math.max(0, y - RAIO_EM_VOLTA); yy <= Math.min(h - 1, y + RAIO_EM_VOLTA); yy++) {
+                for (let xx = Math.max(0, x - RAIO_EM_VOLTA); xx <= Math.min(w - 1, x + RAIO_EM_VOLTA); xx++) {
+                    const j = yy * w + xx;
+                    const b = 1 << (j & 7);
+                    if ((explorado.bits[j >> 3] & b) !== 0 && (visto.bits[j >> 3] & b) === 0) return true;
+                }
+            }
+            return false;
+        };
         for (let i = 0; i < w * h; i++) {
             const byte = i >> 3;
             const bit = 1 << (i & 7);
             if ((bits[byte] & bit) === 0) continue; // (revelado pelo mestre: limpo para todos)
             let alfa = estado.mestre ? alfaMestre : 255;
             if (filtros) {
-                if (!comPoligonos && (filtros.mascara.bits[byte] & bit) !== 0) alfa = alfaMestreVisto; // (algum jogador vê aqui agora)
+                const vendo = (filtros.mascara.bits[byte] & bit) !== 0; // (algum jogador vê aqui agora)
+                if (vendo && !comPoligonos) alfa = alfaMestreVisto;
+                else if (vendo) alfa = exploradoEmVolta(filtros.mascara, filtros.explorado, i) ? alfaMestreExplorado : alfaMestre; // (a beira: ver acima)
                 else if ((filtros.explorado.bits[byte] & bit) !== 0) alfa = alfaMestreExplorado; // (algum jogador já esteve aqui)
             }
             if (visao) {
-                if (!comPoligonos && (visao.mascara.bits[byte] & bit) !== 0) continue; // (os tokens dele veem aqui agora)
-                if ((visao.explorado.bits[byte] & bit) !== 0) alfa = alfaExplorado; // (já viu: conhece o terreno)
+                const vendo = (visao.mascara.bits[byte] & bit) !== 0; // (os tokens dele veem aqui agora)
+                if (vendo && !comPoligonos) continue;
+                if (vendo) alfa = exploradoEmVolta(visao.mascara, visao.explorado, i) ? alfaExplorado : 255; // (a beira: ver acima)
+                else if ((visao.explorado.bits[byte] & bit) !== 0) alfa = alfaExplorado; // (já viu: conhece o terreno)
             }
             alfas[i] = alfa;
         }
@@ -134,6 +157,17 @@ export function criarFog(camera: Camera, opcoes: OpcoesFog): FogDoTabuleiro {
                 if (l === 0 || final[i] === 0) continue;
                 if (visao) final[i] = Math.round((final[i] * (255 - l)) / 255);
                 else if (final[i] > alfaMestreVisto) final[i] = Math.round(final[i] - ((final[i] - alfaMestreVisto) * l) / 255);
+            }
+        }
+        if (estado.mestre && luzesDoMestre.length > 0) {
+            // A LUZ PARA O MESTRE (11/12/2026): onde QUALQUER luz do mapa alcança (de monstro, de jogador ou um foco), o fog do mestre fica no tom da luz (limpo),
+            // como o jogador vê a área iluminada; assim ele sabe até onde cada luz chega, com as paredes cortando.
+            const alfaLuz = Math.round(255 * ALFA_FOG_MESTRE_LUZ);
+            const luz = luzDosPoligonos(luzesDoMestre, W, H, SUB_FOG * Math.max(1, escala));
+            for (let i = 0; i < final.length; i++) {
+                const l = luz[i * 4 + 3];
+                if (l === 0 || final[i] <= alfaLuz) continue;
+                final[i] = Math.round(final[i] - ((final[i] - alfaLuz) * l) / 255);
             }
         }
         const dados = contexto.createImageData(W, H);
@@ -152,10 +186,7 @@ export function criarFog(camera: Camera, opcoes: OpcoesFog): FogDoTabuleiro {
         imagem.height = mascara.linhas * TAMANHO_CASA;
         imagem.alpha = 1; // (a transparência do mestre agora vai em cada pontinho: ALFA_FOG_MESTRE e os filtros)
     }
-    /**
-     * Os POLÍGONOS DE VISÃO (em casas) pintados num canvas de W × H (`pixelsPorCasa` pixels por casa), ALARGADOS `MARGEM_DA_BORDA_DA_LUZ` (um traço em volta): a
-     * margem cobre a pequena ondulação do "já explorado" bem na beira da luz. Devolve os pixels (RGBA; vale o A).
-     */
+    /** Os POLÍGONOS DE VISÃO (em casas) pintados num canvas de W × H (`pixelsPorCasa` pixels por casa), do tamanho exato (sem margem: a luz não passa da borda). Devolve os pixels (RGBA; vale o A). */
     function luzDosPoligonos(poligonos: readonly number[][], W: number, H: number, pixelsPorCasa: number): Uint8ClampedArray {
         if (!canvasDaLuz || canvasDaLuz.width !== W || canvasDaLuz.height !== H) {
             canvasDaLuz = document.createElement("canvas");
@@ -167,16 +198,12 @@ export function criarFog(camera: Camera, opcoes: OpcoesFog): FogDoTabuleiro {
         c.clearRect(0, 0, W, H);
         c.setTransform(pixelsPorCasa, 0, 0, pixelsPorCasa, 0, 0); // (a partir daqui, as medidas são em CASAS)
         c.fillStyle = "#fff";
-        c.strokeStyle = "#fff";
-        c.lineWidth = 2 * MARGEM_DA_BORDA_DA_LUZ;
-        c.lineJoin = "round";
         for (const p of poligonos) {
             c.beginPath();
             c.moveTo(p[0], p[1]);
             for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]);
             c.closePath();
             c.fill();
-            c.stroke();
         }
         return c.getImageData(0, 0, W, H).data;
     }
@@ -360,6 +387,11 @@ export function criarFog(camera: Camera, opcoes: OpcoesFog): FogDoTabuleiro {
         ocultar(esconder) {
             escondido = esconder;
             desenhar();
+        },
+        definirLuzesDoMestre(poligonos) {
+            if (poligonos.length === 0 && luzesDoMestre.length === 0) return;
+            luzesDoMestre = poligonos;
+            pedirDesenho();
         },
     };
 }

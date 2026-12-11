@@ -14,15 +14,18 @@
 import { MAX_NIVEIS_PASTA } from "../config";
 import { cabePastaDentro, caminhoDaPasta, estado, podeMoverPasta, type Pasta } from "../estado";
 
-export type TipoDePasta = "tokens" | "fichas" | "notas";
-const TIPOS_DE_PASTA: readonly TipoDePasta[] = ["tokens", "fichas", "notas"];
+// (os MAPAS, 11/12/2026: a aba Mapas cria a SUA instância deste módulo, em ui/bolsaMapas.ts; os ids dos mapas são TEXTO, por isso o arrasto deles vai por `aoMoverMapas`)
+export type TipoDePasta = "tokens" | "fichas" | "notas" | "mapas";
+const TIPOS_DE_PASTA: readonly TipoDePasta[] = ["tokens", "fichas", "notas", "mapas"];
 
 export interface OpcoesPastasDaBolsa {
     aoCriar(tipo: TipoDePasta, nome: string, pai: number | null): void;
     aoRenomear(pasta: Pasta, nome: string): void;
     aoMoverPasta(pasta: Pasta, pai: number | null): void;
     aoExcluir(pasta: Pasta): void;
-    aoMoverItens(tipo: TipoDePasta, ids: number[], pasta: number | null): void;
+    aoMoverItens(tipo: Exclude<TipoDePasta, "mapas">, ids: number[], pasta: number | null): void;
+    /** Arrastaram MAPAS (ids de texto) até uma pasta (só na instância da aba Mapas). */
+    aoMoverMapas?(ids: string[], pasta: number | null): void;
     aoCompartilhar(pasta: Pasta): void;
     /** A visão em pastas desta aba está ligada? (o botão da barra a liga e desliga) */
     visaoLigada(tipo: TipoDePasta): boolean;
@@ -46,18 +49,18 @@ export interface PastasDaBolsa {
     /** Os ladrilhos das pastas que estão na pasta aberta (para pôr no começo da grade). */
     ladrilhos(tipo: TipoDePasta, tag: "div" | "li"): HTMLElement[];
     /** Liga o ARRASTO de um item (só na tela cheia): `ids()` diz quais vão junto (os selecionados, se ele está entre eles). */
-    ligarArrastoDoItem(el: HTMLElement, tipo: TipoDePasta, ids: () => number[]): void;
+    ligarArrastoDoItem(el: HTMLElement, tipo: TipoDePasta, ids: () => number[] | string[]): void;
     /** Acabou de soltar um arrasto? (o "click" que o navegador dispara depois não deve selecionar nem abrir o item) */
     engolirClique(): boolean;
 }
 
 const LIMIAR_ARRASTO = 6; // px que o mouse anda antes de virar arrasto
 /** Como se fala dos itens de cada tipo nas dicas ("arraste tokens para cá"). */
-const nomeDosItens = (tipo: TipoDePasta): string => ({ tokens: "tokens", fichas: "fichas", notas: "notas" })[tipo];
+const nomeDosItens = (tipo: TipoDePasta): string => ({ tokens: "tokens", fichas: "fichas", notas: "notas", mapas: "mapas" })[tipo];
 
 export function criarPastasDaBolsa(opcoes: OpcoesPastasDaBolsa): PastasDaBolsa {
-    const aberta: Record<TipoDePasta, number | null> = { tokens: null, fichas: null, notas: null };
-    const barras: Record<TipoDePasta, HTMLElement> = { tokens: document.createElement("div"), fichas: document.createElement("div"), notas: document.createElement("div") };
+    const aberta: Record<TipoDePasta, number | null> = { tokens: null, fichas: null, notas: null, mapas: null };
+    const barras: Record<TipoDePasta, HTMLElement> = { tokens: document.createElement("div"), fichas: document.createElement("div"), notas: document.createElement("div"), mapas: document.createElement("div") };
     for (const tipo of TIPOS_DE_PASTA) {
         barras[tipo].className = "bolsa-pastas-barra";
         barras[tipo].dataset.tipo = tipo; // (o CSS mostra só a barra da aba aberta)
@@ -105,7 +108,7 @@ export function criarPastasDaBolsa(opcoes: OpcoesPastasDaBolsa): PastasDaBolsa {
             return b;
         };
         menu.append(item("Abrir", () => irPara(pasta.tipo, pasta.id)), item("Renomear", renomear));
-        if (opcoes.ehMestre()) menu.append(item("Compartilhar…", () => opcoes.aoCompartilhar(pasta)));
+        if (opcoes.ehMestre() && pasta.tipo !== "mapas") menu.append(item("Compartilhar…", () => opcoes.aoCompartilhar(pasta))); // (as pastas de mapas são só do mestre: não se compartilham)
         if (pasta.pai !== null) menu.append(item("Tirar desta pasta (subir um nível)", () => opcoes.aoMoverPasta(pasta, caminhoDaPasta(pasta.pai).at(-2)?.id ?? null)));
         menu.append(item("Excluir pasta", () => opcoes.aoExcluir(pasta)));
         document.body.append(menu);
@@ -342,7 +345,9 @@ export function criarPastasDaBolsa(opcoes: OpcoesPastasDaBolsa): PastasDaBolsa {
                         ? estado.tokens.filter((t) => t.guardado && t.copiaDe === null && !t.somenteMapa && t.pasta === pasta.id).length
                         : tipo === "fichas"
                           ? estado.fichas.filter((f) => f.pasta === pasta.id).length
-                          : opcoes.quantasNotasNaPasta(pasta.id)) + estado.pastas.filter((p) => p.pai === pasta.id).length;
+                          : tipo === "mapas"
+                            ? estado.mapas.filter((m) => m.pasta === pasta.id).length
+                            : opcoes.quantasNotasNaPasta(pasta.id)) + estado.pastas.filter((p) => p.pai === pasta.id).length;
                 el.title = `${pasta.nome}: duplo clique para abrir; arraste ${nomeDosItens(tipo)} para cá; botão direito: mais opções`;
                 const icone = document.createElement("span");
                 icone.className = "bolsa-pasta-icone";
@@ -375,7 +380,8 @@ export function criarPastasDaBolsa(opcoes: OpcoesPastasDaBolsa): PastasDaBolsa {
             el.addEventListener("pointerdown", (e) => {
                 if (e.button !== 0 || (e.target as HTMLElement).closest(".item-estrela")) return;
                 const lista = ids();
-                arrastar(e, lista.length === 1 ? "1 item" : `${lista.length} itens`, (alvo) => opcoes.aoMoverItens(tipo, lista, alvo), (alvo) => alvo !== aberta[tipo]);
+                const soltar = (alvo: number | null): void => (tipo === "mapas" ? opcoes.aoMoverMapas?.(lista as string[], alvo) : opcoes.aoMoverItens(tipo, lista as number[], alvo));
+                arrastar(e, lista.length === 1 ? "1 item" : `${lista.length} itens`, soltar, (alvo) => alvo !== aberta[tipo]);
             });
         },
         engolirClique: () => Date.now() - ultimoSoltar < 300,

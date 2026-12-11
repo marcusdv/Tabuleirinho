@@ -49,31 +49,16 @@
     border-color: #6a6a7a;
     color: #ffffff;
 }
-/* "Abrir bolsa" (abre a tela cheia): um botão de TEXTO (dourado, para se notar). Na bolsa do canto fica no PÉ dela, numa barra fina de largura total, fora da linha das abas e dos filtros. */
+/* "Abrir bolsa" (o botão do rodapé da bolsinha): SAIU em 11/12/2026, pedido do dono ("remover o botão de abrir bolsa do rodapé"). A tela cheia abre pelo ⤢ da aba
+   "Bolsa" (#lateral-abrir-bolsona) e pela tecla Q. O elemento continua no HTML só como ÂNCORA (as barras das pastas da bolsinha moram logo antes dele; ui/bolsa.ts). */
 #bolsa-gerenciar {
-    margin-left: auto;
-    height: 26px;
-    padding: 0 12px;
-    font-size: 12px;
-    font-weight: 600;
-    color: inherit;
-    border-color: #4a4a58;
-    white-space: nowrap;
+    display: none;
 }
-#bolsa:not(.expandida) #bolsa-gerenciar {
-    flex: none;
-    width: 100%;
-    height: 28px;
-    margin: 10px 0 0;
-}
-/* Com MUITOS itens, o fim das listas (tokens, fichas e mapas) tem uma FOLGA antes da barra "Abrir bolsa": o último item rola até parar acima dela, com respiro, e nunca encostado nem por baixo. */
+/* Com MUITOS itens, o fim das listas (tokens, fichas e mapas) tem uma FOLGA: o último item rola até parar com respiro (acima da barra das pastas, no rodapé). */
 #bolsa:not(.expandida) #bolsa-itens,
 #bolsa:not(.expandida) #bolsa-fichas-lista,
 #bolsa:not(.expandida) #bolsa-mapas-lista {
     padding-bottom: 14px;
-}
-#bolsa.expandida #bolsa-gerenciar {
-    display: none; /* a tela cheia tem o botão Fechar */
 }
 #bolsa:not(.expandida) .bolsa-titulo {
     display: none; /* na coluna a aba "Bolsa" já diz o nome */
@@ -89,7 +74,8 @@
    "+ Criar ficha" na aba Fichas. */
 #bolsa-busca,
 #bolsa-fichas-busca,
-#bolsa-notas-busca {
+#bolsa-notas-busca,
+#bolsa-mapas-busca {
     order: 9;
     flex: 1 1 0;
     min-width: 0;
@@ -126,7 +112,6 @@
     border-color: #4a4a58;
 }
 #bolsa.expandida #bolsa-filtros-botao,
-#bolsa.aba-mapas #bolsa-filtros-botao,
 #bolsa.aba-jogadores #bolsa-filtros-botao,
 #bolsa.aba-condicoes #bolsa-filtros-botao,
 #bolsa.aba-status #bolsa-filtros-botao {
@@ -147,10 +132,16 @@
 #bolsa:not(.expandida) #bolsa-ficha-criar-botao,
 #bolsa:not(.expandida) #notas-criar {
     order: 10; /* (o "+ Criar nota" na linha da pesquisa, no lugar do "+ Criar ficha"; 3ª rodada de 09/12/2026) */
-    width: 112px;
+    flex: none;
+    width: 30px; /* SÓ O "+" (11/12/2026, pedido do dono): o rótulo ("Criar token"...) só aparece na bolsona */
     box-sizing: border-box;
-    padding: 0 6px;
+    padding: 0;
+    font-size: 17px;
+    line-height: 1;
     white-space: nowrap;
+}
+#bolsa:not(.expandida) .rotulo-criar {
+    display: none;
 }
 #bolsa:not(.aba-fichas) #bolsa-ficha-criar-botao,
 #bolsa.aba-fichas #bolsa-criar-token-botao {
@@ -164,7 +155,8 @@
     margin-right: auto; /* na tela cheia: título, pesquisa e o botão, e o Fechar na ponta direita */
 }
 #bolsa.expandida #bolsa-fichas-busca,
-#bolsa.expandida #bolsa-notas-busca {
+#bolsa.expandida #bolsa-notas-busca,
+#bolsa.expandida #bolsa-mapas-busca {
     margin-right: 8px;
 }
 #bolsa:not(.expandida) .bolsa-titulo {
@@ -220,7 +212,8 @@
 }
 #bolsa.expandida #bolsa-busca,
 #bolsa.expandida #bolsa-fichas-busca,
-#bolsa.expandida #bolsa-notas-busca {
+#bolsa.expandida #bolsa-notas-busca,
+#bolsa.expandida #bolsa-mapas-busca {
     display: block;
     order: 0; /* (no canto a pesquisa vai para a última linha; aqui, fica ao lado do título) */
     flex: 1;
@@ -504,13 +497,15 @@
 }
 #bolsa-amostras,
 #bolsa-amostras-borda {
+    /* 12 colunas = COLUNAS_DA_PALETA (config.ts): a paleta tem 3 linhas, claras, vivas e escuras (10/12/2026; antes 6 colunas com 12 cores) */
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 3px;
 }
 #bolsa-amostras .amostra,
 #bolsa-amostras-borda .amostra {
-    height: 18px;
+    height: 14px;
+    border-radius: 3px;
 }
 #bolsa-cor,
 #bolsa-cor-borda {

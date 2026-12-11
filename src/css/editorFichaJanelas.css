@@ -17,6 +17,18 @@
     background: #454556;
     color: #ffffff;
 }
+/* Tentou fechar a ficha FIXADA (o ✕ ou "Fechar"): o alfinete PISCA em dourado três vezes, para mostrar onde soltá-la (11/12/2026, pedido do dono; ui/editorFicha.ts). */
+#editor-ficha-ferramentas #editor-ficha-fixar.piscando {
+    animation: piscar-alfinete 0.32s ease-in-out 3;
+}
+@keyframes piscar-alfinete {
+    50% {
+        background: #c9a227;
+        border-color: #ffd54f;
+        color: #1a1a1f;
+        box-shadow: 0 0 0 3px rgba(255, 213, 79, 0.45);
+    }
+}
 
 /* ===== A DIVISÓRIA entre o texto e o painel de variáveis e rolagens ===== */
 /* Aberta: uma faixa fina (8 px; era 10 px até 08/12/2026) com um "puxador" no meio que fica dourado ao passar o mouse; arrastar muda a largura do painel. */

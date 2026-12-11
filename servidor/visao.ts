@@ -78,6 +78,7 @@ export function nivelNaFicha(c: Conexao, ficha: Ficha): NivelEfetivo {
 /** O que `c` recebe de uma PASTA: o mestre, todas; o jogador, só as que são dele ou que foram liberadas para ele (direto ou por uma pasta de cima), com o nível dele. */
 export function pastaParaConexao(c: Conexao, pasta: Pasta): Pasta | null {
     if (c.mestre) return pasta;
+    if (pasta.tipo === "mapas") return null; // (as pastas de MAPAS são só do mestre, como a biblioteca de mapas; 11/12/2026)
     const nivel = nivelNaPasta(permissoes, pasta.id, c.usuario, pastaEAcima(pasta.id));
     return nivel === null ? null : { ...pasta, nivel };
 }
@@ -118,9 +119,24 @@ export function valoresParaConexao(c: Conexao, token: Token): ValorDeStatus[] {
 }
 
 /** Manda a cada conexão os valores de status de um token, já filtrados pelo "Quem vê". */
-export function avisarValoresDoToken(token: Token, efeito?: "dano" | "cura"): void {
+export function avisarValoresDoToken(token: Token, efeito?: "dano" | "cura", tipoDoEfeito?: string | null, lancador?: Token | null): void {
     // `efeito` (só quando uma ação acabou de ser aplicada) diz a TODOS o que animar no token (dano ou cura), mesmo para quem não vê o valor: a animação não depende dos números, então não denuncia a vida.
-    avisarCada((c) => (pecaOcultaPelaFog(c, token) ? null : { tipo: "valores_atualizados", id: token.id, valores: valoresParaConexao(c, token), ...(efeito !== undefined && { efeito }) }));
+    // `tipoDoEfeito` (11/12/2026): o TIPO ("fogo", "luz"...), que escolhe a animação; só vai junto com o `efeito`.
+    // `lancador` (11/12/2026): o token que ROLOU o número (faz a animação de lançar). Vai só para quem pode ver esse token (fora do fog e com acesso) e nunca quando é o
+    // próprio alvo (usar em si mesmo mostra só o dano ou a cura).
+    const comLancador = efeito !== undefined && lancador && lancador.id !== token.id && !lancador.guardado ? lancador : null;
+    avisarCada((c) =>
+        pecaOcultaPelaFog(c, token)
+            ? null
+            : {
+                  tipo: "valores_atualizados",
+                  id: token.id,
+                  valores: valoresParaConexao(c, token),
+                  ...(efeito !== undefined && { efeito }),
+                  ...(efeito !== undefined && tipoDoEfeito && { tipoDoEfeito }),
+                  ...(comLancador && tokenParaConexao(c, comLancador) !== null && { lancador: comLancador.id }),
+              },
+    );
 }
 
 /** A biblioteca que `c` recebe: o mestre, tudo; os outros, só os mapas que podem ver (sem a lista de quem vê). */
@@ -128,7 +144,7 @@ export function bibliotecaParaConexao(c: Conexao): RegistroDeMapa[] {
     if (c.mestre) return listaDeMapas().map(registroComCena); // (com o tamanho e a grade de cada cena)
     // O jogador não escolhe mapas (só o mestre o move): recebe só o mapa em que está (se pode vê-lo), sem a lista de quem vê.
     const meu = mapaDaConexao(c);
-    return listaDeMapas().filter((m) => m.id === meu).map(({ quemVe: _quemVe, ...resto }) => registroComCena(resto));
+    return listaDeMapas().filter((m) => m.id === meu).map(({ quemVe: _quemVe, pasta: _pasta, grupos: _grupos, ...resto }) => registroComCena(resto)); // (sem quem vê, pasta e grupos: são do mestre)
 }
 
 /** A pessoa está num mapa que NÃO pode ver? (o mestre a levou para lá) */
@@ -185,10 +201,15 @@ function fontesDe(c: Conexao, mapa: string | null): FonteDeVisao[] {
     const fontes: FonteDeVisao[] = [];
     for (const t of estado.tokens) {
         if (t.copiaDe === null || t.guardado || t.mapa !== mapa) continue;
-        const metros = Math.max(visaoNoturnaEmMetros(t), luzDoToken(t.id));
-        if (metros <= 0 || !podeNoToken(c, t, "editar")) continue;
-        const f = fonteDoToken(t, metros);
-        if (f) fontes.push(f);
+        const noEscuro = visaoNoturnaEmMetros(t);
+        const luz = luzDoToken(t.id);
+        if ((noEscuro <= 0 && luz <= 0) || !podeNoToken(c, t, "editar")) continue;
+        // TONS DE CINZA (10/12/2026): a LUZ do token é uma fonte (colorida) e a VISÃO NO ESCURO, se for mais longe que a luz, outra, marcada `escuro`. Juntas, mostram
+        // exatamente o mesmo que antes (o maior dos dois alcances); a marca só diz ao navegador o que pintar em cinza.
+        const daLuz = fonteDoToken(t, luz);
+        if (daLuz) fontes.push(daLuz);
+        const doEscuro = noEscuro > luz ? fonteDoToken(t, noEscuro) : null;
+        if (doEscuro) fontes.push({ ...doEscuro, escuro: true });
     }
     for (const luz of luzesDoMapa(mapa)) fontes.push(fonteDaLuz(luz));
     return fontes;
@@ -236,7 +257,7 @@ export function atualizarVisaoDe(c: Conexao): boolean {
     }
     const fontes = fontesDe(c, mapa);
     // (a chave junta o mapa, o tamanho, as fontes e a VERSÃO das paredes: mudar uma parede ou a área visível também refaz a visão)
-    const chave = `${mapa ?? "_"}|${f.mascara.colunas}x${f.mascara.linhas}|p${versaoDasParedes()}|${fontes.map((x) => `${x.x},${x.y},${x.raio},${x.lado ?? 0}`).join(";")}`;
+    const chave = `${mapa ?? "_"}|${f.mascara.colunas}x${f.mascara.linhas}|p${versaoDasParedes()}|${fontes.map((x) => `${x.x},${x.y},${x.raio},${x.lado ?? 0}${x.escuro ? "e" : ""}`).join(";")}`;
     if (c.visao && c.visao.chave === chave) return false;
     const bloqueio = bloqueioDoMapa(mapa);
     const mascara = mascaraDeVisao(f.mascara.colunas, f.mascara.linhas, fontes, bloqueio); // (as paredes e a área visível cortam a linha de visão)
@@ -252,11 +273,13 @@ export function atualizarVisaoDe(c: Conexao): boolean {
  */
 export function enviarVisaoDe(c: Conexao): void {
     if (!c.visao || c.ws.readyState !== WebSocket.OPEN) return;
-    const { mapa, mascara, poligonos } = c.visao;
+    const { mapa, mascara, poligonos, fontes } = c.visao;
     const marca = `${mapa ?? "_"}|${mascara.colunas}x${mascara.linhas}`;
     const explorado = c.exploradoEnviado === marca ? undefined : mascaraParaTexto(exploradoDe(c.usuario, mapa, mascara.colunas, mascara.linhas));
     c.exploradoEnviado = marca;
-    enviar(c.ws, { tipo: "visao_definida", colunas: mascara.colunas, linhas: mascara.linhas, vista: mascaraParaTexto(mascara), poligonos, ...(explorado !== undefined && { explorado }) });
+    // `escuro` (10/12/2026): as POSIÇÕES, em `poligonos`, dos polígonos só de visão no escuro (o navegador os pinta em tons de cinza, menos onde há luz).
+    const escuro = fontes.flatMap((f, i) => (f.escuro ? [i] : []));
+    enviar(c.ws, { tipo: "visao_definida", colunas: mascara.colunas, linhas: mascara.linhas, vista: mascaraParaTexto(mascara), poligonos, escuro, ...(explorado !== undefined && { explorado }) });
 }
 /**
  * OS FILTROS DO MESTRE (pedido do dono, 07/12/2026): o mestre vê tudo, mas sob o fog ele enxerga em camadas o que os JOGADORES VEEM AGORA (a soma das visões dos

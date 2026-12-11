@@ -2,6 +2,7 @@
 // A CAIXA DA INICIATIVA (HTML), a 3ª gaveta da pilha da esquerda: mostra a ordem de combate (ver `src/iniciativa.ts` para as regras) e deixa mexer nela. NÃO muda o estado:
 // cada gesto vira uma AÇÃO (`opcoes.aoAcao`) que o `main.ts` manda ao servidor (ou aplica aqui, no modo local), e a caixa se redesenha quando o estado muda (`atualizar`).
 //
+// (11/12/2026: depois de Iniciar, os botões ficam em duas linhas, "‹ | Próximo" e "Editar | Limpar"; o Limpar aparece nos dois modos.)
 // MODO DE EDIÇÃO (a caixa COMEÇA nele): aparecem o "+" (acrescentar uma criatura), "Limpar" e "Confirmar", a rodada vira um CAMPO para digitar, e o "Próximo turno" e o "Retornar" SOMEM; depois de "Confirmar" é o
 // contrário: a rodada é só texto, aparecem "Próximo turno" e "Retornar" (acima do "Editar"), e só sobra o botão "Editar".
 //
@@ -15,7 +16,7 @@
 
 import { MAX_CONDICOES_NA_INICIATIVA, VALOR_MAX_INICIATIVA } from "../config";
 import { buscarToken } from "../estado";
-import { iniciativa, type AcaoDaIniciativa } from "../iniciativa";
+import { iniciativa, type AcaoDaIniciativa, type EntradaIniciativa } from "../iniciativa";
 import { pintarDisco } from "./aparenciaToken";
 import { CONDICOES, buscarCondicao, urlDoIcone } from "../condicoes";
 
@@ -69,6 +70,12 @@ export function criarIniciativa(opcoes: OpcoesIniciativa): PainelIniciativa {
     const campoValor = pegar<HTMLInputElement>("modal-iniciativa-valor");
     const botaoSalvar = pegar<HTMLButtonElement>("modal-iniciativa-salvar");
     const botaoCancelar = pegar<HTMLButtonElement>("modal-iniciativa-cancelar");
+    // A BARRA DA VEZ (11/12/2026), logo abaixo dos ícones do topo: quem tem a vez e as setas de Anterior e Próximo.
+    const barraVez = pegar("barra-vez");
+    const vezQuem = pegar("barra-vez-quem");
+    const vezDisco = pegar("barra-vez-disco");
+    const vezNome = pegar("barra-vez-nome");
+    const vezCondicoes = pegar("barra-vez-condicoes");
     let abrirNaProxima: "nome" | "valor" | null = null; // o próximo personagem que aparecer abre a janelinha de edição com o foco neste campo
     let idsAntes = new Set<number>();
     let vezAntes: number | null = null; // (para a lista ROLAR até quem tem a vez, quando ela muda)
@@ -81,6 +88,13 @@ export function criarIniciativa(opcoes: OpcoesIniciativa): PainelIniciativa {
     ordem.addEventListener("change", () => opcoes.aoAcao({ acao: "ordenar", ordenacao: ordem.value === "menor" ? "menor" : ordem.value === "livre" ? "livre" : "maior" }));
     botaoProxima.addEventListener("click", () => opcoes.aoAcao({ acao: "proxima" }));
     botaoAnterior.addEventListener("click", () => opcoes.aoAcao({ acao: "anterior" }));
+    pegar("barra-vez-proxima").addEventListener("click", () => opcoes.aoAcao({ acao: "proxima" }));
+    pegar("barra-vez-anterior").addEventListener("click", () => opcoes.aoAcao({ acao: "anterior" }));
+    // Clicar em quem tem a vez (na barra) faz um PING no token dele, como um clique na lista.
+    vezQuem.addEventListener("click", () => {
+        const entrada = iniciativa.entradas.find((e) => e.id === iniciativa.vez);
+        if (entrada && entrada.token !== null && buscarToken(entrada.token)) opcoes.aoClicarPersonagem(entrada.token);
+    });
     // Em edição a rodada é um campo: ao terminar de digitar (Enter ou sair do campo) vai ao servidor; valor que não vale volta ao que estava.
     campoRodada.addEventListener("change", () => {
         const n = Math.round(Number(campoRodada.value));
@@ -251,6 +265,64 @@ export function criarIniciativa(opcoes: OpcoesIniciativa): PainelIniciativa {
     // ---------------------------------------------------------------
     // Desenhar
     // ---------------------------------------------------------------
+    /** O DISCO de um personagem (o da lista e o da barra da vez): o token (cor, borda e imagem), riscado se MORTO; sem token, a inicial do nome numa bolinha cinza. */
+    function pintarDiscoDaEntrada(disco: HTMLElement, entrada: EntradaIniciativa): void {
+        const token = entrada.token === null ? undefined : buscarToken(entrada.token);
+        disco.textContent = "";
+        if (token) pintarDisco(disco, token.cor, token.corBorda, token.imagem);
+        else {
+            // (o disco da barra é sempre o mesmo elemento: sem token, tira as cores e a imagem do token de antes)
+            disco.classList.remove("com-imagem");
+            for (const propriedade of ["background-image", "background-color", "border-color"]) disco.style.removeProperty(propriedade);
+            disco.textContent = entrada.nome.charAt(0).toUpperCase();
+        }
+        // MORTO (a condição de visual "X vermelho") RISCA o token também aqui, como no tabuleiro (pedido do dono, 19/11/2026).
+        disco.classList.toggle("morto", token?.condicoes.some((id) => buscarCondicao(id)?.visual === "x-vermelho") === true);
+    }
+    /**
+     * As CONDIÇÕES do token do personagem (os mesmos ícones do tabuleiro), com o nome na dica do mouse do ícone (pedido do dono, 17/11/2026). NUMA LINHA SÓ
+     * (09/12/2026): no máximo MAX_CONDICOES_NA_INICIATIVA ícones; as que sobram viram um "+N", cuja dica as lista.
+     */
+    function preencherCondicoes(alvo: HTMLElement, entrada: EntradaIniciativa): void {
+        const token = entrada.token === null ? undefined : buscarToken(entrada.token);
+        const nomeDaCondicao = (id: string): string => CONDICOES.find((c) => c.id === id)?.nome ?? id;
+        const todasAsCondicoes = token?.condicoes ?? [];
+        const filhos: HTMLElement[] = [];
+        for (const id of todasAsCondicoes.slice(0, MAX_CONDICOES_NA_INICIATIVA)) {
+            const icone = document.createElement("img");
+            icone.src = urlDoIcone(id);
+            icone.alt = "";
+            icone.draggable = false;
+            icone.title = nomeDaCondicao(id);
+            filhos.push(icone);
+        }
+        const sobra = todasAsCondicoes.slice(MAX_CONDICOES_NA_INICIATIVA);
+        if (sobra.length > 0) {
+            const mais = document.createElement("span");
+            mais.className = "iniciativa-condicoes-mais";
+            mais.textContent = `+${sobra.length}`;
+            mais.title = sobra.map(nomeDaCondicao).join(", ");
+            filhos.push(mais);
+        }
+        alvo.replaceChildren(...filhos);
+    }
+    /**
+     * A BARRA DA VEZ (11/12/2026): só com o combate em andamento (depois de Iniciar) e alguém na vez, e só com o PAINEL da iniciativa FECHADO (2ª rodada, pedido do
+     * dono: com o painel aberto, a vez já está à vista nele).
+     */
+    function atualizarBarraDaVez(): void {
+        const painelAberto = !caixa.classList.contains("recolhida");
+        const entrada = iniciativa.editando || painelAberto ? undefined : iniciativa.entradas.find((e) => e.id === iniciativa.vez);
+        barraVez.hidden = !entrada;
+        if (!entrada) return;
+        pintarDiscoDaEntrada(vezDisco, entrada);
+        vezNome.textContent = entrada.nome;
+        preencherCondicoes(vezCondicoes, entrada);
+        const temToken = entrada.token !== null && !!buscarToken(entrada.token);
+        vezQuem.classList.toggle("com-token", temToken);
+        vezQuem.title = `Vez de ${entrada.nome}${iniciativa.rodada > 0 ? ` (rodada ${iniciativa.rodada})` : ""}` + (temToken ? ". Clique: um ping em cima do token" : "");
+    }
+
     function atualizar(): void {
         fecharMenu();
         const editando = iniciativa.editando;
@@ -261,7 +333,8 @@ export function criarIniciativa(opcoes: OpcoesIniciativa): PainelIniciativa {
         botaoProxima.hidden = editando;
         botaoAnterior.hidden = editando;
         botaoCriatura.hidden = !editando;
-        botaoLimpar.hidden = !editando;
+        botaoLimpar.hidden = false; // (11/12/2026, pedido do dono: o Limpar aparece também depois de Iniciar, ao lado do Editar)
+        pegar("iniciativa-botoes").classList.toggle("andando", !editando); // (andando: duas linhas, "‹ | Próximo" e "Editar | Limpar"; css/iniciativa.css)
         botaoEditar.textContent = editando ? "Iniciar" : "Editar"; // ("Iniciar" era "Confirmar" até 06/12/2026, pedido do dono)
         botaoEditar.classList.toggle("principal", editando);
         rodada.textContent = iniciativa.rodada > 0 ? `Rodada ${iniciativa.rodada}` : "Rodada —";
@@ -280,11 +353,7 @@ export function criarIniciativa(opcoes: OpcoesIniciativa): PainelIniciativa {
             item.title = (entrada.id === iniciativa.vez ? "Com a vez agora. " : "") + "Arraste para mudar a posição; botão direito: editar ou remover";
             const disco = document.createElement("span");
             disco.className = "iniciativa-disco";
-            const token = entrada.token === null ? undefined : buscarToken(entrada.token);
-            if (token) pintarDisco(disco, token.cor, token.corBorda, token.imagem);
-            // MORTO (a condição de visual "X vermelho") RISCA o token também aqui, como no tabuleiro (pedido do dono, 19/11/2026).
-            disco.classList.toggle("morto", token?.condicoes.some((id) => buscarCondicao(id)?.visual === "x-vermelho") === true);
-            if (!token) disco.textContent = entrada.nome.charAt(0).toUpperCase();
+            pintarDiscoDaEntrada(disco, entrada);
             const nome = document.createElement("span");
             nome.className = "iniciativa-nome";
             nome.textContent = entrada.nome;
@@ -295,33 +364,16 @@ export function criarIniciativa(opcoes: OpcoesIniciativa): PainelIniciativa {
                 e.preventDefault();
                 abrirMenu(entrada.id, e.clientX, e.clientY);
             });
-            // As CONDIÇÕES do token (os mesmos ícones do tabuleiro), ao lado do nome; o nome da condição fica na dica do mouse do ícone (pedido do dono, 17/11/2026).
-            // NUMA LINHA SÓ (09/12/2026, pedido do dono: não quebrar linha): no máximo MAX_CONDICOES_NA_INICIATIVA ícones; as que sobram viram um "+N", cuja dica as lista.
+            // As CONDIÇÕES do token, ao lado do nome (ver preencherCondicoes).
             const condicoes = document.createElement("span");
             condicoes.className = "iniciativa-condicoes";
-            const nomeDaCondicao = (id: string): string => CONDICOES.find((c) => c.id === id)?.nome ?? id;
-            const todasAsCondicoes = token?.condicoes ?? [];
-            for (const id of todasAsCondicoes.slice(0, MAX_CONDICOES_NA_INICIATIVA)) {
-                const icone = document.createElement("img");
-                icone.src = urlDoIcone(id);
-                icone.alt = "";
-                icone.draggable = false;
-                icone.title = nomeDaCondicao(id);
-                condicoes.append(icone);
-            }
-            const sobra = todasAsCondicoes.slice(MAX_CONDICOES_NA_INICIATIVA);
-            if (sobra.length > 0) {
-                const mais = document.createElement("span");
-                mais.className = "iniciativa-condicoes-mais";
-                mais.textContent = `+${sobra.length}`;
-                mais.title = sobra.map(nomeDaCondicao).join(", ");
-                condicoes.append(mais);
-            }
+            preencherCondicoes(condicoes, entrada);
             item.append(disco, nome, condicoes, valor);
             ligarArrasto(item, entrada.id);
             novos.push(item);
         });
         lista.replaceChildren(...novos);
+        atualizarBarraDaVez();
         // A VEZ mudou (Próximo turno, Retornar): a lista rola até quem tem a vez agora, para ele ficar à vista (pedido do dono, 17/11/2026).
         if (iniciativa.vez !== vezAntes) {
             vezAntes = iniciativa.vez;
@@ -338,6 +390,9 @@ export function criarIniciativa(opcoes: OpcoesIniciativa): PainelIniciativa {
         }
         idsAntes = new Set(iniciativa.entradas.map((e) => e.id));
     }
+
+    // O painel abre e fecha pelo ui/pilha.ts (a classe `recolhida`): a barra da vez acompanha.
+    new MutationObserver(() => atualizarBarraDaVez()).observe(caixa, { attributes: true, attributeFilter: ["class"] });
 
     atualizar();
     return {

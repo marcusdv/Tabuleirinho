@@ -119,7 +119,7 @@ export interface OpcoesBolsa {
     aoRenomearPasta(pasta: Pasta, nome: string): void;
     aoMoverPasta(pasta: Pasta, pai: number | null): void;
     aoExcluirPasta(pasta: Pasta): void;
-    aoMoverParaPasta(tipo: TipoDePasta, ids: number[], pasta: number | null): void;
+    aoMoverParaPasta(tipo: Exclude<TipoDePasta, "mapas">, ids: number[], pasta: number | null): void;
     /** As NOTAS que esta pessoa vê (moram no ui/notas.ts): a bolsa precisa delas para as PASTAS de notas (contar o que há em cada pasta e saber se uma nota muda de pasta). */
     notas(): readonly Nota[];
     /** A lista de notas precisa ser refeita (a pasta aberta, a visão em pastas ou os grupos mudaram). */
@@ -251,6 +251,14 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         if (expandida && bolsa.classList.contains("aba-notas")) {
             if (barraDasNotas.nextElementSibling !== filtrosDasNotas) filtrosDasNotas.before(barraDasNotas);
         } else if (barraDasNotas.parentElement !== rodape.parentElement) rodape.before(barraDasNotas);
+        // A dos MAPAS (11/12/2026; criada pelo ui/bolsaMapas.ts): na BOLSONA logo acima da linha de ordem e grupos dos mapas; na BOLSINHA, no rodapé.
+        const barraDosMapas = bolsa.querySelector<HTMLElement>('.bolsa-pastas-barra[data-tipo="mapas"]');
+        const filtrosDosMapas = document.getElementById("bolsa-mapas-organizar");
+        if (barraDosMapas && filtrosDosMapas) {
+            if (expandida) {
+                if (barraDosMapas.nextElementSibling !== filtrosDosMapas) filtrosDosMapas.before(barraDosMapas);
+            } else if (barraDosMapas.parentElement !== rodape.parentElement) rodape.before(barraDosMapas);
+        }
     }
     const vazia = pegar("bolsa-vazia");
     const botaoGerenciar = pegar<HTMLButtonElement>("bolsa-gerenciar"); // o ⤢ do alto: abre a tela cheia
@@ -407,6 +415,7 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         tokens: lerPreferencia(CHAVE_PASTAS_TOKENS) !== "0",
         fichas: lerPreferencia(CHAVE_PASTAS_FICHAS) !== "0",
         notas: lerPreferencia(CHAVE_PASTAS_NOTAS) !== "0",
+        mapas: false, // (não usado aqui: as pastas de mapas são da instância da aba Mapas, em ui/bolsaMapas.ts)
     };
     const verPastas = (tipo: "tokens" | "fichas"): boolean => pastasLigadas[tipo];
     const caixaChips = pegar("bolsa-grupos-chips");
@@ -1125,6 +1134,19 @@ export function criarBolsa(opcoes: OpcoesBolsa): Bolsa {
         } else {
             const topo = botaoFechar.parentElement as HTMLElement;
             if (botao.parentElement !== topo) topo.insertBefore(botao, botaoFechar);
+        }
+        // A aba MAPAS (11/12/2026, pedido do dono): na BOLSINHA, "Mover jogadores para este mapa" e o "+" (enviar mapa) vão para a linha do FUNIL ([funil][Mover jogadores][+]);
+        // a pesquisa dos mapas desce para a linha de baixo (CSS). Na BOLSONA os dois voltam para a linha de ações da aba.
+        const mover = pegar("bolsa-mapas-mover");
+        const enviar = pegar("bolsa-mapas-enviar");
+        const barraMapas = pegar("bolsa-mapas-barra");
+        if (expandida) {
+            if (enviar.parentElement !== barraMapas) barraMapas.prepend(enviar);
+            if (mover.parentElement !== barraMapas) enviar.after(mover);
+        } else {
+            const topo = botaoFechar.parentElement as HTMLElement;
+            if (mover.parentElement !== topo) topo.insertBefore(mover, botaoFechar);
+            if (enviar.parentElement !== topo) topo.insertBefore(enviar, botaoFechar);
         }
     }
 

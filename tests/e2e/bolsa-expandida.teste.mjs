@@ -37,7 +37,7 @@ const pequena = await p.locator("#bolsa").boundingBox();
 await p.mouse.click(pequena.x + pequena.width / 2, pequena.y + pequena.height - 8);
 ok("1a0) clicar numa área vazia da bolsa NÃO a expande", !(await expandida()));
 ok("1a1) não existe mais o quadradinho de maximizar em cima da caixa", (await p.locator("#bolsa-maximizar").count()) === 0);
-await p.click("#bolsa-gerenciar");
+await p.click("#lateral-abrir-bolsona");
 ok("1a) o botão 'Criar/editar' expande a bolsa (tela cheia)", await expandida());
 const grande = await p.locator("#bolsa").boundingBox();
 ok("1b) ela cobre quase a tela toda, com 16 px de margem de cada lado",
@@ -105,17 +105,17 @@ await arrastar(centro(fx), { x: alvo2.x + alvo2.width / 2, y: alvo2.y + alvo2.he
 ok("6c) soltar uma fichinha na própria bolsa também não a expande", !(await expandida()));
 
 // 7) fechar pela margem escura e pelo botão
-await p.click("#bolsa-gerenciar");
+await p.click("#lateral-abrir-bolsona");
 ok("7a) (preparo) o botão 'Criar/editar' reabre", await expandida());
 await p.mouse.click(6, 400);
 ok("7b) clicar na margem escura fecha", !(await expandida()));
-await p.click("#bolsa-gerenciar");
+await p.click("#lateral-abrir-bolsona");
 await p.click("#bolsa-fechar");
 ok("7c) o botão Fechar fecha", !(await expandida()));
 
 // 8) janela pequena: continua abrindo, cobre a janela e dá para criar
 await p.setViewportSize({ width: 700, height: 600 });
-await p.click("#bolsa-gerenciar");
+await p.click("#lateral-abrir-bolsona");
 const g8 = await p.locator("#bolsa").boundingBox();
 ok("8a) em 700×600 abre e cobre a janela (margem de 16 px)", (await expandida()) && g8.x === 16 && g8.y === 16 && Math.round(700 - (g8.x + g8.width)) === 16, JSON.stringify(g8));
 const n8 = (await tokens()).length;
@@ -222,10 +222,10 @@ ok("10d) os 5 tokens iniciais têm borda branca (como sempre foi)", (await token
 await p.click("#bolsa-fechar");
 const classe = async () => (await p.locator("#bolsa").getAttribute("class")) ?? "";
 const bCanto = await p.locator("#bolsa").boundingBox();
-ok("11a) a bolsa (na coluna da direita) tem ~318 px, mostra a pesquisa e o botão 'Criar/editar' e NÃO tem o quadradinho de maximizar nem a classe 'media'", Math.abs(bCanto.width - 318) <= 3 && (await p.locator("#bolsa-busca").isVisible()) && (await p.locator("#bolsa-gerenciar").isVisible()) && (await p.locator("#bolsa-maximizar").count()) === 0 && !(await classe()).includes("media"), `${bCanto.width} / ${await classe()}`);
+ok("11a) a bolsa (na coluna da direita) tem ~318 px, mostra a pesquisa e o ⤢ da aba (o 'Abrir bolsa' do rodapé saiu em 11/12/2026) e NÃO tem o quadradinho de maximizar nem a classe 'media'", Math.abs(bCanto.width - 318) <= 3 && (await p.locator("#bolsa-busca").isVisible()) && !(await p.locator("#bolsa-gerenciar").isVisible()) && (await p.locator("#lateral-abrir-bolsona").isVisible()) && (await p.locator("#bolsa-maximizar").count()) === 0 && !(await classe()).includes("media"), `${bCanto.width} / ${await classe()}`);
 const fichas = () => p.locator(".ficha .ficha-nome").allTextContents();
 for (const [nome, tam] of [["Goblin Ágil", 1], ["Goblin Chefe", 3], ["Dragão Jovem", 4]]) {
-    await p.click("#bolsa-gerenciar");
+    await p.click("#lateral-abrir-bolsona");
     await abrirCriar();
     await p.fill("#bolsa-nome", nome);
     await p.click(`button[data-tamanho="${tam}"]`);

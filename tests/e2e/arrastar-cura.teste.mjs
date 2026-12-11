@@ -44,7 +44,7 @@ await p.screenshot({ path: process.env.CAPTURA ?? "/tmp/arrastar-cura.png", clip
 
 // ---------------------------------------------------------------- arrastar até a criatura
 async function arrastar(seletor, indice = 0) {
-    await p.locator(seletor).nth(indice).scrollIntoViewIfNeeded(); // (o chat cresce a cada frase: o número pode ter saído da área visível)
+    await p.locator(seletor).nth(indice).scrollIntoViewIfNeeded(); // (o número pode ter saído da área visível do chat)
     const caixa = await p.locator(seletor).nth(indice).boundingBox();
     await p.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
     await p.mouse.down();
@@ -53,13 +53,14 @@ async function arrastar(seletor, indice = 0) {
     await p.mouse.up();
     await p.waitForTimeout(450);
 }
-const ultimaFrase = () => p.locator(".chat-mensagem").last().innerText();
+const mensagens = () => p.locator(".chat-mensagem").count();
 
+const antesDasFrases = await mensagens();
 await arrastar(".chat-total.efeito-cura");
 ok("7) arrastar o 7 de {cura} até a criatura SOMA ao HP: 10 → 17", (await vida()) === 17, String(await vida()));
-ok("8) a frase do chat diz 'Cura 7 (HP 10→17)'", /Token 5: Cura 7 \(HP 10→17\)/.test(await ultimaFrase()), await ultimaFrase());
+ok("8) nenhuma frase vai ao chat (o registro de dano/cura saiu a pedido do dono, 11/12/2026)", (await mensagens()) === antesDasFrases, `${antesDasFrases} → ${await mensagens()}`);
 await arrastar(".chat-total:not(.efeito-cura):not(.efeito-dano)");
-ok("9) sem etiqueta o número TIRA vida, como sempre: 17 → 14 ('Dano 3')", (await vida()) === 14 && /Dano 3 \(HP 17→14\)/.test(await ultimaFrase()), `${await vida()} | ${await ultimaFrase()}`);
+ok("9) sem etiqueta o número TIRA vida, como sempre: 17 → 14 (e nada no chat)", (await vida()) === 14 && (await mensagens()) === antesDasFrases, `${await vida()} | ${await mensagens()}`);
 await arrastar(".chat-total.efeito-dano");
 ok("10) {dano} explícito também tira vida: 14 → 10", (await vida()) === 10, String(await vida()));
 await arrastar(".chat-cartao-resultado.efeito-cura");

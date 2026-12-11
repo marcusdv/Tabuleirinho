@@ -3,7 +3,7 @@
 //
 // O TOTAL de uma rolagem do chat solto num token tira essa quantidade do status marcado com "Subtraído por números arrastados" (`recebeArrasto`; o HP de fábrica já vem marcado).
 // O navegador manda só { token, mensagem }: o SERVIDOR lê o total da mensagem (um total forjado no pedido é descartado), recusa mensagens que não são rolagens, tokens que não estão
-// no tabuleiro e tokens sem status marcado, deixa o valor entre 0 e o máximo e avisa todos (valor da peça e frase no chat).
+// no tabuleiro e tokens sem status marcado, deixa o valor entre 0 e o máximo e avisa todos (o valor da peça; desde 11/12/2026 SEM frase no chat).
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -57,7 +57,7 @@ try {
     const val = beto.eventos.slice(k).filter((e) => e.tipo === "valores_atualizados").at(-1);
     const frase = beto.eventos.slice(k).filter((e) => e.tipo === "mensagem").at(-1)?.mensagem.texto;
     ok("3) soltar o total do chat no token tira esse valor dele (e o outro jogador vê o mesmo)", val?.id === peca.id && val.valores[0].atual === Math.max(0, 30 - total), JSON.stringify({ total, valores: val?.valores }));
-    ok("4) a frase vai ao chat: 'Orc: Dano N (HP 30→X)'", new RegExp(`^Orc: Dano ${total} \\(HP 30→${30 - total}\\)$`).test(frase ?? ""), String(frase));
+    ok("4) NENHUMA frase vai ao chat (o registro de dano saiu a pedido do dono, 11/12/2026)", frase === undefined, String(frase));
 
     const erroDe = async (pedido) => {
         const kk = ana.eventos.length;

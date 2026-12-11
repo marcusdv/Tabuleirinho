@@ -35,6 +35,8 @@ import {
     MAX_VALOR_FORMULA,
     MAX_VALOR_VARIAVEL_QUE_MUDA,
     MAX_VARIAVEIS_POR_FICHA,
+    TIPOS_DE_CURA,
+    TIPOS_DE_DANO,
 } from "./config.ts";
 
 // ---------------------------------------------------------------------
@@ -332,6 +334,17 @@ export interface VariavelFicha {
  */
 export type EfeitoDeRolagem = "cura" | "dano";
 
+/**
+ * O TIPO de dano ou de cura (11/12/2026): o que vem depois dos dois-pontos na etiqueta (`{dano:fogo}`), conferido com as listas TIPOS_DE_DANO e TIPOS_DE_CURA (config.ts).
+ * Sem maiúsculas nem acentos ("Psíquico" = "psiquico"; "corte vertical" = "corte-vertical"). Devolve o `id` do tipo, ou null (sem tipo, ou um tipo que não existe: vale a animação comum).
+ */
+export function tipoDoEfeitoValido(efeito: EfeitoDeRolagem, bruto: string | undefined | null): string | null {
+    if (!bruto) return null;
+    // ("Corte Vertical", "corte_vertical" e "corte-vertical" são o mesmo: espaços e "_" viram "-")
+    const chave = bruto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/[\s_-]+/g, "-");
+    return (efeito === "dano" ? TIPOS_DE_DANO : TIPOS_DE_CURA).find((t) => t.id === chave)?.id ?? null;
+}
+
 export interface RolagemFicha {
     /** O NOME, entre parênteses (referência visual). Sem nome, é a própria fórmula. */
     nome: string;
@@ -346,6 +359,8 @@ export interface RolagemFicha {
     posFormula: PosicaoNoTexto;
     /** A etiqueta `{cura}` ou `{dano}` escrita depois dos colchetes; null = sem etiqueta (o número arrastado dá dano, como sempre). */
     efeito: EfeitoDeRolagem | null;
+    /** O TIPO do dano ou da cura (`{dano:fogo}` = "fogo"; 11/12/2026): o `id` de TIPOS_DE_DANO/TIPOS_DE_CURA, ou null (a animação comum). */
+    tipoDoEfeito: string | null;
     /**
      * ROLAGENS ENCADEADAS (06/12/2026, pedido do dono): a posição (nesta mesma lista) da rolagem COLADA logo depois desta, ou null. "Colada" = o "(" do nome dela começa
      * exatamente onde esta termina (no "]" ou no "}" da etiqueta), sem espaço: `(Ataque)[1d20 + FOR](Dano)[2d8 + FOR]{dano}`. No chat, o cartão desta rolagem ganha
@@ -367,6 +382,8 @@ export interface ExpressaoDoCartao {
     pos: PosicaoNoTexto;
     /** A etiqueta `{cura}` ou `{dano}` depois dos colchetes; null = sem etiqueta. */
     efeito: EfeitoDeRolagem | null;
+    /** O TIPO do dano ou da cura (`{cura:luz}` = "luz"; 11/12/2026), ou null. */
+    tipoDoEfeito: string | null;
 }
 
 /**
@@ -388,7 +405,7 @@ export interface CartaoFicha {
     posTotal: PosicaoNoTexto;
     /** As [expressões] de dentro, na ordem em que aparecem. */
     expressoes: ExpressaoDoCartao[];
-    /** A COR escrita no cartão (`{vermelho}`, uma das CORES_CARTAO; 08/12/2026), em 0xRRGGBB; null = o verde-água padrão. */
+    /** A COR escrita no cartão (`{vermelho}`, uma das CORES_CARTAO; 08/12/2026; ou um código `{#2a5bb8}`, 10/12/2026), em 0xRRGGBB; null = o verde-água padrão. */
     cor: number | null;
     /** Onde está a marca da cor, COM as chaves; null = sem marca (uma cor nova entra logo depois de `posNome`). */
     posCor: PosicaoNoTexto | null;
@@ -411,16 +428,16 @@ export interface AnaliseDaFicha {
 const LINHA_DE_VARIAVEL = /^\s*([\p{L}_][\p{L}\p{N}_]*)\s*::\s*(.*?)\s*$/du;
 // "(Nome)" opcional, colado a "[fórmula]" (só espaços ou tabulações podem separar os dois). Nem o nome nem a fórmula atravessam linhas nem têm parênteses/colchetes dentro (a fórmula
 // pode ter parênteses: eles só não podem estar no NOME).
-// Logo depois do "]" pode vir a ETIQUETA de efeito: "{cura}" ou "{dano}" (grupo 3).
-const ROLAGEM = /(?:\(([^()[\]\n]{1,200})\)[ \t]*)?\[([^[\]\n]{1,400})\](?:\{[ \t]*(cura|dano)[ \t]*\})?/dgui;
+// Logo depois do "]" pode vir a ETIQUETA de efeito: "{cura}" ou "{dano}" (grupo 3), com o TIPO depois de dois-pontos, "{dano:fogo}" (grupo 4; 11/12/2026).
+const ROLAGEM = /(?:\(([^()[\]\n]{1,200})\)[ \t]*)?\[([^[\]\n]{1,400})\](?:\{[ \t]*(cura|dano)(?:[ \t]*:[ \t]*(\p{L}[\p{L} _-]{0,23}))?[ \t]*\})?/dgui;
 const TEM_DADO = /(?:^|[^\p{L}\p{N}_])\d*[dD]\d+(?![\p{L}\p{N}_])/u;
 // CARTÃO: "(Nome)" colado a três aspas, o texto (pode ter várias linhas) e três aspas de novo. O texto tem um limite de tamanho (um caractere a mais que o máximo: assim um cartão comprido demais
 // é reconhecido e DÁ ERRO, em vez de virar texto comum sem ninguém perceber; além disso nem é procurado, o que também limita o trabalho do analisador).
 // Entre o ")" e as aspas pode vir a COR do cartão: "{vermelho}" (grupo 2; 08/12/2026). O texto de dentro é o grupo 3.
 const CARTAO = new RegExp(`\\(([^()[\\]\\n]{1,200})\\)[ \\t]*(?:\\{[ \\t]*([^{}\\n]{0,20}?)[ \\t]*\\}[ \\t]*)?"""([\\s\\S]{0,${MAX_CARACTERES_CARTAO + 1}}?)"""`, "dgu");
 // As [expressões] de dentro de um cartão (nada de colchetes dentro, nem quebra de linha).
-// (com a ETIQUETA de efeito opcional logo depois do "]": "{cura}" ou "{dano}", grupo 2)
-const EXPRESSAO_DO_CARTAO = /\[([^[\]\n]{1,400})\](?:\{[ \t]*(cura|dano)[ \t]*\})?/giu;
+// (com a ETIQUETA de efeito opcional logo depois do "]": "{cura}" ou "{dano}", grupo 2, e o TIPO, "{dano:fogo}", grupo 3)
+const EXPRESSAO_DO_CARTAO = /\[([^[\]\n]{1,400})\](?:\{[ \t]*(cura|dano)(?:[ \t]*:[ \t]*(\p{L}[\p{L} _-]{0,23}))?[ \t]*\})?/giu;
 
 // VARIÁVEL QUE MUDA (RECURSO): depois dos "::" vêm TRÊS valores separados por ":" (mín:inicial:máx). Cada um é um número inteiro ("12") OU uma CONTA ENTRE PARÊNTESES, com variáveis fixas da
 // ficha ("((10 + MOD_CON + 2) * NIVEL)"). Regras do dono: a conta vai entre parênteses (os de fora a delimitam) e NÃO pode ter dados (o número precisa ser conhecido de antemão, para saber se o
@@ -601,7 +618,10 @@ export function analisarFicha(texto: string, atuais?: ReadonlyMap<string, number
         const posNome = lugarDoNome ? { inicio: lugarDoNome[0] - 1, fim: lugarDoNome[1] + 1 } : null;
         const lugarDaEtiqueta = achou.indices?.[3];
         const efeito: EfeitoDeRolagem | null = achou[3] ? (achou[3].toLowerCase() as EfeitoDeRolagem) : null;
-        const posFormula = { inicio: lugarDaFormula[0] - 1, fim: lugarDaEtiqueta ? lugarDaEtiqueta[1] + 1 : lugarDaFormula[1] + 1 }; // (com os colchetes e, se houver, a etiqueta: "[1d8]{cura}")
+        const tipoDoEfeito = efeito ? tipoDoEfeitoValido(efeito, achou[4]) : null;
+        // (com os colchetes e, se houver, a etiqueta inteira até o "}": "[1d8]{cura}", "[1d8]{ cura : luz }". O fim é o do trecho achado: antes era o da palavra
+        // "cura" + 1, que errava com o tipo ou com espaço antes do "}".)
+        const posFormula = { inicio: lugarDaFormula[0] - 1, fim: lugarDaEtiqueta ? (achou.index ?? 0) + achou[0].length : lugarDaFormula[1] + 1 };
         const arvore = analisarConta(formula);
         let resolvida: string | null = null;
         let erro: string | null = null;
@@ -614,7 +634,7 @@ export function analisarFicha(texto: string, atuais?: ReadonlyMap<string, number
                 else erro = escrita.erro;
             }
         }
-        rolagens.push({ nome, formula, resolvida, erro, posNome, posFormula, efeito, seguinte: null });
+        rolagens.push({ nome, formula, resolvida, erro, posNome, posFormula, efeito, tipoDoEfeito, seguinte: null });
     }
     encadearRolagens(rolagens);
 
@@ -629,8 +649,9 @@ export function analisarFicha(texto: string, atuais?: ReadonlyMap<string, number
         // A COR: o nome escrito entre as chaves (sem diferença de maiúsculas); um nome fora da lista vira um ERRO do cartão, que diz quais valem.
         const nomeDaCor = achou[2]?.trim().toLowerCase();
         const lugarDaCor = achou.indices?.[2];
-        const cor = nomeDaCor ? (CORES_CARTAO.find((c) => c.nome === nomeDaCor)?.cor ?? null) : null;
-        if (nomeDaCor && cor === null) erro = `Cor desconhecida: "${achou[2]?.trim()}". Use uma destas: ${CORES_CARTAO.map((c) => c.nome).join(", ")}.`;
+        // (10/12/2026) Também vale o CÓDIGO da cor, "#rrggbb": as cores da paleta sem nome e as do seletor livre.
+        const cor = !nomeDaCor ? null : /^#[0-9a-f]{6}$/.test(nomeDaCor) ? parseInt(nomeDaCor.slice(1), 16) : (CORES_CARTAO.find((c) => c.nome === nomeDaCor)?.cor ?? null);
+        if (nomeDaCor && cor === null) erro = `Cor desconhecida: "${achou[2]?.trim()}". Use uma destas: ${CORES_CARTAO.map((c) => c.nome).join(", ")}, ou um código como #2a5bb8.`;
         // (a marca inteira, com as chaves: do "{" ao "}". O grupo só tem o nome; as chaves ficam um caractere fora, com os espaços de dentro)
         const posCor = lugarDaCor ? { inicio: texto.lastIndexOf("{", lugarDaCor[0]), fim: texto.indexOf("}", lugarDaCor[1]) + 1 } : null;
         const expressoes: ExpressaoDoCartao[] = [];
@@ -646,6 +667,7 @@ export function analisarFicha(texto: string, atuais?: ReadonlyMap<string, number
                 const inicio = lugarDoTexto[0] + (e.index ?? 0);
                 const pos = { inicio, fim: inicio + e[0].length }; // (e[0] já inclui a etiqueta: ela some do texto do cartão no chat)
                 const efeitoDaExpressao: EfeitoDeRolagem | null = e[2] ? (e[2].toLowerCase() as EfeitoDeRolagem) : null;
+                const tipoDaExpressao = efeitoDaExpressao ? tipoDoEfeitoValido(efeitoDaExpressao, e[3]) : null;
                 const arvore = analisarConta(formula);
                 let resolvida: string | null = null;
                 let erroDaExpressao: string | null = null;
@@ -659,7 +681,7 @@ export function analisarFicha(texto: string, atuais?: ReadonlyMap<string, number
                     }
                 }
                 if (erroDaExpressao !== null) erro ??= `Em [${formula}]: ${erroDaExpressao}`;
-                expressoes.push({ formula, resolvida, erro: erroDaExpressao, temDado: TEM_DADO.test(formula), pos, efeito: efeitoDaExpressao });
+                expressoes.push({ formula, resolvida, erro: erroDaExpressao, temDado: TEM_DADO.test(formula), pos, efeito: efeitoDaExpressao, tipoDoEfeito: tipoDaExpressao });
             }
         }
         const nome = achou[1].replace(/\*/g, "").trim().slice(0, MAX_CARACTERES_NOME_ROLAGEM) || "Cartão"; // (sem os "*" de negrito/itálico)
@@ -733,6 +755,9 @@ export function analisarAbas(textos: readonly string[], atuais?: ReadonlyMap<str
                     posNome: deslocar(c.posNome, inicios[aba]),
                     posTexto: deslocar(c.posTexto, inicios[aba]),
                     posTotal: deslocar(c.posTotal, inicios[aba]),
+                    // (10/12/2026, bug contado pelo dono: a marca de cor ia para o FIM do documento. Sem este deslocamento, numa página que não é a 1ª a posição da
+                    // marca `{cor}` ficava a do texto JUNTADO, além do fim da página: a 2ª troca de cor colava a marca nova no fim e deixava a antiga no lugar.)
+                    posCor: c.posCor && deslocar(c.posCor, inicios[aba]),
                     expressoes: c.expressoes.map((e): ExpressaoDoCartao => ({ ...e, pos: deslocar(e.pos, inicios[aba]) })),
                 }),
             ),
@@ -810,6 +835,8 @@ export interface RolagemDeFicha {
     total: number;
     /** A etiqueta de efeito da rolagem (`{cura}` ou `{dano}`), se tinha; sem ela o campo nem existe (e o número arrastado dá dano). */
     efeito?: EfeitoDeRolagem;
+    /** O TIPO do dano ou da cura (`{dano:fogo}`: a animação no token; 11/12/2026); sem tipo, o campo nem existe. */
+    tipoDoEfeito?: string;
     /** A rolagem ENCADEADA logo depois desta na ficha (o botão "Rolar <nome>" do cartão no chat): onde ela está. Sem encadeamento, o campo nem existe. */
     seguinte?: SeguinteDaRolagem;
 }
@@ -859,7 +886,7 @@ export function rolarDaAnalise(analise: AnaliseDaFicha, indice: number, nomeDaFi
     // "1d20 + 3" vira "1d20 [14] + 3": cada "NdM" da fórmula ganha, depois dele, o que saiu (na mesma ordem em que os dados foram rolados).
     let proximo = 0;
     const detalhe = rolagem.resolvida.replace(/\d+d\d+/g, (termo) => `${termo} [${(dados[proximo++]?.resultados ?? []).join(", ")}]`);
-    return { ok: true, valor: { nome: rolagem.nome, ficha: nomeDaFicha, formula: rolagem.resolvida, detalhe, dados, total: total.valor, ...(rolagem.efeito && { efeito: rolagem.efeito }) } };
+    return { ok: true, valor: { nome: rolagem.nome, ficha: nomeDaFicha, formula: rolagem.resolvida, detalhe, dados, total: total.valor, ...(rolagem.efeito && { efeito: rolagem.efeito }), ...(rolagem.tipoDoEfeito && { tipoDoEfeito: rolagem.tipoDoEfeito }) } };
 }
 
 /**
@@ -901,8 +928,8 @@ export function rolarDaFicha(texto: string, indice: number, nomeDaFicha: string,
 /** Um pedaço do cartão já pronto para o chat: texto comum, ou o resultado de uma [expressão] (uma CONTA, sem dado, ou uma ROLAGEM, com dado). */
 export type PedacoDoCartao =
     | { tipo: "texto"; texto: string }
-    | { tipo: "conta"; formula: string; total: number; efeito?: EfeitoDeRolagem }
-    | { tipo: "rolagem"; formula: string; detalhe: string; total: number; dados: DadosRolados[]; efeito?: EfeitoDeRolagem };
+    | { tipo: "conta"; formula: string; total: number; efeito?: EfeitoDeRolagem; tipoDoEfeito?: string }
+    | { tipo: "rolagem"; formula: string; detalhe: string; total: number; dados: DadosRolados[]; efeito?: EfeitoDeRolagem; tipoDoEfeito?: string };
 
 /** O que vai para o chat quando um cartão é usado. Só dados simples (vai pela rede). */
 export interface CartaoRolado {
@@ -912,7 +939,7 @@ export interface CartaoRolado {
     ficha: string;
     /** O texto do cartão, em ordem, cortado nas [expressões]: o texto fica como foi escrito e cada expressão vira o seu resultado. */
     pedacos: PedacoDoCartao[];
-    /** A COR do cartão (uma das CORES_CARTAO; 08/12/2026); ausente = o verde-água padrão. O chat pinta o cartão com ela. */
+    /** A COR do cartão (0xRRGGBB: uma das CORES_CARTAO ou um código escrito; 08/12/2026 e 10/12/2026); ausente = o verde-água padrão. O chat pinta o cartão com ela. */
     cor?: number;
 }
 
@@ -955,9 +982,9 @@ export function rolarCartaoDaAnalise(analise: AnaliseDaFicha, indice: number, no
         if (expressao.temDado) {
             let proximo = 0;
             const detalhe = expressao.resolvida.replace(/\d+d\d+/g, (termo) => `${termo} [${(dados[proximo++]?.resultados ?? []).join(", ")}]`);
-            pedacos.push({ tipo: "rolagem", formula: expressao.resolvida, detalhe, total: total.valor, dados, ...(expressao.efeito && { efeito: expressao.efeito }) });
+            pedacos.push({ tipo: "rolagem", formula: expressao.resolvida, detalhe, total: total.valor, dados, ...(expressao.efeito && { efeito: expressao.efeito }), ...(expressao.tipoDoEfeito && { tipoDoEfeito: expressao.tipoDoEfeito }) });
         } else {
-            pedacos.push({ tipo: "conta", formula: expressao.resolvida, total: total.valor, ...(expressao.efeito && { efeito: expressao.efeito }) });
+            pedacos.push({ tipo: "conta", formula: expressao.resolvida, total: total.valor, ...(expressao.efeito && { efeito: expressao.efeito }), ...(expressao.tipoDoEfeito && { tipoDoEfeito: expressao.tipoDoEfeito }) });
         }
     }
     if (cursor < cartao.texto.length) pedacos.push({ tipo: "texto", texto: cartao.texto.slice(cursor) });

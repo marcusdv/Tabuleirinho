@@ -26,7 +26,36 @@
     flex-direction: column;
     gap: 6px;
 }
-#bolsa-mapas-enviar {
+/* BOLSINHA (11/12/2026, pedido do dono): na linha do FUNIL ficam [funil][Mover jogadores para este mapa][+] (o ui/bolsa.ts leva os dois botões para a linha do topo);
+   a PESQUISA dos mapas desce para a linha de baixo, inteira (com o funil desligado ela some, e a linha de cima não muda de lugar). */
+#bolsa:not(.expandida) .bolsa-topo > #bolsa-mapas-mover {
+    order: 9;
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    height: 30px;
+    margin: 0;
+    padding: 0 8px;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#bolsa:not(.expandida) .bolsa-topo > #bolsa-mapas-enviar {
+    order: 10;
+    flex: none;
+    width: 30px;
+    height: 30px;
+    margin: 0;
+    padding: 0;
+    font-size: 17px;
+    line-height: 1;
+}
+#bolsa:not(.expandida) #bolsa-mapas-busca {
+    order: 11;
+    flex: 1 1 100%;
+}
+#bolsa-mapas-barra #bolsa-mapas-enviar {
     width: 100%; /* (a caixa toda, como os outros botões da barra: "Mover jogadores" e "Configurar o tabuleiro") */
 }
 #bolsa-mapas-aviso {

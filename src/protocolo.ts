@@ -73,6 +73,10 @@ export interface RegistroDeMapa {
     linhas?: number;
     /** A grade (espessura e cor) DESTE mapa: cada mapa tem a sua (sem o campo vale a da mesa). */
     grade?: GradeDaMesa;
+    /** PASTAS E GRUPOS DOS MAPAS (11/12/2026, pedido do dono: "igual a fichas, tokens e notas"): a pasta (tipo "mapas") onde o mapa está (sem o campo = na raiz) e os
+     *  GRUPOS da mesa em que ele está (só para organizar e filtrar a aba Mapas; só o MESTRE vê e muda, como a biblioteca inteira). */
+    pasta?: number | null;
+    grupos?: number[];
 }
 
 /** O formato de um id de mapa (o servidor gera; um pedido com outra coisa é recusado). */
@@ -124,7 +128,7 @@ export type PedidoDoCliente =
     | { tipo: "apagar_desenhos"; ids: number[] } // apagar desenhos (a borracha, o Ctrl+Z, "Apagar tudo"): o servidor apaga só os que a pessoa pode (o mestre, todos; os outros, os próprios)
     | { tipo: "liberar"; item: TipoDeItem | "grupos" | "pastas"; id: number; usuario: string; nivel: NivelDeAcesso | null } // o MESTRE libera um token, uma ficha ou um GRUPO a um jogador como leitor ou editor (nivel null = tirar a liberação)
     | { tipo: "definir_limites"; tokens: number; fichas: number } // o MESTRE muda os limites por jogador (configuração da mesa)
-    | { tipo: "criar_pasta"; tipoDaPasta: "tokens" | "fichas" | "notas"; nome: string; pai: number | null } // PASTAS da bolsa: criar uma (o mestre, ou um jogador: vira o dono); "notas" desde 09/12/2026
+    | { tipo: "criar_pasta"; tipoDaPasta: "tokens" | "fichas" | "notas" | "mapas"; nome: string; pai: number | null } // PASTAS da bolsa: criar uma (o mestre, ou um jogador: vira o dono); "notas" desde 09/12/2026; "mapas" (só o mestre) desde 11/12/2026
     | { tipo: "editar_pasta"; id: number; nome?: string; pai?: number | null } // renomear e/ou pôr dentro de outra pasta (o dono da pasta, um editor dela ou o mestre)
     | { tipo: "excluir_pasta"; id: number } // apagar (o que estava dentro sobe um nível; nada é apagado junto)
     | { tipo: "mover_para_pasta"; item: "tokens" | "fichas" | "notas"; ids: number[]; pasta: number | null } // pôr itens numa pasta (arrastar na bolsa); null = raiz
@@ -150,6 +154,7 @@ export type PedidoDoCliente =
     | { tipo: "luzes_limpar" } // o mestre apaga todos os focos de luz do mapa
     | { tipo: "luz_token"; id: number; metros: number } // a LUZ de uma peça (0 = apagar): o mestre em qualquer uma, o jogador nas que ele edita
     | { tipo: "mover_jogadores" } // o MESTRE leva todos os jogadores para o mapa em que ele está
+    | { tipo: "organizar_mapas"; ids: string[]; pasta?: number | null; grupos?: number[] } // o MESTRE põe mapas numa PASTA (`pasta`; null = raiz) e/ou troca os GRUPOS deles (`grupos`, a lista inteira); 11/12/2026
     | { tipo: "definir_quem_ve_mapa"; id: string; todos: boolean; usuarios: string[] } // o MESTRE escolhe quem vê um mapa da biblioteca (todos os jogadores, jogadores específicos ou só o mestre)
     | { tipo: "banir"; usuario: string; banir: boolean; nome?: string } // o MESTRE bane (ou desbane) um jogador da mesa: ele é desconectado e não consegue entrar de novo
     | { tipo: "definir_mestre"; usuario: string; mestre: boolean } // o MESTRE dá (ou tira) o poder de mestre a outro usuário (o dono do servidor nunca perde)
@@ -176,7 +181,7 @@ export type EventoDoServidor =
     | { tipo: "iniciativa_definida"; iniciativa: Iniciativa } // a ordem de combate inteira, como ficou depois de uma ação
     | { tipo: "valores_ficha"; id: number; valores: Record<string, number> } // os valores atuais das variáveis que mudam de uma ficha (NOME em MAIÚSCULAS -> valor): o SERVIDOR já limitou; cada navegador refaz as barras dos tokens dela
     | { tipo: "condicoes_atualizadas"; id: number; condicoes: string[] } // as condições de um token mudaram (a lista inteira, na ordem em que foram aplicadas)
-    | { tipo: "valores_atualizados"; id: number; valores: ValorDeStatus[]; efeito?: "dano" | "cura" } // os valores (PV...) de uma peça mudaram (uma ação foi aplicada)
+    | { tipo: "valores_atualizados"; id: number; valores: ValorDeStatus[]; efeito?: "dano" | "cura"; tipoDoEfeito?: string; lancador?: number } // `lancador` (11/12/2026): o token que rolou o número arrastado (faz a animação de lançar; nunca o próprio alvo) // `tipoDoEfeito` (11/12/2026): o tipo do dano/cura ("fogo", "luz"...), para a animação // os valores (PV...) de uma peça mudaram (uma ação foi aplicada)
     | { tipo: "acoes_definidas"; acoes: AcaoDaMesa[] } // a lista de ações da mesa mudou
     | { tipo: "status_definidos"; status: StatusDoToken[]; pecas: { id: number; valores: ValorDeStatus[] }[] } // a regra dos status mudou para todos; `pecas`: os valores (PV...) de cada peça, que o servidor já refez
     | { tipo: "luzes_dos_tokens"; luzes: Record<string, number> } // as luzes das peças que esta pessoa pode editar (id → metros); o mestre recebe todas
@@ -184,7 +189,7 @@ export type EventoDoServidor =
     | { tipo: "paredes_definidas"; paredes: Parede[]; colunas: Coluna[]; area: { colunas: number; linhas: number; bits: string } | null } // só ao MESTRE: as paredes e a área visível do mapa dele (07/12/2026)
     | { tipo: "area_pintada"; tracos: TracoDeFog[] } // só aos OUTROS mestres: pinceladas da área visível (quem pinta já as aplicou na hora)
     | { tipo: "visao_dos_jogadores"; colunas: number; linhas: number; vista: string; poligonos?: number[][]; explorado?: string } // só ao MESTRE (07/12/2026): as fontes de visão de TODOS os jogadores conectados no mapa dele e, na 1ª vez no mapa, o explorado de todos somado (os filtros do fog do mestre)
-    | { tipo: "visao_definida"; colunas: number; linhas: number; vista: string; poligonos?: number[][]; explorado?: string } // (`poligonos`, 08/12/2026: o polígono de visão de cada fonte, em casas [x0, y0, x1, y1, ...]: só para DESENHAR a borda da luz reta; src/visao.ts poligonoDeVisao) // a VISÃO NO ESCURO de um JOGADOR no mapa em que ele está (07/12/2026): as fontes (os tokens dele que enxergam no escuro; o navegador refaz a máscara com src/visao.ts) e, na 1ª vez no mapa, o EXPLORADO inteiro (base64)
+    | { tipo: "visao_definida"; colunas: number; linhas: number; vista: string; poligonos?: number[][]; escuro?: number[]; explorado?: string } // (`escuro`, 10/12/2026: as posições, em `poligonos`, dos que são só VISÃO NO ESCURO: tons de cinza) (`poligonos`, 08/12/2026: o polígono de visão de cada fonte, em casas [x0, y0, x1, y1, ...]: só para DESENHAR a borda da luz reta; src/visao.ts poligonoDeVisao) // a VISÃO NO ESCURO de um JOGADOR no mapa em que ele está (07/12/2026): as fontes (os tokens dele que enxergam no escuro; o navegador refaz a máscara com src/visao.ts) e, na 1ª vez no mapa, o EXPLORADO inteiro (base64)
     | { tipo: "fog_definido"; ativo: boolean; colunas?: number; linhas?: number; bits?: string } // o fog do mapa em que você está (a máscara inteira, em base64; sem fog: só `ativo: false`)
     | { tipo: "fog_pintado"; tracos: TracoDeFog[] } // pinceladas novas do mestre (cada navegador as aplica na máscara que já tem)
     | { tipo: "pasta_definida"; pasta: Pasta } // uma pasta nova ou mudada (só chega a quem pode vê-la)
@@ -348,6 +353,18 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
                 : null;
         case "definir_limites":
             return eInteiro(p.tokens) && eInteiro(p.fichas) && p.tokens >= 0 && p.fichas >= 0 && p.tokens <= LIMITE_MAXIMO_POR_JOGADOR && p.fichas <= LIMITE_MAXIMO_POR_JOGADOR ? { tipo: "definir_limites", tokens: p.tokens, fichas: p.fichas } : null;
+        case "organizar_mapas": {
+            const idsOk = Array.isArray(p.ids) && p.ids.length >= 1 && p.ids.length <= 500 && p.ids.every((x) => typeof x === "string" && ID_DE_MAPA.test(x));
+            const pastaOk = p.pasta === undefined || p.pasta === null || eInteiro(p.pasta);
+            const gruposOk = p.grupos === undefined || (Array.isArray(p.grupos) && p.grupos.length <= MAX_GRUPOS && p.grupos.every((g) => eInteiro(g)));
+            if (!idsOk || !pastaOk || !gruposOk || (p.pasta === undefined && p.grupos === undefined)) return null;
+            return {
+                tipo: "organizar_mapas",
+                ids: [...new Set(p.ids as string[])],
+                ...(p.pasta !== undefined && { pasta: p.pasta as number | null }),
+                ...(p.grupos !== undefined && { grupos: [...new Set(p.grupos as number[])] }),
+            };
+        }
         case "definir_quem_ve_mapa":
             return typeof p.id === "string" && ID_DE_MAPA.test(p.id) && typeof p.todos === "boolean" && Array.isArray(p.usuarios) && p.usuarios.length <= 100 && p.usuarios.every((u) => idDeUsuarioValido(u))
                 ? { tipo: "definir_quem_ve_mapa", id: p.id, todos: p.todos, usuarios: [...new Set(p.usuarios as string[])] }
@@ -462,7 +479,7 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
             return Number.isSafeInteger(p.id) && metros !== null ? { tipo: "luz_token", id: p.id as number, metros } : null;
         }
         case "criar_pasta":
-            return (p.tipoDaPasta === "tokens" || p.tipoDaPasta === "fichas" || p.tipoDaPasta === "notas") && eTexto(p.nome, 200) && (p.pai === null || eInteiro(p.pai)) ? { tipo: "criar_pasta", tipoDaPasta: p.tipoDaPasta, nome: p.nome, pai: p.pai as number | null } : null;
+            return (p.tipoDaPasta === "tokens" || p.tipoDaPasta === "fichas" || p.tipoDaPasta === "notas" || p.tipoDaPasta === "mapas") && eTexto(p.nome, 200) && (p.pai === null || eInteiro(p.pai)) ? { tipo: "criar_pasta", tipoDaPasta: p.tipoDaPasta, nome: p.nome, pai: p.pai as number | null } : null;
         case "editar_pasta":
             if (!eInteiro(p.id) || (p.nome !== undefined && !eTexto(p.nome, 200)) || (p.pai !== undefined && p.pai !== null && !eInteiro(p.pai))) return null;
             return { tipo: "editar_pasta", id: p.id, ...(p.nome !== undefined && { nome: p.nome as string }), ...(p.pai !== undefined && { pai: p.pai as number | null }) };

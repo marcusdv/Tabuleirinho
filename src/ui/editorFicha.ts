@@ -33,9 +33,10 @@
 // (ids "editor-ficha-*").
 // =====================================================================
 
-import { abrirMenuDeRolagem, fecharMenuDeRolagem } from "./menuRolagem";
+import { abrirMenuDeRolagem, fecharMenuDeRolagem, type ItemExtraDoMenuDeRolagem, type OpcaoDoLado } from "./menuRolagem";
+import { coresDoMenu } from "./seletorDeCor";
 import { pintarDisco } from "./aparenciaToken";
-import { CORES_CARTAO, DURACAO_CARTAO_MS, MAX_ABAS_FICHA, MAX_ICONES_TOKENS_NA_FICHA, MAX_CARACTERES_NOME_ABA_FICHA, MAX_CARACTERES_NOME_FICHA, MAX_CARACTERES_TEXTO_FICHA, MAX_FICHAS_FIXADAS, TEMPO_TOAST_FICHA_ERRO_MS, TEMPO_TOAST_FICHA_MS } from "../config";
+import { CORES_CARTAO, DURACAO_CARTAO_MS, GRUPOS_DE_CURA, GRUPOS_DE_DANO, TIPOS_DE_CURA, TIPOS_DE_DANO, MAX_ABAS_FICHA, MAX_ICONES_TOKENS_NA_FICHA, MAX_CARACTERES_NOME_ABA_FICHA, MAX_CARACTERES_NOME_FICHA, MAX_CARACTERES_TEXTO_FICHA, MAX_FICHAS_FIXADAS, TEMPO_TOAST_FICHA_ERRO_MS, TEMPO_TOAST_FICHA_MS } from "../config";
 import { limitar } from "../coordenadas";
 import {
     abasIguais,
@@ -53,7 +54,7 @@ import {
     type Token,
     valoresAtuaisDaFicha,
 } from "../estado";
-import { analisarAbas, calcularConta, trechosDoTexto, type AnaliseDaFicha, type CartaoFicha, type Resultado, type VariavelFicha } from "../formulas";
+import { analisarAbas, calcularConta, trechosDoTexto, type AnaliseDaFicha, type CartaoFicha, type EfeitoDeRolagem, type Resultado, type VariavelFicha } from "../formulas";
 import { ehLinhaDeVariavel, formatarTexto, lerPedacos } from "../formatacao";
 import { formaDoDado } from "./formaDado";
 
@@ -1537,6 +1538,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
             mostrarPrevia(true, false);
             botaoVer.focus(); // (o foco fica DENTRO da janela, no botão "Editar": o Esc e o Ctrl+S só valem com o foco nela, e digitar não cai no campo escondido)
         }
+        aplicarCoresDaFila(); // (as trocas de cor feitas enquanto este salvamento esperava o servidor)
     }
 
     /** `paraLer`: foi o BOTÃO Salvar (vai para a leitura ao terminar). O Ctrl+S não: quem salva com ele costuma estar digitando e continua editando. */
@@ -1574,6 +1576,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
     }
 
     function fecharSemPerguntar(): void {
+        trocasNaFila = [];
         const eraFixada = fixada;
         definirFixada(false, false); // (aqui a janela fecha de verdade: só acontece com uma ficha solta, ou quando a ficha foi excluída; o ✕ de uma fixada só a minimiza)
         definirTokenDaAbertura(null);
@@ -1823,8 +1826,9 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
     const rolarComMenu = (e: MouseEvent): void => {
         const alvo = e.target as HTMLElement;
         const rolagem = alvo.closest<HTMLElement>("[data-rolagem]");
-        const cartao = rolagem ? null : alvo.closest<HTMLElement>("[data-cartao]");
-        if (!rolagem && !cartao) return; // (fora de uma rolagem, o clique direito continua o do navegador: copiar, colar...)
+        // O CARTÃO: o nome dele ou QUALQUER PARTE da caixa (o texto, o botão de esconder; 11/12/2026, pedido do dono: antes só o nome abria o menu).
+        const cartao = rolagem ? null : (alvo.closest<HTMLElement>("[data-cartao]") ?? alvo.closest(".cartao-previa")?.querySelector<HTMLElement>("[data-cartao]") ?? null);
+        if (!rolagem && !cartao) return; // (fora de uma rolagem ou de um cartão, o clique direito continua o do navegador: copiar, colar...)
         e.preventDefault();
         if (rolagem) {
             const indice = Number(rolagem.dataset.rolagem);
@@ -1843,7 +1847,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
                           ];
                       })()
                     : [];
-            abrirMenuDeRolagem(e.clientX, e.clientY, (secreta) => rolar(indice, secreta), extras);
+            abrirMenuDeRolagem(e.clientX, e.clientY, (secreta) => rolar(indice, secreta), [...extras, ...itensDeTipoDaRolagem(indice)]);
         }
         else if (cartao) {
             const indice = Number(cartao.dataset.cartao);
@@ -1863,54 +1867,113 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         }
     };
 
-    /** A linha de CORES do menu do clique direito de um cartão: "sem cor" (o verde-água) e as CORES_CARTAO. A amostra da cor atual fica marcada. */
+    /**
+     * As CORES do menu do clique direito de um cartão: a PALETA_DE_CORES, "sem cor" (o verde-água) e "Outra cor" (o seletor livre; 10/12/2026, pedido do dono: "mais cores e
+     * paleta"). A cor de agora fica marcada. Cada troca SALVA a ficha, então a cor do seletor livre só vale quando a caixa dele FECHA (e não a cada movimento do mouse).
+     */
     function linhaDeCoresDoCartao(indice: number): HTMLElement | undefined {
         const cartao = ultimaAnalise?.cartoes[indice];
         if (!cartao) return undefined;
         const caixa = document.createElement("div");
         caixa.className = "acesso-rapido-personalizar"; // (o mesmo visual da cor de um espaço do acesso rápido)
-        const rotulo = document.createElement("span");
-        rotulo.className = "acesso-rapido-rotulo";
-        rotulo.textContent = "Cor do cartão";
-        const linha = document.createElement("div");
-        linha.className = "acesso-rapido-amostras";
-        linha.setAttribute("role", "group");
-        linha.setAttribute("aria-label", "Cor do cartão");
-        for (const opcao of [null, ...CORES_CARTAO]) {
-            const botao = document.createElement("button");
-            botao.type = "button";
-            botao.className = "acesso-rapido-amostra";
-            botao.setAttribute("aria-pressed", String((opcao?.cor ?? null) === cartao.cor));
-            if (opcao === null) {
-                botao.classList.add("sem");
-                botao.title = "Cor padrão";
-            } else {
-                botao.style.setProperty("--amostra", corHex(opcao.cor));
-                botao.title = opcao.nome;
-            }
-            botao.addEventListener("click", () => {
-                fecharMenuDeRolagem();
-                mudarCorDoCartao(indice, opcao?.nome ?? null);
-            });
-            linha.append(botao);
-        }
-        caixa.append(rotulo, linha);
+        caixa.append(
+            ...coresDoMenu({
+                titulo: "Cor do cartão",
+                atual: cartao.cor,
+                dicaSem: "Cor padrão",
+                aoVivo: false,
+                aoEscolher(cor) {
+                    fecharMenuDeRolagem();
+                    mudarCorDoCartao(indice, cor);
+                },
+            }),
+        );
         return caixa;
     }
 
     /**
-     * Muda a COR de um cartão: escreve (ou troca, ou tira) a marca `{cor}` logo depois do nome, no TEXTO da ficha (é dele que o servidor lê a cor, ao mandar o cartão
-     * ao chat). Se a ficha não tinha outras mudanças, ela é SALVA na hora (a cor vale já); senão, entra junto com as outras e vale ao Salvar.
+     * O TIPO DO EFEITO no menu do clique direito de uma rolagem (11/12/2026, pedidos do dono): "Tipo de dano ▸" e "Tipo de cura ▸" abrem um PAINEL AO LADO (como "Luz ▸"
+     * e "Add condição ▸" no menu do token) com "Comum" e os tipos de TIPOS_DE_DANO / TIPOS_DE_CURA; o de agora fica marcado. "Tirar o efeito" só aparece com uma tag.
+     * O tipo escolhe a ANIMAÇÃO no token quando o número é arrastado até ele. Só quem pode editar a ficha. Os tipos vêm SEPARADOS POR GRUPO (pedido do dono, 11/12/2026:
+     * "igual ao das instruções"), na ordem de GRUPOS_DE_DANO / GRUPOS_DE_CURA.
      */
-    function mudarCorDoCartao(indice: number, nomeDaCor: string | null): void {
+    function itensDeTipoDaRolagem(indice: number): ItemExtraDoMenuDeRolagem[] {
+        const rolagem = ultimaAnalise?.rolagens[indice];
+        if (!rolagem || somenteLeitura) return [];
+        const opcoes = (efeito: EfeitoDeRolagem, grupos: readonly string[], lista: readonly { id: string; nome: string; dica: string; grupo: string }[]): OpcaoDoLado[] => [
+            { titulo: "Comum", dica: efeito === "dano" ? "Dano sem tipo: {dano}" : "Cura sem tipo: {cura}", marcado: rolagem.efeito === efeito && rolagem.tipoDoEfeito === null, acao: () => mudarTipoDaRolagem(indice, efeito, null) },
+            ...grupos.flatMap((g) =>
+                lista
+                    .filter((x) => x.grupo === g)
+                    .map((x) => ({ titulo: x.nome, grupo: g, dica: `${x.dica}: {${efeito}:${x.id}}`, marcado: rolagem.efeito === efeito && rolagem.tipoDoEfeito === x.id, acao: () => mudarTipoDaRolagem(indice, efeito, x.id) })),
+            ),
+        ];
+        return [
+            { titulo: "Tipo de dano ▸", dica: "A animação no token quando este número tira vida", lado: { titulo: "Tipo de dano", opcoes: opcoes("dano", GRUPOS_DE_DANO, TIPOS_DE_DANO) } },
+            { titulo: "Tipo de cura ▸", dica: "A animação no token quando este número cura", lado: { titulo: "Tipo de cura", opcoes: opcoes("cura", GRUPOS_DE_CURA, TIPOS_DE_CURA) } },
+            ...(rolagem.efeito !== null ? [{ titulo: "Tirar o efeito", dica: "Sem tag: o número arrastado tira vida, com a animação comum", acao: () => mudarTipoDaRolagem(indice, null, null) }] : []),
+        ];
+    }
+
+    /**
+     * Muda o TIPO DO EFEITO de uma rolagem: troca a etiqueta logo depois do "]" no TEXTO da ficha (`{dano:fogo}`, `{cura}`, ou nada). Como a cor do cartão: se a ficha
+     * não tinha outras mudanças, SALVA na hora; durante um salvamento, a troca entra na FILA.
+     */
+    function mudarTipoDaRolagem(indice: number, efeito: EfeitoDeRolagem | null, tipo: string | null, salvarDepois = true): void {
+        const rolagem = ultimaAnalise?.rolagens[indice];
+        if (!rolagem || somenteLeitura) return;
+        const estavaSalva = !sujo();
+        const texto = campoTexto.value;
+        const { inicio, fim } = rolagem.posFormula; // (do "[" até o fim da etiqueta, se havia)
+        const fecha = texto.lastIndexOf("]", fim - 1); // (a etiqueta nunca tem "]": o último "]" é o que fecha a fórmula)
+        if (fecha < inicio) return;
+        const etiqueta = efeito === null ? "" : `{${efeito}${tipo ? `:${tipo}` : ""}}`;
+        campoTexto.value = texto.slice(0, fecha + 1) + etiqueta + texto.slice(fim);
+        campoTexto.dispatchEvent(new Event("input")); // (o rascunho, a análise e a leitura se refazem como numa digitação)
+        if (salvando) {
+            trocasNaFila = trocasNaFila.filter((x) => x.aba !== abaAtual || x.chave !== `tipo:${indice}`);
+            trocasNaFila.push({ aba: abaAtual, chave: `tipo:${indice}`, refazer: () => mudarTipoDaRolagem(indice, efeito, tipo, false) });
+            return;
+        }
+        if (estavaSalva && salvarDepois) salvar(!previa.hidden);
+    }
+
+    // TROCAS DE COR NA FILA (10/12/2026; bug contado pelo dono: "troquei a de cima, após tentar trocar a de baixo não foi"). Cada troca salva a ficha; ONLINE, enquanto a
+    // resposta do servidor não chega, o Salvar fica desligado (a 2ª troca não salvava) e, quando a resposta chega, a janela recarrega a versão do servidor (a 2ª troca
+    // sumia do texto). Agora a troca feita nesse intervalo aparece na hora, entra nesta fila e, quando o salvamento termina (`salvou`), é refeita e salva.
+    // (11/12/2026: a fila guarda também as trocas de TIPO DO EFEITO das rolagens; cada entrada sabe se refazer, e a `chave` diz qual troca ela substitui.)
+    let trocasNaFila: { aba: number; chave: string; refazer: () => void }[] = [];
+
+    /**
+     * Muda a COR de um cartão: escreve (ou troca, ou tira) a marca `{cor}` logo depois do nome, no TEXTO da ficha (é dele que o servidor lê a cor, ao mandar o cartão
+     * ao chat). As cores com nome (CORES_CARTAO) vão pelo nome (`{vermelho}`); as outras, pelo código (`{#2a5bb8}`).
+     * Se a ficha não tinha outras mudanças, ela é SALVA na hora (a cor vale já); senão, entra junto com as outras e vale ao Salvar. `salvarDepois` = false: só escreve.
+     */
+    function mudarCorDoCartao(indice: number, cor: number | null, salvarDepois = true): void {
         const cartao = ultimaAnalise?.cartoes[indice];
         if (!cartao || somenteLeitura) return;
         const estavaSalva = !sujo();
+        const marca = cor === null ? "" : `{${CORES_CARTAO.find((c) => c.cor === cor)?.nome ?? corHex(cor)}}`;
         const texto = campoTexto.value;
         const [inicio, fim] = cartao.posCor ? [cartao.posCor.inicio, cartao.posCor.fim] : [cartao.posNome.fim, cartao.posNome.fim];
-        campoTexto.value = texto.slice(0, inicio) + (nomeDaCor ? `{${nomeDaCor}}` : "") + texto.slice(fim);
+        campoTexto.value = texto.slice(0, inicio) + marca + texto.slice(fim);
         campoTexto.dispatchEvent(new Event("input")); // (o rascunho, a análise e a leitura se refazem como numa digitação)
-        if (estavaSalva) salvar(!previa.hidden);
+        if (salvando) {
+            // Um salvamento ainda espera o servidor: esta troca entra na FILA (a mais nova de cada cartão vale) e é refeita quando ele terminar.
+            trocasNaFila = trocasNaFila.filter((x) => x.aba !== abaAtual || x.chave !== `cor:${indice}`);
+            trocasNaFila.push({ aba: abaAtual, chave: `cor:${indice}`, refazer: () => mudarCorDoCartao(indice, cor, false) });
+            return;
+        }
+        if (estavaSalva && salvarDepois) salvar(!previa.hidden);
+    }
+
+    /** O salvamento terminou: refaz as trocas de cor que ficaram na FILA (as desta página) e salva de novo, de uma vez. */
+    function aplicarCoresDaFila(): void {
+        const fila = trocasNaFila.filter((x) => x.aba === abaAtual);
+        trocasNaFila = [];
+        if (fila.length === 0) return;
+        for (const x of fila) x.refazer();
+        if (sujo()) salvar(!previa.hidden);
     }
     previa.addEventListener("contextmenu", rolarComMenu);
     camadaCores.addEventListener("contextmenu", rolarComMenu);
@@ -1920,9 +1983,19 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
     // clicando em "Fixada"; o botão de fixar continua à vista na barrinha).
     // O ✕ e o "Fechar" de uma ficha FIXADA não fecham nem minimizam: só AVISAM por quê (pedido do dono, 08/12/2026; antes minimizavam sem dizer nada). Para
     // minimizar há o botão –; para fechar, solte-a no alfinete. (No celular não há fixar: o ✕ fecha de verdade.)
+    // (11/12/2026, pedido do dono) Além do aviso, o ALFINETE PISCA, para mostrar onde soltar a ficha. A classe sai e volta (com uma leitura de tamanho no meio, que
+    // obriga o navegador a "ver" a troca): assim a animação recomeça a cada tentativa.
+    const piscarAlfinete = (): void => {
+        botaoFixar.classList.remove("piscando");
+        void botaoFixar.offsetWidth;
+        botaoFixar.classList.add("piscando");
+    };
+    botaoFixar.addEventListener("animationend", () => botaoFixar.classList.remove("piscando"));
     const pedirFechar = (): void => {
-        if (fixada && !telaPequena.matches) opcoes.avisar(`A ficha "${campoNome.value.trim() || "sem nome"}" está FIXADA e não pode ser fechada. Para fechar, solte-a no alfinete.`);
-        else void fechar();
+        if (fixada && !telaPequena.matches) {
+            opcoes.avisar(`A ficha "${campoNome.value.trim() || "sem nome"}" está FIXADA e não pode ser fechada. Para fechar, solte-a no alfinete.`);
+            piscarAlfinete();
+        } else void fechar();
     };
     botaoFechar.addEventListener("click", pedirFechar);
     botaoX.addEventListener("click", pedirFechar);
@@ -2039,6 +2112,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         },
         conflito(ficha) {
             if (!base || ficha.id !== base.id) return;
+            trocasNaFila = []; // (as trocas continuam no texto, à vista: a pessoa decide o que fazer com o conflito)
             salvando = false;
             enviado = null;
             mostrarConflito(ficha);
@@ -2061,6 +2135,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
             aguardandoRolagem = false;
             salvando = false;
             enviado = null;
+            trocasNaFila = []; // (as trocas continuam no texto: valem ao Salvar)
             mostrarAviso(motivo, true);
             atualizarTela();
         },

@@ -47,7 +47,7 @@ ok("4c) na bolsinha a seta dá a volta: de 'Mapas' vai para 'Tokens' (pula Condi
 await p.keyboard.press("End");
 ok("4d) End vai para a última aba da bolsinha ('Mapas')", (await selecionada("#bolsa-aba-mapas")) === "true");
 // (na bolsa em TELA CHEIA, Contas é a última aba)
-await p.click("#bolsa-gerenciar");
+await p.click("#lateral-abrir-bolsona");
 await p.click("#bolsa-aba-mapas");
 await p.focus("#bolsa-aba-mapas");
 await p.keyboard.press("End");
@@ -67,30 +67,26 @@ const abasM = await p.locator("#bolsa-abas").boundingBox();
 const buscaM = await p.locator("#bolsa-busca").boundingBox();
 ok("5b) a pesquisa fica ABAIXO das abas (cada uma na sua linha)", buscaM.y >= abasM.y + abasM.height - 1, `abas ${abasM.y.toFixed(0)}+${abasM.height.toFixed(0)}, busca ${buscaM.y.toFixed(0)}`);
 const criarTokenM = await p.locator("#bolsa-criar-token-botao").boundingBox();
-const gerM = await p.locator("#bolsa-gerenciar").boundingBox();
 ok("5b2) na aba Tokens a linha é: a pesquisa à ESQUERDA e o botão '+ Criar token' à DIREITA dela (mesma linha)", Math.abs(criarTokenM.y - buscaM.y) < 8 && criarTokenM.x >= buscaM.x + buscaM.width - 1, JSON.stringify({ buscaM, criarTokenM }));
-ok("5b2b) o botão 'Abrir bolsa' fica no PÉ da bolsinha (abaixo das listas, na largura toda), fora da linha das abas, e a bolsa não minimiza mais", !!gerM && gerM.y > buscaM.y + 100 && gerM.width > 250 && (await p.locator("#bolsa-alternar").count()) === 0 && /Abrir bolsa$/.test((await p.locator("#bolsa-gerenciar").textContent()).trim()), JSON.stringify(gerM));
+ok("5b2b) o botão 'Abrir bolsa' do rodapé SAIU (11/12/2026: a tela cheia abre pelo ⤢ da aba Bolsa e pela tecla Q), e a bolsa não minimiza mais", !(await p.locator("#bolsa-gerenciar").isVisible()) && (await p.locator("#lateral-abrir-bolsona").isVisible()) && (await p.locator("#bolsa-alternar").count()) === 0);
 await p.click("#bolsa-aba-fichas");
 const buscaF = await p.locator("#bolsa-fichas-busca").boundingBox();
 const criarF = await p.locator("#bolsa-ficha-criar-botao").boundingBox();
 ok("5c) na aba Fichas a pesquisa continua (agora para as fichas) e o botão '+ Criar ficha', pequeno, fica à DIREITA dela (mesma linha)", (await visivel("#bolsa-fichas-busca")) && !(await visivel("#bolsa-busca")) && (await p.locator("#bolsa-fichas-busca").getAttribute("placeholder")) === "Pesquisar ficha…" && Math.abs(criarF.y - buscaF.y) < 8 && criarF.x >= buscaF.x + buscaF.width - 1 && criarF.height <= 24, JSON.stringify({ buscaF, criarF }));
 ok("5c1b) a barra de pesquisa tem o MESMO tamanho e o mesmo lugar nas duas abas (os botões ao lado têm a mesma largura)", Math.abs(buscaF.width - buscaM.width) < 1 && Math.abs(buscaF.x - buscaM.x) < 1 && Math.abs(buscaF.y - buscaM.y) < 1, JSON.stringify({ buscaM, buscaF }));
-const gerF = await p.locator("#bolsa-gerenciar").boundingBox();
-ok("5c1c) o botão 'Abrir bolsa' fica no MESMO lugar nas duas abas (Tokens e Fichas)", Math.abs(gerF.x - gerM.x) < 1 && Math.abs(gerF.y - gerM.y) < 1 && Math.abs(gerF.width - gerM.width) < 1, JSON.stringify({ gerM, gerF }));
 await criarFichaFechada(p); await criarFichaFechada(p);
 await p.fill("#bolsa-fichas-busca", "ficha 2");
 ok("5c3) a pesquisa filtra as fichas pelo nome (ignora maiúsculas e acentos) e o vazio diz 'Nenhuma ficha encontrada'", (await p.locator(".bolsa-doc").count()) === 1 && (await p.locator(".bolsa-doc-nome").first().textContent()) === "Ficha 2");
 await p.fill("#bolsa-fichas-busca", "zzz");
 ok("5c4) sem resultado: nenhuma ficha e a mensagem 'Nenhuma ficha encontrada para \"zzz\".'", (await p.locator(".bolsa-doc").count()) === 0 && (await p.locator("#bolsa-fichas-vazia").textContent()) === 'Nenhuma ficha encontrada para "zzz".');
 await p.fill("#bolsa-fichas-busca", "");
-const gerFichas = await p.locator("#bolsa-gerenciar").boundingBox();
 const criarF2 = await p.locator("#bolsa-ficha-criar-botao").boundingBox();
 ok("5c6) o botão da linha da pesquisa tem o mesmo tamanho e o mesmo lugar nas duas abas ('+ Criar token' e '+ Criar ficha')", Math.abs(criarF2.x - criarTokenM.x) < 1 && Math.abs(criarF2.y - criarTokenM.y) < 1 && Math.abs(criarF2.width - criarTokenM.width) < 1 && Math.abs(criarF2.height - criarTokenM.height) < 1, JSON.stringify({ criarTokenM, criarF2 }));
 ok("5d) a aba escolhida vale na bolsa do canto", (await visivel("#bolsa-fichas")) && !(await visivel("#bolsa-conteudo")));
 await p.click("#bolsa-aba-fichas");
 await p.fill("#bolsa-fichas-busca", "ficha 1");
 await p.click("#bolsa-aba-tokens");
-ok("5e) voltando a 'Tokens': a pesquisa dos tokens aparece (VAZIA: a das fichas é independente, o texto 'ficha 1' não veio junto) e o '+ Criar ficha' e a pesquisa das fichas somem", (await visivel("#bolsa-busca")) && !(await visivel("#bolsa-fichas-busca")) && (await p.inputValue("#bolsa-busca")) === "" && (await p.locator("#bolsa-busca").getAttribute("placeholder")) === "Pesquisar token…" && (await visivel("#bolsa-gerenciar")) && !(await visivel("#bolsa-ficha-criar-botao")));
+ok("5e) voltando a 'Tokens': a pesquisa dos tokens aparece (VAZIA: a das fichas é independente, o texto 'ficha 1' não veio junto) e o '+ Criar ficha' e a pesquisa das fichas somem", (await visivel("#bolsa-busca")) && !(await visivel("#bolsa-fichas-busca")) && (await p.inputValue("#bolsa-busca")) === "" && (await p.locator("#bolsa-busca").getAttribute("placeholder")) === "Pesquisar token…" && !(await visivel("#bolsa-ficha-criar-botao")));
 await p.fill("#bolsa-busca", "token");
 await p.click("#bolsa-aba-fichas");
 ok("5f) e a pesquisa das fichas guardou o SEU texto ('ficha 1', filtrando as fichas), sem receber o 'token' da outra", (await p.inputValue("#bolsa-fichas-busca")) === "ficha 1" && (await p.locator(".bolsa-doc").count()) === 1);
@@ -99,7 +95,7 @@ await p.click("#bolsa-aba-tokens");
 await p.fill("#bolsa-busca", "");
 
 // 6) tela cheia
-await p.click("#bolsa-gerenciar");
+await p.click("#lateral-abrir-bolsona");
 // (a criação de token é uma JANELA FLUTUANTE desde a 4ª rodada de 09/12/2026: o "+ Criar token" fica na linha de ações da aba, no lugar do "+ Criar ficha")
 const criarTokenCheia = await p.locator("#bolsa-criar-token-botao").boundingBox();
 ok("6a) a tela cheia abre na aba 'Tokens', com o botão '+ Criar token' (a janela de criação fechada)", (await classe()).includes("expandida") && !!criarTokenCheia && !(await visivel("#bolsa-criar")) && (await visivel("#bolsa-abas")));

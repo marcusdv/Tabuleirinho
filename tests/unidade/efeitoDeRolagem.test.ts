@@ -3,8 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { analisarFicha, rolarCartaoDaAnalise, rolarDaAnalise } from "../../src/formulas.ts";
-import { aplicarResultado, aplicarResultadoEmVarios, avisoDosPulados, efeitoDaRolagem, estado, frasePraChatDeDano, montarFicha, montarPeca, montarToken, receberFicha, receberToken } from "../../src/estado.ts";
+import { aplicarResultado, aplicarResultadoEmVarios, avisoDosPulados, efeitoDaRolagem, estado, montarFicha, montarPeca, montarToken, receberFicha, receberToken } from "../../src/estado.ts";
 import { NOME_CLERIGA, TEXTO_CLERIGA } from "../../src/exemplos.ts";
+import { GRUPOS_DE_CURA, GRUPOS_DE_DANO, TIPOS_DE_CURA, TIPOS_DE_DANO } from "../../src/config.ts";
 
 const sorteio = (valor: number) => () => valor;
 
@@ -81,7 +82,6 @@ test("arrastar um número: sem etiqueta ou {dano} TIRA vida; {cura} SOMA (sem pa
     assert.ok(dano.ok);
     assert.equal(orc.valores[0].atual, 4);
     assert.equal(dano.efeito, "reduzir");
-    assert.equal(frasePraChatDeDano(orc, dano), "Orc: Dano 6 (HP 10→4)");
     const danoMarcado = aplicarResultado(orc, 1, "dano");
     assert.ok(danoMarcado.ok);
     assert.equal(orc.valores[0].atual, 3);
@@ -89,7 +89,6 @@ test("arrastar um número: sem etiqueta ou {dano} TIRA vida; {cura} SOMA (sem pa
     assert.ok(cura.ok);
     assert.equal(cura.efeito, "aumentar");
     assert.equal(orc.valores[0].atual, 8);
-    assert.equal(frasePraChatDeDano(orc, cura), "Orc: Cura 5 (HP 3→8)");
     const demais = aplicarResultado(orc, 99, "cura");
     assert.ok(demais.ok);
     assert.equal(orc.valores[0].atual, 10, "a cura não passa do máximo");
@@ -107,7 +106,6 @@ test("arrastar um número em VÁRIOS tokens: cada um recebe o total no SEU HP (d
     aplicarResultado(orc2, 4); // (o 2º orc começa ferido: 6/10)
     const dano = aplicarResultadoEmVarios([orc1, orc2, bau], 3);
     assert.deepEqual(dano.itens.map((i) => i.token.valores[0].atual), [7, 3], "cada um perde 3 do próprio HP");
-    assert.deepEqual(dano.itens.map((i) => frasePraChatDeDano(i.token, i.resultado)), ["Orc: Dano 3 (HP 10→7)", "Orc: Dano 3 (HP 6→3)"], "uma frase POR TOKEN");
     assert.deepEqual(dano.pulados.map((p) => p.token.nome), ["Baú"], "o baú (sem ficha, sem HP) é pulado");
     assert.match(avisoDosPulados(dano.pulados), /Baú/);
     const cura = aplicarResultadoEmVarios([orc1, orc2], 5, "cura");
@@ -219,4 +217,30 @@ test("instruções: os exemplos 'errados' erram do jeito que a ajuda diz", () =>
     assert.ok(!errado || errado.erro !== null, "sem parênteses: erro (ou nem vira variável)");
     const certo = analisarFicha("NIVEL:: 3\nPV::0:(10 + NIVEL):(10 + NIVEL)").variaveis.find((v) => v.nome === "PV");
     assert.ok(certo && certo.erro === null);
+});
+
+// TIPOS DE DANO E DE CURA (11/12/2026): `{dano:fogo}`, `{cura:luz}`: o tipo escolhe a ANIMAÇÃO no token.
+test("tipo do efeito: {dano:fogo} e {cura:luz} são lidos (sem acento nem maiúscula); tipo desconhecido vira 'sem tipo' mas o efeito vale", () => {
+    const texto = "(A)[1d6]{dano:fogo}\n(B)[1d6]{Cura : Luz}\n(C)[1d6]{dano:Psíquico}\n(D)[1d6]{dano:trovao}\n(E)[1d6]{cura:raizes}\n(F)[1d6]{dano}\n(G)[1d6]{dano:Corte Vertical}\n(H)[1d6]{dano:corte_duplo}";
+    const r = analisarFicha(texto).rolagens;
+    assert.deepEqual(
+        r.map((x) => [x.efeito, x.tipoDoEfeito]),
+        [["dano", "fogo"], ["cura", "luz"], ["dano", "psiquico"], ["dano", null], ["cura", null], ["dano", null], ["dano", "corte-vertical"], ["dano", "corte-duplo"]],
+    );
+    // A etiqueta inteira, com o tipo, conta na posição da fórmula (o clique direito a troca por inteiro).
+    assert.equal(texto.slice(r[1].posFormula.inicio, r[1].posFormula.fim), "[1d6]{Cura : Luz}");
+    // O resultado rolado leva o tipo (vai ao chat e, de lá, à animação); sem tipo o campo nem existe.
+    const analise = analisarFicha(texto);
+    assert.equal(rolarDaAnalise(analise, 0, "X", sorteio(0.5)).ok && rolarDaAnalise(analise, 0, "X", sorteio(0.5)).valor.tipoDoEfeito, "fogo");
+    const semTipo = rolarDaAnalise(analise, 5, "X", sorteio(0.5));
+    assert.ok(semTipo.ok && !("tipoDoEfeito" in semTipo.valor));
+});
+
+test("tipos de dano e de cura: ids únicos, e cada tipo num GRUPO da lista (nenhum grupo vazio; a página Tags separa por eles)", () => {
+    for (const [tipos, grupos] of [[TIPOS_DE_DANO, GRUPOS_DE_DANO], [TIPOS_DE_CURA, GRUPOS_DE_CURA]] as const) {
+        assert.equal(new Set(tipos.map((t) => t.id)).size, tipos.length, "id repetido");
+        for (const t of tipos) assert.ok(grupos.includes(t.grupo), `o grupo "${t.grupo}" de "${t.id}" não está na lista de grupos`);
+        for (const g of grupos) assert.ok(tipos.some((t) => t.grupo === g), `o grupo "${g}" está vazio`);
+    }
+    assert.ok(["soco", "chute"].every((id) => TIPOS_DE_DANO.some((t) => t.id === id && t.grupo === "Físico: impacto")));
 });

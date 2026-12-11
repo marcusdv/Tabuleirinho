@@ -7,6 +7,9 @@
 // É só texto fixo: a marcação e o CSS ficam no index.html (ids "ajuda-fichas-*").
 // =====================================================================
 
+import { criarExemplosDeCartoes } from "./exemplosDeCartoes";
+import { criarExemplosDeTags } from "./exemplosDeTags";
+
 function pegar<T extends HTMLElement>(id: string): T {
     return document.getElementById(id) as T;
 }
@@ -16,8 +19,30 @@ export function criarAjudaFichas(): void {
     const botaoFechar = pegar<HTMLButtonElement>("ajuda-fichas-fechar");
     let focoAnterior: HTMLElement | null = null; // quem tinha o foco antes de abrir (volta para ele ao fechar)
 
+    // As DUAS PÁGINAS (11/12/2026, pedido do dono): "Fichas" (o índice e o corpo de sempre) e "Tags" (as tags de dano e cura, com o token do goblin; ui/exemplosDeTags.ts).
+    const corpoFichas = pegar("ajuda-fichas-corpo");
+    const indice = pegar("ajuda-fichas-indice");
+    const corpoTags = pegar("ajuda-tags-corpo");
+    // (o TÍTULO do topo saiu em 11/12/2026, pedido do dono; o nome de cada página continua no texto copiado)
+    const nomeDaPagina = (qual: "fichas" | "tags"): string => (qual === "fichas" ? "Instruções: variáveis e rolagens" : "Instruções: tags, cores e cartões");
+    const exemplos = criarExemplosDeTags(pegar("ajuda-tags-dano"), pegar("ajuda-tags-cura"), pegar("ajuda-tags-palco"), pegar("ajuda-tags-legenda"));
+    criarExemplosDeCartoes(pegar("ajuda-cartoes-cores"), pegar("ajuda-cartoes-modelos"), pegar("ajuda-cartoes-previa"), pegar("ajuda-cartoes-codigo"));
+    let pagina: "fichas" | "tags" = "fichas";
+    function mostrarPagina(qual: "fichas" | "tags"): void {
+        pagina = qual;
+        corpoFichas.hidden = indice.hidden = qual !== "fichas";
+        corpoTags.hidden = qual !== "tags";
+        for (const b of document.querySelectorAll<HTMLElement>("#ajuda-fichas-paginas [data-pagina-ajuda]")) b.setAttribute("aria-selected", String(b.dataset.paginaAjuda === qual));
+        if (qual === "tags") exemplos.ligar();
+        else exemplos.desligar();
+    }
+    for (const b of document.querySelectorAll<HTMLElement>("#ajuda-fichas [data-pagina-ajuda]")) {
+        b.addEventListener("click", () => mostrarPagina(b.dataset.paginaAjuda === "tags" ? "tags" : "fichas"));
+    }
+
     function fechar(): void {
         janela.hidden = true;
+        exemplos.desligar();
         document.removeEventListener("keydown", aoTeclar, true);
         focoAnterior?.focus();
         focoAnterior = null;
@@ -33,6 +58,7 @@ export function criarAjudaFichas(): void {
         if (!janela.hidden) return;
         focoAnterior = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         janela.hidden = false;
+        if (pagina === "tags") exemplos.ligar();
         document.addEventListener("keydown", aoTeclar, true);
         botaoFechar.focus();
     }
@@ -41,10 +67,9 @@ export function criarAjudaFichas(): void {
     // (Só o TEXTO do botão muda: o ícone fica. Sem emojis: regra do dono, 06/12/2026.)
     const botaoCopiar = pegar<HTMLButtonElement>("ajuda-fichas-copiar");
     const textoCopiar = pegar("ajuda-fichas-copiar-texto");
-    const corpo = pegar("ajuda-fichas-corpo");
     let temporizador: number | undefined;
     botaoCopiar.addEventListener("click", () => {
-        const texto = `${pegar("ajuda-fichas-titulo").textContent}\n\n${corpo.innerText}`;
+        const texto = `${nomeDaPagina(pagina)}\n\n${(pagina === "tags" ? pegar("ajuda-tags-textos") : corpoFichas).innerText}`; // (a página que está à vista)
         const avisar = (deuCerto: boolean): void => {
             textoCopiar.textContent = deuCerto ? "Copiado" : "Não copiou";
             botaoCopiar.title = deuCerto ? "Copiado!" : "Não foi possível copiar: selecione o texto e use Ctrl+C";
@@ -60,9 +85,9 @@ export function criarAjudaFichas(): void {
         navigator.clipboard.writeText(texto).then(() => avisar(true), () => avisar(false));
     });
 
-    // O ÍNDICE do alto: cada botão leva (rolando) até o título da parte.
+    // O ÍNDICE do alto de cada página (o da página Tags desde 11/12/2026): cada botão leva (rolando) até o título da parte.
     const reduzirMovimento = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
-    for (const botao of document.querySelectorAll<HTMLElement>("#ajuda-fichas-indice [data-ir]")) {
+    for (const botao of document.querySelectorAll<HTMLElement>(":is(#ajuda-fichas-indice, #ajuda-tags-indice) [data-ir]")) {
         botao.addEventListener("click", () => document.getElementById(botao.dataset.ir ?? "")?.scrollIntoView({ block: "start", behavior: reduzirMovimento ? "auto" : "smooth" }));
     }
 

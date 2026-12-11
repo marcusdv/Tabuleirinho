@@ -184,11 +184,31 @@
 /* O Anterior é só a SETA (a `.seta` desenhada em CSS do site, girada para a esquerda: ◂), num botão quadrado CINZA, como os outros botões dos painéis
    (09/12/2026: chegou a ser amarelo e voltou ao cinza, pedido do dono). */
 #iniciativa-botoes #iniciativa-anterior {
-    width: 26px;
+    width: 60px; /* (11/12/2026, pedido do dono: a PALAVRA "Voltar" no lugar da seta) */
     padding: 0;
 }
 #iniciativa-anterior .seta {
     --giro: 135deg;
+}
+/* ANDANDO (depois de Iniciar; 11/12/2026, pedido do dono): DUAS LINHAS. Em cima "Voltar | Próximo"; embaixo "Editar | Limpar" (o Limpar vermelho, com confirmação, para
+   limpar tudo). Em edição continua a linha única "+ | Limpar | Iniciar". (A classe `andando` vem do ui/iniciativa.ts.) */
+#iniciativa-botoes.andando {
+    flex-wrap: wrap;
+}
+#iniciativa-botoes.andando #iniciativa-anterior {
+    order: 0;
+}
+#iniciativa-botoes.andando #iniciativa-proxima {
+    order: 1;
+    flex: 1 1 calc(100% - 64px); /* (o resto da 1ª linha, ao lado do Voltar) */
+}
+#iniciativa-botoes.andando #iniciativa-editar {
+    order: 2;
+    flex: 1 1 0;
+}
+#iniciativa-botoes.andando #iniciativa-limpar {
+    order: 3;
+    flex: 1 1 0;
 }
 /* AS CORES DOS BOTÕES (3ª rodada de 09/12/2026, pedido do dono: "seguir o padrão de cores da ferramenta Desenho e do Apagar tudo"): todos no CINZA dos botões
    do Desenho; o PRINCIPAL (Próximo, e o Iniciar em edição) com o destaque do botão LIGADO do Desenho (`.botao-largo.ativo`, css/pilha.css); o Limpar no VERMELHO do
@@ -293,4 +313,81 @@
 }
 .iniciativa-condicoes:empty {
     display: none;
+}
+
+/* A BARRA DA VEZ (11/12/2026, pedido do dono): com o combate em andamento, LOGO ABAIXO dos ícones do topo (na #coluna-paineis, css/pilha.css), da MESMA altura e
+   da MESMA LARGURA dos ícones, FIXA: "‹ | ícone, nome, condições | ›" (sem o número, 2ª rodada; as setas são só do mestre, como os botões do painel). O que não cabe (nome comprido, condições demais) é cortado. */
+#barra-vez {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    width: 0; /* (não conta para a largura da coluna: quem a decide são os ícones...) */
+    min-width: 100%; /* (...e a barra estica até ela) */
+    height: 40px;
+    padding: 0 6px;
+    background: rgba(34, 34, 42, 0.94);
+    border: 1px solid #3a3a45;
+    border-radius: 10px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    user-select: none;
+}
+#barra-vez > button {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid #4a4a58; /* (o mesmo botão escuro dos ícones do topo: `.controle button`, css/pilha.css) */
+    border-radius: 6px;
+    background: #2f2f3a;
+    color: #e8e8f0;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+#barra-vez > button:hover {
+    background: #3b3b49;
+}
+#barra-vez > button:active {
+    background: #46465a;
+}
+/* As setas: a `.seta` desenhada do site (css/pilha.css), girada para a esquerda (Anterior, 135°) e para a direita (Próximo, -45°). */
+#barra-vez-anterior .seta {
+    --giro: 135deg;
+}
+#barra-vez-proxima .seta {
+    --giro: -45deg;
+}
+#barra-vez-quem {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 0 2px;
+}
+#barra-vez-quem.com-token {
+    cursor: pointer; /* (clique: um ping em cima do token) */
+}
+#barra-vez .iniciativa-disco {
+    width: 30px;
+    height: 30px;
+}
+#barra-vez-nome {
+    flex: 0 1 auto; /* (encolhe, com "…" no fim; o nome inteiro está na dica do mouse) */
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 600;
+    color: #f0f0f6;
+}
+#barra-vez .iniciativa-condicoes {
+    flex: 0 100 auto; /* (sem espaço, as condições somem antes do nome) */
+    min-width: 0;
+}
+#barra-vez .iniciativa-condicoes img {
+    width: 16px;
+    height: 16px;
 }

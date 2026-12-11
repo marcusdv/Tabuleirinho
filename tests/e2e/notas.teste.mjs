@@ -188,7 +188,7 @@ for (let i = 0; i < 2; i++) {
     await p.waitForSelector("#nota-janela:not([hidden])");
     await p.click("#nota-janela-fechar");
 }
-await p.click("#bolsa-gerenciar");
+await p.click("#lateral-abrir-bolsona");
 await p.click("#bolsa-aba-notas");
 const cartoes = p.locator("#notas-lista li[data-id] .nota-item");
 const selecionadas = () => p.locator("#notas-lista li.selecionada").count();

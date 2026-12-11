@@ -128,7 +128,9 @@
 #bolsa.expandida #bolsa-filtro-grupos,
 #bolsa:not(.expandida) #notas-grupos-chips,
 #bolsa:not(.expandida) #notas-grupo-novo,
-#bolsa.expandida #notas-filtro-grupos {
+#bolsa.expandida #notas-filtro-grupos,
+#bolsa:not(.expandida) #bolsa-mapas-grupos-chips,
+#bolsa.expandida #bolsa-mapas-filtro-grupos {
     display: none;
 }
 #bolsa-filtro-grupos {
@@ -232,7 +234,8 @@
     margin-left: -7px;
 }
 #menu-grupos,
-#menu-notas-grupos {
+#menu-notas-grupos,
+#menu-mapas-grupos {
     position: fixed;
     z-index: 46;
     min-width: 190px;
@@ -245,7 +248,8 @@
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
 }
 #menu-grupos button,
-#menu-notas-grupos button {
+#menu-notas-grupos button,
+#menu-mapas-grupos button {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -261,24 +265,28 @@
     cursor: pointer;
 }
 #menu-grupos button:hover,
-#menu-notas-grupos button:hover {
+#menu-notas-grupos button:hover,
+#menu-mapas-grupos button:hover {
     background: #3b3b49;
 }
 #menu-grupos .marca,
-#menu-notas-grupos .marca {
+#menu-notas-grupos .marca,
+#menu-mapas-grupos .marca {
     width: 14px;
     text-align: center;
     color: #e8e8f0;
 }
 #menu-grupos .ponto-grupo,
-#menu-notas-grupos .ponto-grupo {
+#menu-notas-grupos .ponto-grupo,
+#menu-mapas-grupos .ponto-grupo {
     width: 9px;
     height: 9px;
     border-radius: 50%;
     background: var(--cor-grupo, #888);
 }
 #menu-grupos hr,
-#menu-notas-grupos hr {
+#menu-notas-grupos hr,
+#menu-mapas-grupos hr {
     margin: 4px 0;
     border: none;
     border-top: 1px solid #4a4a58;
@@ -322,12 +330,14 @@
 }
 /* A paleta é uma GRADE de 6 colunas (como a da bolsa): num flex, o botão de cor sem largura encolhia a uma barrinha. */
 #editor-grupo-amostras {
+    /* 12 colunas = COLUNAS_DA_PALETA (config.ts): a paleta tem 3 linhas, claras, vivas e escuras (10/12/2026; antes 6 colunas com 12 cores) */
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 3px;
 }
 #editor-grupo-amostras .amostra {
-    height: 18px;
+    height: 14px;
+    border-radius: 3px;
 }
 #editor-grupo-cor {
     display: block;
@@ -471,7 +481,8 @@
        Como funciona: "auto-fill" põe quantas colunas de NO MÍNIMO 60 px couberem (com os vãos de 6 px) e o "1fr" reparte a sobra entre elas; alargando a coluna da direita
        (a alça de ui/redimensionarColuna.ts) entram mais por linha (uma nova a cada ~66 px). Antes a mínima era 56 px, ou 1/5 da lista, o que fosse menor (5 por linha
        sempre); agora a miniatura nunca fica abaixo de 60 px, e na coluna estreita podem caber 4. O disco do token encolhe junto (`min(64px, 100%)`). */
-    grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+    /* 5 POR LINHA, FIXO (11/12/2026, pedido do dono; VALE MAIS que o texto acima): a coluna larga ou estreita, são sempre 5 colunas iguais. */
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     grid-auto-rows: 114px; /* mais alta (era 72): cabe a linha de marcadores, o ícone maior (54 px) e o nome */
     padding-top: 7px; /* as bolinhas de grupo ficam a cavalo na borda de cima: sem este respiro a rolagem as cortaria na 1ª linha */
     align-content: start;

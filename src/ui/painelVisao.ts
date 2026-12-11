@@ -21,6 +21,8 @@ export interface OpcoesPainelVisao {
     aoMudarColuna(raio: number, forma: FormaDaVisao): void;
     /** O encaixe das paredes e colunas: true = "Grade"; false = "Livre". */
     aoMudarGrudar(grudar: boolean): void;
+    /** O jeito da linha (paredes, portas, janelas): true = "Curva" (curva suave ao terminar); false = "Reta". */
+    aoMudarCurva(curva: boolean): void;
     /** Mudou o alcance (em metros) da próxima luz do mapa. */
     aoMudarLuz(metros: number): void;
     aoLimparLuzes(): void;
@@ -174,6 +176,8 @@ export function criarPainelVisao(opcoes: OpcoesPainelVisao): PainelVisao {
 
     // O ENCAIXE das paredes e colunas: Grade ou Livre.
     grupoDeEscolha("#visao-encaixe [data-grudar]", "grudar", (v) => opcoes.aoMudarGrudar(v === "sim"));
+    // O JEITO DA LINHA (10/12/2026): Reta ou Curva.
+    grupoDeEscolha("#visao-jeito-da-linha [data-curva]", "curva", (v) => opcoes.aoMudarCurva(v === "sim"));
 
     // Os GRUPOS são uma SANFONA (pedido do dono, 08/12/2026): abrir um fecha os outros. O `name` igual nos <details> já faz isso nos navegadores novos; este
     // ouvinte faz o mesmo nos antigos (e não atrapalha nos novos: lá os outros já estão fechados).

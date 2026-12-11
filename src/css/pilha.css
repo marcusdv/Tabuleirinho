@@ -50,6 +50,13 @@
     top: 0;
     left: calc(100% + 8px);
     display: flex;
+    align-items: flex-start; /* (a coluna dos ícones cresce para baixo com a barra da vez; o acesso rápido não estica junto) */
+    gap: 8px;
+}
+/* A COLUNA dos ícones dos painéis: embaixo deles, a BARRA DA VEZ da iniciativa (css/iniciativa.css), com a mesma largura. */
+#coluna-paineis {
+    display: flex;
+    flex-direction: column;
     gap: 8px;
 }
 #barra-paineis,
@@ -180,6 +187,32 @@
    mesma curva de ui/animarPainel.ts. REGRA (pedido do dono): RECOLHIDA, a seta aponta para SI MESMA, para o elemento que continua à vista (a barra, com o título à ESQUERDA do botão: ‹);
    EXPANDIDA, aponta para o elemento que ABRIU (a gaveta da pilha, à direita: ›; os Dados e a bolsa/chat, cujo conteúdo aparece EMBAIXO do cabeçalho: ▾). O ângulo vem da variável --giro (45° = ▾, -45° = ›, -135° = ▴, 135° = ‹: os ângulos vizinhos ficam a 90° um do outro, então o giro é curto).
    O botão ganha a classe "recolhido" no instante do clique (a classe da caixa só muda no fim da animação ao recolher). */
+/* O X de FECHAR dos painéis da pilha (11/12/2026, pedido do dono: "em vez da seta para fechar, um X"). Desenhado em CSS, sem emoji: duas barrinhas cruzadas da cor
+   do texto do botão. (Os painéis fechados nem aparecem na coluna: o botão sempre FECHA.) */
+.x-fechar {
+    position: relative;
+    display: block;
+    margin: 0 auto;
+    width: 14px;
+    height: 14px;
+}
+.x-fechar::before,
+.x-fechar::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 13px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+}
+.x-fechar::before {
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+.x-fechar::after {
+    transform: translate(-50%, -50%) rotate(-45deg);
+}
 .seta {
     --giro: 45deg; /* aberta, com a caixa embaixo: ▾ */
     position: relative;

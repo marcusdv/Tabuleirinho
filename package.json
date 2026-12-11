@@ -14,6 +14,7 @@
     "mestre": "node servidor/mestre.ts",
     "pacote": "npm run build && node scripts/empacotar.ts",
     "icone": "node scripts/gerar-icone.mjs",
+    "demonstracoes": "node scripts/gerar-demonstracoes.mjs",
     "test:e2e": "node tests/e2e/rodar.mjs",
     "test:unidade": "node --test \"tests/unidade/*.test.ts\""
   },

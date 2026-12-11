@@ -5,12 +5,14 @@
     gap: 6px;
 }
 .paleta-token {
+    /* 12 colunas = COLUNAS_DA_PALETA (config.ts): a paleta tem 3 linhas, claras, vivas e escuras (10/12/2026; antes 6 colunas com 12 cores) */
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 3px;
 }
 .paleta-token .amostra {
-    height: 18px;
+    height: 14px;
+    border-radius: 3px;
 }
 .cor-livre {
     width: 100%;

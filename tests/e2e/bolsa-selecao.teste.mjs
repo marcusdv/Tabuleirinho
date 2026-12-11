@@ -42,7 +42,7 @@ await docs().nth(0).click();
 await docs().nth(1).click({ modifiers: ["Control"] });
 ok("2d) no canto, Ctrl+clique troca a seleção em vez de somar (1 selecionado, sem barra)", (await marcados()) === 1 && !(await barra()));
 await p.keyboard.press("Escape");
-await p.click("#bolsa-gerenciar"); // daqui em diante, a TELA CHEIA
+await p.click("#lateral-abrir-bolsona"); // daqui em diante, a TELA CHEIA
 
 // ----- Ctrl, Shift, Ctrl+A
 await docs().nth(1).click(); // (a seleção foi limpa pelo Esc: seleciona o 1º item para o Ctrl+clique SOMAR o segundo)

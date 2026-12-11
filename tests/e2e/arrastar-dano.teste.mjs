@@ -2,7 +2,7 @@
 // O Goblin de exemplo só carrega quando o navegador NÃO se diz automatizado (`navigator.webdriver`), por isso este teste abre o Chrome com a marca de automação desligada (é o caminho real de quem joga).
 //
 // O total do cartão de rolagem tem o cursor de "agarrar"; arrastá-lo mostra uma SOMBRA do número que segue o mouse; soltar em cima de um token do tabuleiro tira esse valor do status marcado com
-// "Subtraído por números arrastados" (o HP de fábrica já vem marcado) e põe a frase no chat. Soltar no vazio, no chat ou nos painéis não faz nada; um clique simples não faz nada; o Esc cancela.
+// "Subtraído por números arrastados" (o HP de fábrica já vem marcado; desde 11/12/2026 SEM frase no chat). Soltar no vazio, no chat ou nos painéis não faz nada; um clique simples não faz nada; o Esc cancela.
 import { chromium } from "playwright-core";
 import { URL_SITE, abrirDados, ok, terminar } from "./ajuda.mjs";
 
@@ -40,9 +40,9 @@ const pos = await p.evaluate((pc) => { const k = window.__tabuleirinho.camera.mu
 // 2) rola 2d6 pelo painel de Dados
 await p.click("#lateral-aba-chat");
 await p.waitForTimeout(250);
-await abrirDados(p); // (o painel de Dados da pilha, 08/12/2026: escreve-se a fórmula)
-await p.fill("#dados-formula", "2d6");
-await p.locator("#dados-rolar").click();
+await abrirDados(p); // (o painel de Dados da pilha, 08/12/2026; desde 11/12/2026 sem campo de escrever: quantidade 2 e o d6 rápido, que rola na hora)
+await p.fill("#dados-qtd", "2"); await p.press("#dados-qtd", "Tab");
+await p.click('#dados-rapidos [data-lados="6"]');
 await p.waitForTimeout(500);
 const total = Number(await p.locator(".chat-total").last().innerText());
 ok("2) o total do cartão de rolagem é arrastável (cursor de agarrar)", await p.locator(".chat-total").last().evaluate((e) => e.classList.contains("arrastavel") && getComputedStyle(e).cursor === "grab"), String(total));
@@ -59,8 +59,8 @@ await p.waitForTimeout(500);
 const depois = await peca();
 ok("3b) soltar em cima do token tira o valor do HP dele (limitado a 0)", depois.atual === Math.max(0, 10 - total), `${total}: ${JSON.stringify(depois)}`);
 ok("3c) a sombra some ao soltar", (await p.locator(".chat-sombra-dano").count()) === 0);
-const frase = await p.evaluate(() => window.__tabuleirinho.estado.mensagens.at(-1).texto);
-ok("3d) a frase vai ao chat: 'Goblin Guerreiro: Dano N (HP 10→X)'", new RegExp(`^Goblin Guerreiro: Dano ${total} \\(HP 10→${Math.max(0, 10 - total)}\\)$`).test(frase), frase);
+const ultima = await p.evaluate(() => window.__tabuleirinho.estado.mensagens.at(-1));
+ok("3d) NENHUMA frase vai ao chat (o registro de dano saiu a pedido do dono, 11/12/2026): a última mensagem é a própria rolagem", !!ultima?.rolagem, JSON.stringify(ultima?.texto));
 
 // 4) soltar em lugar nenhum não muda nada: o vazio do mapa, o chat e a bolsa/painéis
 const antes = JSON.stringify(await peca());
@@ -92,6 +92,33 @@ await p.keyboard.press("Escape");
 await p.mouse.up();
 await p.waitForTimeout(250);
 ok("6) o Esc no meio do arrasto CANCELA (nada muda e a sombra some)", JSON.stringify(await peca()) === antes && (await p.locator(".chat-sombra-dano").count()) === 0);
+
+// 6b) SOLTAR NUMA ÁREA (11/12/2026): fora de qualquer token, mas numa casa de uma área de efeito, o número vale para todos os tokens dentro dela (o goblin). Emanação não conta.
+// (A área entra direto no estado pelo gancho do `npm run dev`: só a regra de soltar é testada aqui, não o desenho da área.)
+const hpCheio = () => p.evaluate(() => { window.__tabuleirinho.estado.tokens.find((x) => x.copiaDe !== null).valores[0].atual = 10; }); // (volta o HP a 10: o 3b pode ter zerado)
+const soltarNaCasa = async (col, row) => {
+    const alvo = await p.evaluate(([c, r]) => { const k = window.__tabuleirinho.camera.mundoParaTela((c + 0.5) * 64, (r + 0.5) * 64); return { x: k.x, y: k.y }; }, [col, row]);
+    t = await p.locator(".chat-total").last().boundingBox();
+    await p.mouse.move(t.x + t.width / 2, t.y + t.height / 2);
+    await p.mouse.down();
+    await p.mouse.move(alvo.x, alvo.y, { steps: 8 });
+    await p.mouse.up();
+    await p.waitForTimeout(400);
+};
+const porArea = (forma) => p.evaluate(([pc, f]) => {
+    const e = window.__tabuleirinho.estado;
+    e.desenhos.length = 0;
+    e.desenhos.push({ id: 9001, tipo: "area", cor: 0xff0000, forma: f, x: pc.col - 1, y: pc.row - 1, angulo: Math.PI / 4, casas: 3, bloco: 1 }); // (cubo ↘ de 3 casas: o goblin fica no meio)
+}, [inicio, forma]);
+await porArea("cubo");
+await hpCheio();
+await soltarNaCasa(inicio.col + 1, inicio.row + 1); // (o canto da área, longe do círculo do goblin)
+ok("6b) soltar numa casa VAZIA de uma área dá o dano a quem está dentro dela", (await peca()).atual === 10 - total, JSON.stringify(await peca()));
+await porArea("emanacao");
+await hpCheio();
+await soltarNaCasa(inicio.col + 1, inicio.row + 1);
+ok("6c) numa EMANAÇÃO não: nada acontece", (await peca()).atual === 10, JSON.stringify(await peca()));
+await p.evaluate(() => { window.__tabuleirinho.estado.desenhos.length = 0; });
 
 ok("7) nenhum erro de JavaScript", erros.length === 0, erros.join(" | "));
 const codigo = terminar(erros);

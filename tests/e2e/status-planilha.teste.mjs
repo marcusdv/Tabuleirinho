@@ -10,7 +10,7 @@ const erros = [];
 p.on("pageerror", (e) => erros.push(String(e)));
 await abrirPagina(p);
 
-await p.click("#bolsa-gerenciar"); // a tela cheia (o editor de status mora nela)
+await p.click("#lateral-abrir-bolsona"); // a tela cheia (o editor de status mora nela)
 await p.click("#bolsa-aba-status"); // (o editor de status mora na aba STATUS da bolsona, desde 06/12/2026)
 await p.waitForSelector(".status-tabela", { timeout: 5000 });
 const titulos = (await p.locator(".status-tabela thead th").allInnerTexts()).map((t) => t.trim().toLowerCase()); // (o CSS escreve os títulos em maiúsculas)

@@ -325,7 +325,7 @@ Coisas que o site deve oferecer ou dizer para facilitar a vida de quem monta a m
 ### CENAS (vários mapas/telas) e TOKENS como MODELO × PEÇA (conversa de 14/11/2026; FEITO EM PARTE: o mapa, a grade e o tamanho por mapa, os desenhos e o fog por mapa; faltam as peças por cena e a barra de cenas, ver `TODO.md`)
 
 - **Cena** = um mapa com o que é dele: imagem, colunas/linhas, desenhos e as **peças** (tokens colocados) que estão nele; chat, fichas, grupos e a bolsa (biblioteca) continuam da MESA. Cada cena é um **documento do servidor** (`dados/cenas/<id>.json`; imagens numa pasta própria, nome gerado pelo servidor, tipo e tamanho limitados). **Pré-requisito:** o mapa, o tamanho do tabuleiro e os desenhos hoje só existem no navegador de quem os fez; as cenas obrigam a sincronizá-los (isso já era trabalho pendente). Só a cena que está à vista carrega a imagem (as outras liberam a textura).
-- **Quem controla (decidido pelo dono):** o **mestre** decide. Ele pode **abrir outra cena** (para preparar, sem os jogadores a verem) e **chamar os jogadores**: um AVISO no chat com um botão "Ir para a cena X" (cada jogador clica e entra). Variante a decidir: "Levar todos" (força a troca) além de "Chamar". Depende dos **papéis** (mestre × jogador), que ainda não existem.
+- **Quem controla (decidido pelo dono):** o **mestre** decide. Ele pode **abrir outra cena** (para preparar, sem os jogadores a verem) e **chamar os jogadores**: um AVISO no chat com um botão "Ir para a cena X" (cada jogador clica e entra). (**DESCARTADO pelo dono em 11/12/2026:** sem o aviso "Ir para a cena X" no chat, sem a barra de cenas no topo, sem a tela grande de edição de mapas e sem a lixeira de mapas.) Variante a decidir: "Levar todos" (força a troca) além de "Chamar". Depende dos **papéis** (mestre × jogador), que ainda não existem.
 - **O mesmo token em várias cenas (ideia do dono; o Claude concorda):** sim, desde que se separe o **MODELO** da **PEÇA** (ver abaixo). Hoje o `Token` mistura os dois.
 - **Onde fica na tela (decidido pelo dono):** uma **NOVA ABA da coluna da direita**: Chat | Bolsa | **Cenas** (3 rótulos cabem nos 320 px; uma 4ª aba exigiria ícones).
 - **TELA GRANDE para EDITAR MAPAS (anotado a pedido do dono):** uma tela cheia, como a da bolsa (⤢), só para editar a cena: trocar a imagem, alinhar a grade ("Alinhar mapa" e a previsão de colunas/linhas passariam para lá), tamanho, desenhos, preparar a posição dos monstros, notas da cena (e, no futuro, névoa de guerra). Ainda a desenhar.
@@ -400,6 +400,10 @@ Coisas que o site deve oferecer ou dizer para facilitar a vida de quem monta a m
 - **Área revelável (etapa 4):** o mestre pinta onde se pode andar e ver (a sala, não as paredes). Um token dentro da área pintada só vê dentro dela, e a BORDA da pintura bloqueia a linha de
   visão como uma parede (numa sala em L, quem está na ponta horizontal não vê o topo do braço vertical).
 - **Para testar:** um mapa "Caverna (teste de visão)" e os personagens de exemplo com `VISAO_NOTURNA`; a mecânica e a variável nas Instruções (junto do PV e da Iniciativa).
+- **Decidido com o dono em 10/12/2026:** (a) a visão no escuro continua só pela FICHA (sem menu próprio); (b) onde o jogador só enxerga pela visão no escuro (sem luz, sob o
+  fog), o MAPA aparece em TONS DE CINZA e um pouco mais escuro (regra do D&D: no escuro não se distinguem cores); com luz (do token ou foco), colorido; os tokens continuam
+  coloridos; (c) o MESTRE continua vendo tudo e, ao SELECIONAR tokens, vê o CONTORNO do que cada um enxerga (visão no escuro em cinza azulado, a luz temporária do botão
+  direito em amarelo); não há modo "ver como o token"; (d) paredes, portas e janelas podem ser desenhadas em CURVA (encaixe Reta/Curva do painel Visão).
 
 ### Ideias malucas
 
@@ -436,6 +440,7 @@ Coisas que o site deve oferecer ou dizer para facilitar a vida de quem monta a m
 
 ## 8. Perguntas em aberto
 
+- **Tipos de dano e de cura (11/12/2026):** a lista é do dono (hoje 48 de dano e 29 de cura, separados em grupos, em `config.ts`) e **vai crescer** (anotado no `TODO.md`). Em aberto: se o tipo deve aparecer também no chat (hoje o chat só mostra coração = cura e espada = dano) e se deve mudar a frase do chat ("sofreu 6 de dano de fogo").
 - **"Sangrando":** não existe na imagem de descrições; usa o texto de _Death_ (testes de morte). Está certo, ou na sua mesa "sangrando" é outra coisa (ex.: dano por turno)?
 - **"Morto" e "Inconsciente":** os ícones são provisórios (gerados). Quer trocar? "Inconsciente" aparece só como ícone no anel; quer também uma marca no token (como o X do Morto)?
 - **Condição sem ícone no catálogo:** _Burning_ (queimando), que está na imagem. Quer adicioná-la? Precisamos do ícone.
@@ -520,5 +525,5 @@ Coisas que o site deve oferecer ou dizer para facilitar a vida de quem monta a m
 - **Criação:** o jogador pode criar o próprio token e a própria ficha (o mestre também os controla); **limite de 5 tokens e 5 fichas por jogador**, e mais que isso se pede ao mestre; os limites ficam na configuração da mesa. Quem cria vira **dono**.
 - **Liberações:** o mestre libera tokens e fichas a jogadores em dois níveis: **LEITOR** (token: mover e usar o clique direito do tabuleiro, sem as configurações dele; ficha: ler e rolar, sem editar nem excluir) e **EDITOR** (a confirmar se também exclui). Também libera **grupos inteiros** (e, no futuro, cartas e anotações). Tudo registrado em **um documento único no servidor** (ex.: `dados/permissoes.json`).
 - **Visão:** o jogador **só vê na bolsa e nas fichas o que é dele ou foi liberado** (o servidor nem envia o resto). No **tabuleiro** todos veem todas as peças. Os **status** têm a própria permissão de visão (ver o item "Exibir a: Mestre/Todos/Ninguém" do `TODO.md`).
-- **Mestre do servidor:** quem cria o servidor recebe uma **chave de dono** (impressa no terminal, só na criação); a primeira conta que a digitar vira o dono. Como dar o poder de mestre depois: ver a conversa de 17/11/2026 (promover pela aba Jogadores, transferir a posse, mestre temporário).
-- **Contas (por último):** **site central + Supabase** (e-mail/senha ou Discord/Google, perfil com foto e cores, JWT de ~2 min por mesa, senha da sala, código curto da mesa e lista de mesas), como o plano de "Hospedagem, contas e salvamento" acima.
+- **Mestre do servidor:** (**DESCARTADO pelo dono em 11/12/2026:** sem chave de dono e sem transferir a posse; para dar o poder de mestre, o mestre torna outro jogador mestre, e a mesa pode ter vários. O texto abaixo fica só como registro.) Quem cria o servidor recebe uma **chave de dono** (impressa no terminal, só na criação); a primeira conta que a digitar vira o dono. Como dar o poder de mestre depois: ver a conversa de 17/11/2026 (promover pela aba Jogadores, transferir a posse, mestre temporário).
+- **Contas (por último):** (**DESCARTADO pelo dono em 11/12/2026:** sem Supabase, JWT nem código da mesa.) **site central + Supabase** (e-mail/senha ou Discord/Google, perfil com foto e cores, JWT de ~2 min por mesa, senha da sala, código curto da mesa e lista de mesas), como o plano de "Hospedagem, contas e salvamento" acima.

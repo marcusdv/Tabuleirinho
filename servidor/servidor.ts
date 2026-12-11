@@ -96,9 +96,10 @@ import {
     rolarDaFichaComSeguinte,
     aplicarResultadoEmVarios,
     avisoDosPulados,
-    frasePraChatDeDano,
     totalDaRolagem,
     efeitoDaRolagem,
+    tipoDoEfeitoDaRolagem,
+    tokenQueRolou,
     type ResultadoDeAcao,
     ajustarValorDaFicha,
     aplicarStatusDaMesaAosTokens,
@@ -225,7 +226,10 @@ import {
     guardarMapa,
     lerArquivoDoMapa,
     listaDeMapas,
+    mapasSobemDaPasta,
+    organizarMapas,
     restaurarMapa,
+    tirarGrupoDosMapas,
     TIPO_MIME,
 } from "./mapas.ts";
 import { enviarBackup, instrucoesDoBackup } from "./backup.ts";
@@ -1030,6 +1034,7 @@ async function excluirGrupoNoServidor(c: Conexao, id: number): Promise<void> {
     const mudados = excluirGrupo(id);
     avisarTodos({ tipo: "grupo_excluido", id });
     await tirarGrupoDasNotas(id); // (as NOTAS também perdem a marca do grupo, desde 09/12/2026)
+    if (await tirarGrupoDosMapas(id)) avisarMapasDefinidos(); // (e os MAPAS, desde 11/12/2026)
     if (mudados?.status) {
         // Algum status valia para esse grupo: a regra mudou (para todos), então os tokens e a mesa são regravados.
         avisarCada((c) => ({
@@ -1310,6 +1315,12 @@ function agendarGravacaoDoToken(id: number): void {
     gravacaoAgendada ??= setTimeout(gravarTokensSujos, MS_ESPERA_GRAVACAO_TOKEN);
 }
 
+/** O TOKEN que rolou a mensagem (`tokenQueRolou`, estado.ts), se ainda existe: faz a animação de lançar no navegador (11/12/2026). */
+function lancadorDaRolagem(idDaMensagem: number): Token | null {
+    const id = tokenQueRolou(idDaMensagem);
+    return id === null ? null : (buscarToken(id) ?? null);
+}
+
 /**
  * Depois de mudar o valor de um status de um token (uma ação do menu ou um dano arrastado): avisa todos (valores da peça; e, se mudou NA FICHA de um jogador, os valores da ficha), grava os arquivos
  * (das peças e o mesa.json) e põe a frase no chat em nome de quem agiu.
@@ -1319,8 +1330,10 @@ function publicarResultadoDeAcao(
     alvo: Token,
     resultado: Extract<ResultadoDeAcao, { ok: true }>,
     frase: string | null,
+    tipoDoEfeito: string | null = null, // (o tipo do dano/cura de um número ARRASTADO, para a animação; 11/12/2026)
+    lancador: Token | null = null, // (o token que ROLOU o número arrastado: faz a animação de lançar; 11/12/2026)
 ): void {
-    avisarValoresDoToken(alvo, resultado.quantia > 0 ? (resultado.efeito === "reduzir" ? "dano" : "cura") : undefined); // (dano e cura animam em TODAS as telas, mesmo com a vida em 0 ou escondida)
+    avisarValoresDoToken(alvo, resultado.quantia > 0 ? (resultado.efeito === "reduzir" ? "dano" : "cura") : undefined, tipoDoEfeito, lancador); // (dano e cura animam em TODAS as telas, mesmo com a vida em 0 ou escondida)
     if (resultado.fichaAlterada !== undefined) {
         // Ficha de jogador: mudou o valor da FICHA (as barras de todos os tokens dela já foram refeitas): avisa, grava os arquivos das peças e o mesa.json.
         avisarValoresDaFicha(resultado.fichaAlterada);
@@ -1740,7 +1753,7 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             if (!podeRolar(c)) return erro(c.ws, "Calma! Você está agindo rápido demais.");
             const resultado = aplicarResultado(alvo, total, efeitoDaRolagem(pedido.mensagem, pedido.indice)); // ({cura} soma ao HP; {dano} ou sem etiqueta tira; o efeito vem da MENSAGEM guardada no servidor, não do navegador)
             if (!resultado.ok) return erro(c.ws, resultado.erro);
-            publicarResultadoDeAcao(autor, alvo, resultado, frasePraChatDeDano(alvo, resultado));
+            publicarResultadoDeAcao(autor, alvo, resultado, null, tipoDoEfeitoDaRolagem(pedido.mensagem, pedido.indice), lancadorDaRolagem(pedido.mensagem)); // (sem frase no chat: pedido do dono, 11/12/2026)
             return;
         }
         case "arrastar_resultado_varios": {
@@ -1754,7 +1767,9 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             if (total === null) return erro(c.ws, "Essa mensagem não é uma rolagem.");
             if (!podeRolar(c)) return erro(c.ws, "Calma! Você está agindo rápido demais.");
             const feito = aplicarResultadoEmVarios(alvos, total, efeitoDaRolagem(pedido.mensagem, pedido.indice));
-            for (const { token, resultado } of feito.itens) publicarResultadoDeAcao(autor, token, resultado, frasePraChatDeDano(token, resultado));
+            const tipoDoEfeito = tipoDoEfeitoDaRolagem(pedido.mensagem, pedido.indice);
+            const lancador = lancadorDaRolagem(pedido.mensagem);
+            for (const { token, resultado } of feito.itens) publicarResultadoDeAcao(autor, token, resultado, null, tipoDoEfeito, lancador); // (sem frase no chat)
             if (feito.pulados.length > 0) return erro(c.ws, feito.itens.length === 0 ? feito.pulados[0].erro : avisoDosPulados(feito.pulados));
             return;
         }
@@ -2102,6 +2117,19 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
             avisarPermissoes();
             return;
         }
+        case "organizar_mapas": {
+            // PASTAS E GRUPOS DOS MAPAS (11/12/2026): só o mestre. A pasta precisa ser de MAPAS (ou null = raiz); os grupos que não existem são ignorados.
+            if (!c.mestre) return erro(c.ws, "Só o mestre organiza os mapas.");
+            const { pasta, grupos } = pedido;
+            if (pasta !== undefined && pasta !== null && !estado.pastas.some((p) => p.id === pasta && p.tipo === "mapas")) return erro(c.ws, "Essa pasta não existe.");
+            const ids = pedido.ids.filter((id) => acharMapa(id) !== undefined);
+            if (ids.length === 0) return erro(c.ws, "Esse mapa não existe.");
+            const gruposValidos = grupos?.filter((g) => estado.grupos.some((x) => x.id === g));
+            naFilaDeArquivos(async () => {
+                if ((await organizarMapas(ids, pasta, gruposValidos)) > 0) avisarMapasDefinidos();
+            });
+            return;
+        }
         case "definir_quem_ve_mapa": {
             // O mestre escolhe quem vê um mapa (todos os jogadores, jogadores específicos ou só ele). Quem passa a não ver o mapa ATUAL recebe o tabuleiro vazio, e vice-versa.
             if (!c.mestre) return erro(c.ws, "Só o mestre escolhe quem vê um mapa.");
@@ -2254,6 +2282,7 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
         }
         case "criar_pasta": {
             // Uma PASTA nova na bolsa. O mestre cria em qualquer lugar; um JOGADOR cria na raiz ou dentro de uma pasta onde pode editar, e vira o DONO dela.
+            if (!c.mestre && pedido.tipoDaPasta === "mapas") return erro(c.ws, "Só o mestre organiza os mapas."); // (a biblioteca de mapas é só do mestre)
             if (!c.mestre && pedido.pai !== null && !podeEditarPasta(c, pedido.pai))
                 return erro(c.ws, "Você não pode criar pastas dentro desta pasta.");
             const pasta = montarPasta(pedido.tipoDaPasta, pedido.nome, pedido.pai);
@@ -2308,6 +2337,7 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
                 for (const p of mudou.pastas) await gravarNaPasta("pastas", p);
                 for (const f of mudou.fichas) await gravarNaPasta("fichas", f);
                 if (pasta.tipo === "notas") await notasSobemDaPasta(pasta.id, pasta.pai); // (as NOTAS de dentro sobem também; 09/12/2026)
+                if (pasta.tipo === "mapas" && (await mapasSobemDaPasta(pasta.id, pasta.pai))) avisarMapasDefinidos(); // (e os MAPAS; 11/12/2026)
                 await gravarPermissoes();
             });
             for (const t of mudou.tokens) agendarGravacaoDoToken(t.id);
@@ -3017,6 +3047,7 @@ servidorHttp.listen(porta, host, () => {
         "",
         "TÚNEL (amigos fora de casa)",
         "  • Precisa do cloudflared instalado (passo a passo no LEIA-ME.txt).",
+        "    Download: https://developers.cloudflare.com/tunnel/downloads/",
         "  • Com este servidor ligado, rode o comando do quadro abaixo em OUTRO terminal",
         "    (é o mesmo no Linux, no macOS e no Windows).",
         "  • Aparece um endereço https://algo.trycloudflare.com: mande-o aos jogadores.",

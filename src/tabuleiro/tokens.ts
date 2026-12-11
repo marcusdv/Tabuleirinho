@@ -15,8 +15,11 @@
 
 import { Assets, Container, FederatedPointerEvent, Graphics, PointData, Sprite, Text, Texture, Ticker } from "pixi.js";
 import { buscarCondicao } from "../condicoes";
-import { ALPHA_RETANGULO_SELECAO, ALTURA_BARRA_STATUS, BARRAS_DA_CURA, COR_CURA, COR_DANO, COR_SELECAO, MS_ANIMACAO_CURA, MS_ANIMACAO_DANO, FOLGA_TOKEN, ALPHA_TILE_SELECAO, LARGURA_BORDA_TOKEN, ANEIS_DA_BORDA_DANO, PROFUNDIDADE_BORDA_DANO, MS_DUPLO_CLIQUE, PX_DUPLO_CLIQUE, TAMANHO_CASA, TAMANHO_NUMERO_BARRA, VAO_BARRA_STATUS, VAO_BARRA_TOKEN, ANEL_VEZ, COR_ANEL_VEZ } from "../config";
+import { ALPHA_RETANGULO_SELECAO, ALTURA_BARRA_STATUS, COR_SELECAO, FOLGA_TOKEN, ALPHA_TILE_SELECAO, LARGURA_BORDA_TOKEN, MS_DUPLO_CLIQUE, PX_DUPLO_CLIQUE, TAMANHO_CASA, TAMANHO_NUMERO_BARRA, VAO_BARRA_STATUS, VAO_BARRA_TOKEN, ANEL_VEZ, COR_ANEL_VEZ, MS_ANTECEDENCIA_LANCAMENTO, MS_BARRA_RESPOSTA, MS_BARRA_EFEITO, MS_BARRA_CLARAO, COR_BARRA_DANO, COR_BARRA_CURA } from "../config";
 import { areaDaEmanacao } from "../areas";
+import { aplicarDeformacao, criarEfeitoDeVida, sortearTipo, type EfeitoDeVida } from "./animacoesDeVida";
+import { criarEfeitoDeLancamento } from "./animacoesDeLancamento";
+import { freiando, misturar } from "./animacoesBase";
 import { pintarArea } from "./formaDeArea";
 import { capacidadeDoRodape, casaMaisProxima, diametroDoIcone, posicoesNoRodape } from "../coordenadas";
 import { buscarToken, colocarToken, estado, guardarToken, naCenaAtual, podeUsarToken, statusAplicaveis, Token } from "../estado";
@@ -85,6 +88,8 @@ export interface CamadaTokens {
     tokenEm(ponto: PointData): Token | null;
     /** Destaca (cresce um pouco) o token que está sob o resultado de dado arrastado; null tira o destaque. */
     destacarAlvo(token: Token | null): void;
+    /** Destaca (cresce um pouco) VÁRIOS tokens: os de uma ÁREA sob o resultado de dado arrastado (todos recebem o número). Lista vazia tira o destaque. */
+    destacarVarios(ids: readonly number[]): void;
     /** Põe a borda suave e pulsante no token que TEM A VEZ na iniciativa (id do token; null tira). */
     destacarVez(id: number | null): void;
     /**
@@ -119,7 +124,8 @@ export interface CamadaTokens {
     /** Reposiciona as views de tokens cujo estado mudou de lugar. */
     reposicionar(tokens: Token[]): void;
     /** Redesenha um token cujo tamanho ou condições mudaram. `animar`: se a VIDA (soma dos valores dos status) mudou, pisca em vermelho (dano) ou em verde com barrinhas subindo (cura). */
-    redesenhar(token: Token, animar?: boolean | "dano" | "cura"): void;
+    redesenhar(token: Token, animar?: boolean | "dano" | "cura", tipoDoEfeito?: string | null, lancador?: Token | null): void; // (`tipoDoEfeito`: o tipo do dano/cura, "fogo", "luz"..., que escolhe a animação; `lancador`: o token que rolou, que faz o gesto ANTES e de cujo lado o dano chega; 11/12/2026)
+    /** A animação de quem LANÇA (11/12/2026): o token `lancador` faz o gesto do golpe, do disparo ou da magia voltado para `alvo` (nada se for o mesmo token). */
     /** Onde o bloco do token está na TELA: canto superior esquerdo e largura (âncora dos botões do menu). */
     ancoraNaTela(id: number): AncoraToken | null;
     /** Onde ancorar o balão de condições: acima ou abaixo do token e dos seus ícones. */
@@ -153,6 +159,43 @@ interface ViewToken {
     condicoes: Container;
     vida: number; // a soma dos valores atuais dos status na última vez que as barras foram desenhadas (para saber se foi dano ou cura)
     barras: Container; // as BARRAS de status (HP etc.) embaixo do token: um Graphics (as caixas) e os textos (o nome fora, o "atual/máx" dentro)
+    preenchimento: Graphics | null; // o PREENCHIMENTO das barras (a parte colorida), à parte das caixas: é repintado a cada quadro enquanto uma barra anima
+    trilhos: TrilhoDaBarra[]; // onde cada barra está desenhada agora (para repintar só o preenchimento)
+    partes: Map<number, number>; // a fração (atual/máximo) de cada barra, por id do status, na última vez que foram desenhadas (para saber se mudou)
+    animacoesDasBarras: Map<number, AnimacaoDaBarra>; // as barras que estão reagindo a um dano ou uma cura agora
+}
+
+/** Uma barra desenhada: o status, o canto esquerdo da caixa, a largura e a cor. */
+interface TrilhoDaBarra {
+    id: number;
+    x: number;
+    y: number;
+    largura: number;
+    cor: number;
+}
+
+/**
+ * A REAÇÃO de uma barra (11/12/2026, pedido do dono: "que nem temos em video game"): de `de` até `para` (frações de 0 a 1). `inicio` é o instante (performance.now) em que a
+ * barra responde: até lá ela mostra o valor antigo (espera o gesto de quem lançou); depois, MS_BARRA_RESPOSTA parada com a parte que mudou destacada, e MS_BARRA_EFEITO andando.
+ */
+interface AnimacaoDaBarra {
+    de: number;
+    para: number;
+    inicio: number;
+}
+
+/**
+ * Onde a barra está num instante: `cheio` = até onde vai o preenchimento na cor do status; `ponta` = até onde vai a parte DESTACADA (no dano, a vermelha, que fica
+ * POR CIMA do que foi perdido; na cura, a verde, à frente do preenchimento). DANO: o preenchimento cai na hora e a ponta vermelha encolhe depois. CURA: a ponta verde
+ * aparece na hora e o preenchimento cresce depois até ela.
+ */
+function momentoDaBarra(a: AnimacaoDaBarra, agora: number): { cheio: number; ponta: number; passado: number; acabou: boolean } {
+    const passado = agora - a.inicio;
+    if (passado < 0) return { cheio: a.de, ponta: a.de, passado, acabou: false }; // (ainda esperando o golpe chegar)
+    const anda = freiando(Math.max(0, Math.min(1, (passado - MS_BARRA_RESPOSTA) / MS_BARRA_EFEITO)));
+    const meio = a.de + (a.para - a.de) * anda;
+    const acabou = passado >= MS_BARRA_RESPOSTA + MS_BARRA_EFEITO;
+    return a.para < a.de ? { cheio: a.para, ponta: meio, passado, acabou } : { cheio: meio, ponta: a.para, passado, acabou };
 }
 
 /** A soma dos valores ATUAIS dos status de um token (o que sobe com a cura e desce com o dano). */
@@ -181,8 +224,14 @@ export function criarTokens(
     // quando o estado do token mudar (tabuleiro encolheu, tamanho alterado...).
     const views = new Map<number, ViewToken>();
     let vezDestacada: number | null = null; // o token que tem a vez na iniciativa (ver `destacarVez`)
-    let alvoDestacado: number | null = null; // o token que está crescido por baixo de um resultado de dado arrastado (ver `destacarAlvo`)
-    let destacados: number[] = []; // os que estão crescidos agora: o alvo e, se ele faz parte de uma seleção de 2 ou mais, todos os selecionados (todos recebem o número)
+    let destacados: number[] = []; // os que estão crescidos agora por baixo de um resultado de dado arrastado: o alvo (e a seleção dele) ou os tokens da área (todos recebem o número)
+    /** Troca os tokens crescidos (só mexe se a lista mudou). */
+    function aplicarDestaque(novos: number[]): void {
+        if (novos.length === destacados.length && novos.every((id, i) => id === destacados[i])) return;
+        for (const id of destacados) views.get(id)?.raiz.scale.set(1);
+        destacados = novos;
+        for (const id of destacados) views.get(id)?.raiz.scale.set(1.12);
+    }
 
     // Os DESLIZES em andamento (id do token -> de onde, até onde e há quanto tempo): quando a posição de um token muda por FORA (outro jogador, o servidor, a régua), ele DESLIZA até lá em vez de pular.
     const deslizes = new Map<number, { x0: number; y0: number; x1: number; y1: number; passado: number; duracao: number }>();
@@ -193,6 +242,7 @@ export function criarTokens(
     const selecionadosIds = new Set<number>();
     const aneisSelecao = new Map<number, Graphics>();
     const animacoesAtivas = new Map<number, "dano" | "cura">(); // a animação de vida que está rodando em cada token (ver `animarVida`)
+    const lancamentosAtivos = new Set<number>(); // os tokens fazendo a animação de LANÇAR agora (ver `animarLancamento`): um golpe em vários alvos anima uma vez só
     let grupo: { token: Token; view: ViewToken; dx: number; dy: number }[] = [];
     let retangulo: { x0: number; y0: number; x1: number; y1: number; desenho: Graphics } | null = null;
     let ultimoAperto = { id: -1, t: 0, x: 0, y: 0 }; // o último aperto esquerdo num token (para reconhecer o duplo clique)
@@ -205,62 +255,74 @@ export function criarTokens(
     let sobreBolsa = false;
 
     /**
-     * A animação BÁSICA de vida: DANO = uma piscada vermelha rápida SÓ NAS BORDAS INTERNAS do token (o meio fica limpo); CURA = uma piscada verde mais suave com barrinhas verdes subindo. Tudo vive num contêiner preso à
+     * A animação BÁSICA de vida: DANO = uma piscada vermelha rápida SÓ NAS BORDAS INTERNAS do token (o meio fica limpo), um CORTE em diagonal por cima e uma VIBRAÇÃO leve
+     * (11/12/2026); CURA = uma piscada verde mais suave com barrinhas verdes subindo. Tudo vive num contêiner preso à
      * raiz do token (anda com ele) e some sozinho no fim.
      */
-    function animarVida(token: Token, view: ViewToken, tipo: "dano" | "cura"): void {
-        // UMA piscada por golpe: o mesmo dano costuma chegar em dois avisos seguidos (o valor do token e o da ficha); enquanto a animação deste tipo roda, um novo disparo é ignorado.
+    function animarVida(token: Token, view: ViewToken, tipo: "dano" | "cura", tipoPedido: string | null = null, lancador: Token | null = null): void {
+        const tipoDoEfeito = sortearTipo(tipoPedido) ?? null; // (o "corte-aleatorio" sorteia AQUI, uma vez: quem lança e o alvo fazem o mesmo corte)
+        // QUEM LANÇOU (outro token à vista): faz o gesto JÁ, e o dano/cura no alvo começa MS_ANTECEDENCIA_LANCAMENTO depois, chegando do lado dele (4ª rodada, 11/12/2026).
+        const comLancador = lancador && lancador.id !== token.id && naCenaAtual(lancador) && views.has(lancador.id) ? lancador : null;
+        if (comLancador) animarLancamento(comLancador, token, tipo, tipoDoEfeito);
+        // UMA animação por golpe: o mesmo dano costuma chegar em dois avisos seguidos (o valor do token e o da ficha); enquanto a animação deste tipo roda, um novo disparo é ignorado.
         if (animacoesAtivas.get(token.id) === tipo) return;
         animacoesAtivas.set(token.id, tipo);
+        // O DESENHO vem de tabuleiro/animacoesDeVida.ts (11/12/2026): cada TIPO de dano ou de cura (`{dano:fogo}`, `{cura:luz}`) tem o seu; sem tipo, a animação comum.
         const raio = raioDoToken(token.size);
-        const fx = new Container();
+        const origem = comLancador ? Math.atan2(comLancador.row + comLancador.size / 2 - (token.row + token.size / 2), comLancador.col + comLancador.size / 2 - (token.col + token.size / 2)) : undefined;
+        const comecar = (): void => {
+            if (view.raiz.destroyed) {
+                animacoesAtivas.delete(token.id);
+                return;
+            }
+            rodarEfeito(view, criarEfeitoDeVida(tipo, tipoDoEfeito, raio, origem), raio, () => animacoesAtivas.delete(token.id));
+        };
+        if (comLancador) window.setTimeout(comecar, MS_ANTECEDENCIA_LANCAMENTO);
+        else comecar();
+    }
+
+    /**
+     * A animação de quem LANÇA (11/12/2026, pedido do dono): o token que rolou o número faz o gesto voltado para o alvo (tabuleiro/animacoesDeLancamento.ts). Um golpe em
+     * vários alvos chega como vários avisos: enquanto o gesto roda, os outros são ignorados.
+     */
+    function animarLancamento(lancador: Token, alvo: Token, efeito: "dano" | "cura", tipoDoEfeito: string | null): void {
+        const view = views.get(lancador.id);
+        if (!view || lancador.id === alvo.id || !naCenaAtual(lancador) || !naCenaAtual(alvo) || lancamentosAtivos.has(lancador.id)) return;
+        lancamentosAtivos.add(lancador.id);
+        const raio = raioDoToken(lancador.size);
+        const angulo = Math.atan2(alvo.row + alvo.size / 2 - (lancador.row + lancador.size / 2), alvo.col + alvo.size / 2 - (lancador.col + lancador.size / 2));
+        rodarEfeito(view, criarEfeitoDeLancamento(efeito, tipoDoEfeito, raio, angulo), raio, () => lancamentosAtivos.delete(lancador.id));
+    }
+
+    /** Põe um efeito (de vida ou de lançar) na raiz do token e o anima até o fim; `aoAcabar` é chamado no fim (ou se o token sumir no meio). */
+    function rodarEfeito(view: ViewToken, efeito: EfeitoDeVida, raio: number, aoAcabar: () => void): void {
+        const escalaBase = view.raiz.scale.x; // (o destaque da vez aumenta o token: a deformação vale por cima dele e, no fim, a escala volta a esta)
+        const fx = efeito.fx;
         fx.eventMode = "none"; // (não atrapalha cliques)
-        const brilho = new Graphics();
-        if (tipo === "dano") {
-            // DANO: vermelho só nas BORDAS INTERNAS do token (uma vinheta): vários anéis finos, encostados na borda por dentro, cada um mais fraco que o de fora, e o meio fica limpo.
-            const profundidade = raio * PROFUNDIDADE_BORDA_DANO;
-            const passoAnel = profundidade / ANEIS_DA_BORDA_DANO;
-            for (let i = 0; i < ANEIS_DA_BORDA_DANO; i++) {
-                brilho.circle(0, 0, raio - passoAnel * (i + 0.5)).stroke({ width: passoAnel + 0.5, color: COR_DANO, alpha: Math.pow(1 - i / ANEIS_DA_BORDA_DANO, 1.5) }); // (+0.5: sem frestas entre os anéis)
-            }
-        } else brilho.circle(0, 0, raio).fill(COR_CURA);
-        fx.addChild(brilho);
-        const barrinhas: { g: Graphics; x: number; atraso: number; velocidade: number }[] = [];
-        if (tipo === "cura") {
-            for (let i = 0; i < BARRAS_DA_CURA; i++) {
-                const g = new Graphics().roundRect(-1.5, -9, 3, 18, 1.5).fill(COR_CURA);
-                const x = (-0.75 + (1.5 * (i + 0.5)) / BARRAS_DA_CURA) * raio * 0.9; // (espalhadas pela largura do círculo)
-                g.position.set(x, raio * 0.6);
-                g.alpha = 0;
-                fx.addChild(g);
-                barrinhas.push({ g, x, atraso: (i % 3) * 120 + Math.random() * 80, velocidade: 0.7 + Math.random() * 0.5 });
-            }
-        }
         view.raiz.addChild(fx);
-        const duracao = tipo === "dano" ? MS_ANIMACAO_DANO : MS_ANIMACAO_CURA;
+        if (efeito.atras) {
+            efeito.atras.eventMode = "none";
+            view.raiz.addChildAt(efeito.atras, 0); // (a camada de BAIXO: atrás do desenho do token)
+        }
+        efeito.passo(0);
         let passado = 0;
         const passo = (ticker: Ticker): void => {
             passado += ticker.deltaMS;
             if (view.raiz.destroyed || fx.destroyed) {
                 Ticker.shared.remove(passo);
-                animacoesAtivas.delete(token.id);
+                aoAcabar();
                 return;
             }
-            const t = Math.min(1, passado / duracao);
-            if (tipo === "dano") {
-                brilho.alpha = 0.95 * Math.sin(Math.PI * t); // sobe e desce numa piscada só
-            } else {
-                brilho.alpha = 0.35 * Math.sin(Math.PI * Math.min(1, passado / (duracao * 0.6)));
-                for (const b of barrinhas) {
-                    const u = Math.max(0, Math.min(1, (passado - b.atraso) / (duracao - 200)));
-                    b.g.y = raio * 0.6 - u * raio * 1.5 * b.velocidade;
-                    b.g.alpha = u <= 0 ? 0 : 0.95 * (1 - u);
-                }
-            }
+            const t = Math.min(1, passado / efeito.duracao);
+            efeito.passo(t);
+            // O TREMOR e a DEFORMAÇÃO (achatar, esticar, girar): o DESENHO do token muda pelo `pivot`, pela escala e pelo giro (não pela posição): um arrasto no meio
+            // não é atrapalhado. No fim (t = 1), tudo volta ao normal.
+            aplicarDeformacao(view.raiz, efeito, t, escalaBase, raio);
             if (t >= 1) {
                 Ticker.shared.remove(passo);
-                animacoesAtivas.delete(token.id);
+                aoAcabar();
                 fx.destroy({ children: true });
+                efeito.atras?.destroy({ children: true });
             }
         };
         Ticker.shared.add(passo);
@@ -371,17 +433,35 @@ export function criarTokens(
     }
     Ticker.shared.add(sincronizarAuras);
 
+    // As BARRAS que estão reagindo a um dano ou uma cura (ver `pintarPreenchimento`): repintadas a cada quadro até acabarem.
+    const barrasAnimando = new Set<ViewToken>();
+    Ticker.shared.add(() => {
+        if (barrasAnimando.size === 0) return;
+        const agora = performance.now();
+        for (const view of barrasAnimando) if (view.raiz.destroyed || !pintarPreenchimento(view, agora)) barrasAnimando.delete(view);
+    });
+
     /**
      * As BARRAS de status (a vida "HP" e as outras que a pessoa criou), EMBAIXO do bloco do token, uma por status que tem valor, empilhadas na ordem da lista.
      * Cada uma tem a largura do círculo; o preenchimento é a parte `atual / máximo`, na cor do status. Só existem com o token no tabuleiro e com ficha
      * (os valores nascem ao sair da bolsa, lendo a ficha: ver `valoresIniciais`). Ficam presas à raiz do token, então andam junto com ele.
      */
-    function desenharBarras(token: Token, view: ViewToken): void {
+    function desenharBarras(token: Token, view: ViewToken, animar = false, atraso = 0): void {
         view.vida = somaDaVida(token);
         for (const filho of view.barras.removeChildren()) filho.destroy({ children: true }); // (refaz tudo: o Graphics e os textos)
-        if (token.guardado) return;
+        view.preenchimento = null;
+        const partesAntes = view.partes;
+        view.partes = new Map();
+        view.trilhos = [];
+        if (token.guardado) {
+            view.animacoesDasBarras.clear();
+            return;
+        }
         const caixas = new Graphics();
-        view.barras.addChild(caixas);
+        const preenchimento = new Graphics(); // (por cima das caixas e por baixo dos números)
+        view.preenchimento = preenchimento;
+        view.barras.addChild(caixas, preenchimento);
+        const agora = performance.now();
         const raio = raioDoToken(token.size);
         const topo = raio + LARGURA_BORDA_TOKEN / 2 + VAO_BARRA_TOKEN; // logo abaixo do CÍRCULO do token, depois da borda (a raiz está no CENTRO dele)
         let i = 0; // (barras EMBAIXO do token, de cima para baixo)
@@ -394,7 +474,20 @@ export function criarTokens(
             const largura = raio * 2;
             const parte = Math.max(0, Math.min(1, valor.atual / valor.max));
             caixas.roundRect(-raio, y, largura, ALTURA_BARRA_STATUS, 3).fill({ color: 0x15151b, alpha: 0.92 }).stroke({ width: 1, color: 0x000000, alpha: 0.8 });
-            if (parte > 0) caixas.roundRect(-raio + 1, y + 1, Math.max(2, (largura - 2) * parte), ALTURA_BARRA_STATUS - 2, 2).fill(status.cor);
+            view.trilhos.push({ id: status.id, x: -raio, y, largura, cor: status.cor });
+            view.partes.set(status.id, parte);
+            // A BARRA REAGE (11/12/2026): se a fração mudou, começa a reação a partir do que a barra MOSTRA agora (um golpe no meio de outro continua de onde ela está).
+            const antes = partesAntes.get(status.id);
+            if (antes !== undefined && Math.abs(antes - parte) > 1e-6) {
+                const andando = view.animacoesDasBarras.get(status.id);
+                if (!animar) view.animacoesDasBarras.delete(status.id); // (fora do tabuleiro visível: pula direto para o valor novo)
+                else {
+                    const agoraNela = andando ? momentoDaBarra(andando, agora) : null;
+                    const de = !andando || !agoraNela ? antes : andando.para < andando.de ? agoraNela.ponta : agoraNela.cheio; // (no dano, o que se vê é a ponta vermelha; na cura, o preenchimento)
+                    view.animacoesDasBarras.set(status.id, { de, para: parte, inicio: agora + atraso });
+                    barrasAnimando.add(view);
+                }
+            }
             // O número DENTRO da barra ("atual/máx", ex.: 100/100), centralizado (só com "Exibir números" ligado). Texto feito com o dobro do tamanho e reduzido (nítido ao aproximar o zoom).
             const numero = new Text({
                 text: `${valor.atual}/${valor.max}`,
@@ -424,6 +517,45 @@ export function criarTokens(
             if (emCima) acima++;
             else i++;
         }
+        for (const id of view.animacoesDasBarras.keys()) if (!view.partes.has(id)) view.animacoesDasBarras.delete(id); // (a barra sumiu)
+        pintarPreenchimento(view, agora);
+    }
+
+    /**
+     * Pinta o PREENCHIMENTO de todas as barras de um token no instante `agora`: a parte na cor do status e, se a barra está reagindo, a parte destacada (uma piscada:
+     * branca virando vermelha no dano, verde na cura). Devolve true se alguma barra ainda está animando.
+     */
+    function pintarPreenchimento(view: ViewToken, agora: number): boolean {
+        const g = view.preenchimento;
+        if (!g || g.destroyed) return false;
+        g.clear();
+        let animando = false;
+        for (const trilho of view.trilhos) {
+            const final = view.partes.get(trilho.id) ?? 0;
+            let cheio = final;
+            let ponta = final;
+            let passado = 0;
+            let dano = false;
+            const reacao = view.animacoesDasBarras.get(trilho.id);
+            if (reacao) {
+                const m = momentoDaBarra(reacao, agora);
+                if (m.acabou) view.animacoesDasBarras.delete(trilho.id);
+                else {
+                    ({ cheio, ponta, passado } = m);
+                    dano = reacao.para < reacao.de;
+                    animando = true;
+                }
+            }
+            const util = trilho.largura - 2;
+            const barra = (ate: number, cor: number): void => {
+                if (ate > 1e-6) g.roundRect(trilho.x + 1, trilho.y + 1, Math.max(2, util * ate), ALTURA_BARRA_STATUS - 2, 2).fill(cor);
+            };
+            // A parte que mudou é a barra INTEIRA até a ponta, desenhada POR BAIXO do preenchimento (2ª versão, pedido do dono): assim a ponta tem o mesmo formato da barra
+            // (com o HP cheio, a parte destacada não vira um pedaço solto com as duas pontas arredondadas). Uma PISCADA só: começa branca e chega à cor em MS_BARRA_CLARAO.
+            if (ponta > cheio + 1e-6) barra(ponta, misturar(0xffffff, dano ? COR_BARRA_DANO : COR_BARRA_CURA, Math.max(0, Math.min(1, passado / MS_BARRA_CLARAO))));
+            barra(cheio, trilho.cor);
+        }
+        return animando;
     }
 
     /** Desenha o círculo do token. O raio acompanha o tamanho (size). */
@@ -640,7 +772,7 @@ export function criarTokens(
         const barras = new Container();
         raiz.addChild(corpo, foto, borda, marca, condicoes, barras); // do fundo para a frente
         camadaAuras.addChild(aura); // (a aura fica na camada própria, abaixo de todos os tokens)
-        const view: ViewToken = { raiz, aura, corpo, foto, borda, fotoUrl: null, marca, anelVez: null, condicoes, barras, vida: somaDaVida(token) };
+        const view: ViewToken = { raiz, aura, corpo, foto, borda, fotoUrl: null, marca, anelVez: null, condicoes, barras, vida: somaDaVida(token), preenchimento: null, trilhos: [], partes: new Map(), animacoesDasBarras: new Map() };
 
         desenharCorpo(token, view);
         void desenharFoto(token, view);
@@ -824,12 +956,12 @@ export function criarTokens(
 
         destacarAlvo(token) {
             const novoId = token?.id ?? null;
-            if (novoId === alvoDestacado) return;
-            for (const id of destacados) views.get(id)?.raiz.scale.set(1);
-            alvoDestacado = novoId;
             // Solto num token que faz parte de uma SELEÇÃO de 2 ou mais, o número vale para TODOS os selecionados (06/12/2026): todos crescem juntos, para a pessoa ver quem vai receber.
-            destacados = novoId === null ? [] : selecionadosIds.has(novoId) && selecionadosIds.size > 1 ? [...selecionadosIds] : [novoId];
-            for (const id of destacados) views.get(id)?.raiz.scale.set(1.12);
+            aplicarDestaque(novoId === null ? [] : selecionadosIds.has(novoId) && selecionadosIds.size > 1 ? [...selecionadosIds] : [novoId]);
+        },
+
+        destacarVarios(ids) {
+            aplicarDestaque([...ids]);
         },
 
         aplicarPosicao(token, deslizeMs = 0) {
@@ -1080,7 +1212,7 @@ export function criarTokens(
             }
         },
 
-        redesenhar(token, animar = false) {
+        redesenhar(token, animar = false, tipoDoEfeito = null, lancador = null) {
             const view = views.get(token.id);
             if (!view) return;
             const vidaAntes = view.vida;
@@ -1089,7 +1221,9 @@ export function criarTokens(
             void desenharFoto(token, view);
             desenharMarca(token, view);
             desenharCondicoes(token, view);
-            desenharBarras(token, view);
+            // A barra reage (só com o token à vista); com um lançador à vista, espera o gesto dele, como a animação do alvo.
+            const comLancador = !!animar && !!lancador && lancador.id !== token.id && naCenaAtual(lancador) && views.has(lancador.id);
+            desenharBarras(token, view, naCenaAtual(token), comLancador ? MS_ANTECEDENCIA_LANCAMENTO : 0);
             posicionar(token, view);
             reordenar(); // o novo tamanho pode mudar quem fica por cima
             if (vezDestacada === token.id) aplicarAnelDaVez(); // (o tamanho do anel acompanha o do token)
@@ -1097,7 +1231,7 @@ export function criarTokens(
                 // `"dano"` ou `"cura"` (o servidor diz o que aconteceu): anima SEMPRE, mesmo que a vida visível não tenha mudado (vida em 0, ou status escondido: a animação não pode denunciar o valor).
                 // `true`: anima só se a vida visível mudou (os outros caminhos, que só têm os números).
                 const tipo = animar === "dano" || animar === "cura" ? animar : view.vida !== vidaAntes ? (view.vida < vidaAntes ? "dano" : "cura") : null;
-                if (tipo) animarVida(token, view, tipo);
+                if (tipo) animarVida(token, view, tipo, tipoDoEfeito, lancador);
             }
         },
 

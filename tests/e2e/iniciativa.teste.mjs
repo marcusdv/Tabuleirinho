@@ -94,7 +94,7 @@ ok("2e) o 'Iniciar' é CINZA claro (o destaque do Desenho) e fica à direita; o 
 // 3) Confirmar: aparecem a rodada e o Próximo turno; somem '+ Criatura' e 'Limpar'
 await p.click("#iniciativa-editar");
 await p.waitForTimeout(250);
-ok("3a) 'Confirmar' faz aparecer a rodada e o 'Próximo turno' e SUMIR o '+' e o 'Limpar'", (await visivel("#iniciativa-proxima")) && (await visivel("#iniciativa-rodada")) && !(await visivel("#iniciativa-criatura")) && !(await visivel("#iniciativa-limpar")) && (await p.locator("#iniciativa-editar").innerText()) === "Editar");
+ok("3a) 'Iniciar' faz aparecer a rodada e o 'Próximo' e SUMIR o '+'; o 'Limpar' CONTINUA, ao lado do 'Editar' (11/12/2026)", (await visivel("#iniciativa-proxima")) && (await visivel("#iniciativa-rodada")) && !(await visivel("#iniciativa-criatura")) && (await visivel("#iniciativa-limpar")) && (await p.locator("#iniciativa-editar").innerText()) === "Editar");
 
 // 4) botão direito: Editar… e Remover
 const ana = await p.locator("#iniciativa-lista li").nth(1).boundingBox();
@@ -147,7 +147,7 @@ await p.waitForTimeout(250);
 await p.click("#lateral-aba-chat");
 await p.waitForTimeout(250);
 await abrirDados(p); // (o painel de Dados da pilha, 08/12/2026; abri-lo FECHA a Iniciativa, só um painel por vez)
-await p.fill("#dados-formula", "1d20");
+await p.click("#dados-limpar"); // (desde 11/12/2026 o botão grande mostra a conta; Limpar = 1d20)
 await p.locator("#dados-rolar").click();
 await p.waitForTimeout(500);
 const total = Number(await p.locator(".chat-total").last().innerText());

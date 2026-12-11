@@ -21,14 +21,14 @@ const cor = (seletor, prop = "color") => p.locator(seletor).first().evaluate((el
 // ================= o botão "Instruções" ao lado de "Criar ficha"
 await p.click("#bolsa-aba-fichas");
 ok("0a) na bolsa do canto o botão 'Instruções' NÃO aparece (e '+ Criar ficha' fica na linha da pesquisa)", (await p.locator("#bolsa-ficha-instrucoes").isHidden()) && (await p.locator("#bolsa-ficha-criar-botao").isVisible()));
-await p.click("#bolsa-gerenciar");
+await p.click("#lateral-abrir-bolsona");
 ok("0c) na tela EXPANDIDA das fichas ele aparece", await p.locator("#bolsa-ficha-instrucoes").isVisible());
 const bCriar = await p.locator("#bolsa-ficha-criar-botao").boundingBox();
 const bInstr = await p.locator("#bolsa-ficha-instrucoes").boundingBox();
 const bolsa = await p.locator("#bolsa").boundingBox();
 ok("1a) na tela expandida o botão 'Instruções' fica dentro da bolsa, e o '+ Criar ficha' (agora no cabeçalho, ao lado da pesquisa) também", bInstr.x >= bolsa.x && bInstr.x + bInstr.width <= bolsa.x + bolsa.width && bCriar.x >= bolsa.x && bCriar.x + bCriar.width <= bolsa.x + bolsa.width, JSON.stringify({ bCriar, bInstr }));
 await p.click("#bolsa-ficha-instrucoes");
-ok("1b) clicar abre a janela 'Instruções: variáveis e rolagens'", (await p.locator("#ajuda-fichas").isVisible()) && (await p.locator("#ajuda-fichas-titulo").textContent()) === "Instruções: variáveis e rolagens");
+ok("1b) clicar abre a janela das Instruções na página Fichas (sem o título no topo desde 11/12/2026)", (await p.locator("#ajuda-fichas").isVisible()) && (await p.getAttribute('#ajuda-fichas-paginas [data-pagina-ajuda="fichas"]', "aria-selected")) === "true" && (await p.locator("#ajuda-fichas-titulo").count()) === 0);
 const corpo = await p.locator("#ajuda-fichas-corpo").textContent();
 ok("1c) explica variáveis ('FOR:: 16') e rolagens ('Escreva o nome da rolagem entre parênteses e a fórmula entre colchetes, juntos')", /FOR:: 16/.test(corpo) && /Escreva o nome da rolagem entre parênteses e a fórmula entre colchetes, juntos/.test(corpo));
 ok("1d) tem MAIS DE UM exemplo de rolagem (5) e mais de um de variável (3)", (await p.locator("#ajuda-fichas .rolagem-nome").count()) >= 5 && (await p.locator("#ajuda-fichas pre .variavel-nome").count()) >= 3, `${await p.locator("#ajuda-fichas .rolagem-nome").count()}`);

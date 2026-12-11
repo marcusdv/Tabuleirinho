@@ -51,7 +51,7 @@
     display: inline-flex;
     align-items: baseline;
     gap: 5px;
-    margin: 0 1px; /* sem margem em cima e embaixo: a caixinha não aumenta a altura da linha */
+    margin: -0.3em 1px; /* margem NEGATIVA em cima e embaixo: o número (maior que o texto) não aumenta a altura da linha */
     padding: 0 8px; /* (já foi 2px 11px) */
     line-height: inherit;
     border-radius: 6px;
@@ -72,7 +72,7 @@
 .chat-cartao-resultado.efeito-cura {
     position: relative;
     isolation: isolate;
-    margin: 0 7px;
+    margin: -0.3em 7px;
     padding: 0 8px;
     background: transparent;
     border-color: transparent;
@@ -101,9 +101,56 @@
     mask: url("/images/svgs/pings/atacar.svg") center / contain no-repeat;
 }
 .chat-cartao-resultado b {
-    font-size: 1em; /* o MESMO tamanho das palavras do cartão (pedido do dono: o número grande atrapalhava a leitura; já foi 11,5, 20 e 17 px) */
-    line-height: inherit;
+    font-size: 1.2em; /* um pouco MAIOR que as palavras (11/12/2026, pedido do dono: "um pouco maiores, sem quebrar o tamanho da linha"; já foi 1em, 11,5, 20 e 17 px) */
+    line-height: 1; /* (com o número maior, a altura dele não pode empurrar a linha) */
 }
 .chat-cartao-resultado.rolagem b {
     color: #e8e8f0;
+}
+/* (11/12/2026, pedido do dono) A CONTA FIXA (sem dado): só o número, solto no texto, sem caixa (em negrito, na cor do cartão). O coração do {cura} continua. */
+.chat-cartao-resultado.conta:not(.efeito-cura) {
+    margin: -0.3em 0;
+    padding: 0;
+    background: transparent;
+    border-color: transparent;
+}
+.chat-cartao-resultado.conta:not(.efeito-cura) b {
+    color: color-mix(in srgb, var(--cor-cartao, #4dd0b4) 55%, white);
+}
+/* A ROLAGEM: o total dentro da FORMA DO DADO (o polígono SVG do chat; ui/formaDado.ts). A peça passa um pouco da altura da linha sem empurrar as linhas (margem negativa). */
+.chat-cartao-resultado.com-forma {
+    align-items: center;
+    padding: 0;
+    background: transparent;
+    border-color: transparent;
+}
+.chat-cartao-dado {
+    --dado-fundo: #22222a;
+    --dado-borda: #6a6a7c;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.2em;
+    height: 2.2em;
+    margin: -0.5em 0; /* (passa da linha em cima e embaixo sem empurrá-la) */
+    vertical-align: middle;
+}
+.chat-cartao-dado.maximo {
+    --dado-fundo: #20301f;
+    --dado-borda: #66bb6a;
+}
+.chat-cartao-dado.minimo {
+    --dado-fundo: #331f21;
+    --dado-borda: #e57373;
+}
+.chat-cartao-dado b {
+    position: relative; /* (acima do SVG, que é posicionado e vem antes) */
+    color: #fff;
+}
+.chat-cartao-dado.maximo b {
+    color: #a5d6a7;
+}
+.chat-cartao-dado.minimo b {
+    color: #ef9a9a;
 }

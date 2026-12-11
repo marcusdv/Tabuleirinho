@@ -17,7 +17,8 @@
 // Falta: as luzes (no token e no mapa).
 // =====================================================================
 
-import { MAX_CASAS, MAX_METROS_DE_LUZ, METROS_DO_PONTO_MAXIMO, METROS_POR_CASA, PONTA_QUE_BLOQUEIA, RAIO_DO_PONTO_DE_LUZ, RAIO_MINIMO_DO_PONTO_DE_LUZ } from "./config.ts";
+import { MAX_CASAS, MAX_METROS_DE_LUZ, METROS_DO_PONTO_MAXIMO, METROS_POR_CASA, PONTA_QUE_BLOQUEIA, RAIO_DO_PONTO_DE_LUZ, RAIO_MINIMO_DO_PONTO_DE_LUZ, TOLERANCIA_DO_CONTORNO } from "./config.ts";
+import { contornosDaMascara } from "./contornos.ts";
 import { novaMascara, pintarTraco, SUB_FOG, type MascaraDeFog } from "./fog.ts";
 
 /**
@@ -97,6 +98,11 @@ export interface FonteDeVisao {
     raio: number;
     /** O LADO do token (em casas) que enxerga daqui; sem ele (um foco de luz), um ponto. Decide se ele está "em cima ou do lado" de uma janela. */
     lado?: number;
+    /**
+     * Só VISÃO NO ESCURO, sem luz (10/12/2026, pedido do dono): o que só esta fonte mostra aparece em TONS DE CINZA para o jogador (como na regra do D&D: no escuro,
+     * a visão no escuro não distingue cores). Não muda O QUE se vê (a máscara ignora esta marca); só como o navegador pinta. Sem a marca: luz (colorido).
+     */
+    escuro?: boolean;
 }
 
 /**
@@ -348,7 +354,7 @@ export function mascaraDeVisao(colunas: number, linhas: number, fontes: readonly
 // ---------------------------------------------------------------------
 // O POLÍGONO DE VISÃO (pedido do dono, 08/12/2026: "quero a sombra completamente reta"). A MÁSCARA acima (pontinhos de 1/8 de casa) continua decidindo o que se vê;
 // o polígono só serve para DESENHAR a borda da luz reta e nítida. Ele sai de RAIOS a partir do centro da fonte: cada raio para na primeira parede ou coluna, ou onde
-// sai da área visível, ou no alcance. Além dos raios a cada fração de grau, há raios logo antes e logo depois de cada PONTA de parede e de cada TANGENTE de coluna
+// sai da área visível (a beira dela, já em linhas retas), ou no alcance. Além dos raios a cada fração de grau, há raios logo antes e logo depois de cada PONTA de parede e de cada TANGENTE de coluna
 // redonda: é deles que sai a borda da sombra, exatamente na reta certa. O servidor manda o polígono junto da máscara; ele só mostra o que a máscara já mostra.
 // ---------------------------------------------------------------------
 
@@ -377,6 +383,27 @@ function raioNaElipse(px: number, py: number, dx: number, dy: number, c: Coluna)
     if (delta < 0) return Infinity;
     const t = (-b - Math.sqrt(delta)) / (2 * a);
     return t > 1e-9 ? t : Infinity;
+}
+
+/** Os laços já calculados (as últimas áreas vistas): a chave é o tamanho e um resumo dos bits, então uma área pintada no lugar (o mesmo objeto) também é refeita. */
+const CACHE_DE_LACOS = new Map<string, number[][]>();
+const MAX_CACHE_DE_LACOS = 8;
+/**
+ * Os LAÇOS da beira da área visível (em CASAS): `contornosDaMascara` no mapa inteiro com TOLERANCIA_DO_CONTORNO, exatamente como a borda que o mestre vê
+ * (tabuleiro/paredes.ts). Guardados num cache: a conta só é refeita quando a área muda.
+ */
+function lacosDaArea(area: MascaraDeFog): number[][] {
+    let resumo = 2166136261; // (FNV-1a dos bytes: barato perto do contorno)
+    for (let i = 0; i < area.bits.length; i++) resumo = Math.imul(resumo ^ area.bits[i], 16777619);
+    const chave = `${area.colunas}x${area.linhas}:${area.bits.length}:${resumo >>> 0}`;
+    const pronto = CACHE_DE_LACOS.get(chave);
+    if (pronto) return pronto;
+    const w = area.colunas * SUB_FOG;
+    const h = area.linhas * SUB_FOG;
+    const lacos = contornosDaMascara((x, y) => bitEm(area, x, y), w, h, TOLERANCIA_DO_CONTORNO).map((laco) => laco.map((v) => v / SUB_FOG));
+    if (CACHE_DE_LACOS.size >= MAX_CACHE_DE_LACOS) CACHE_DE_LACOS.delete(CACHE_DE_LACOS.keys().next().value as string);
+    CACHE_DE_LACOS.set(chave, lacos);
+    return lacos;
 }
 
 /**
@@ -410,6 +437,22 @@ export function poligonoDeVisao(f: FonteDeVisao, colunas: number, linhas: number
     }
     for (const [ax, ay, bx, by] of segmentos) angulosExtras.push(Math.atan2(ay - f.y, ax - f.x), Math.atan2(by - f.y, bx - f.x));
 
+    // A BEIRA DA ÁREA VISÍVEL como PAREDES RETAS (pedido do dono, 11/12/2026: "a visão na parede é serrada; quero exatamente como a borda aparece"). Antes cada raio
+    // andava pelos pontinhos da área (1/8 de casa) até sair dela, e a borda da luz copiava a ESCADINHA da grade. Agora a beira vira LAÇOS de linhas, com a MESMA conta
+    // e a MESMA entrada da borda azul que o mestre vê (o mapa inteiro, `lacosDaArea`; tabuleiro/paredes.ts), e os raios param neles como numa parede.
+    const segmentosDaArea: number[][] = [];
+    if (area) {
+        for (const laco of lacosDaArea(area)) {
+            for (let i = 0; i < laco.length; i += 2) {
+                const j = (i + 2) % laco.length; // (o laço é fechado: o último ponto liga no primeiro)
+                const seg = [laco[i], laco[i + 1], laco[j], laco[j + 1]];
+                if (distanciaAParede(f.x, f.y, { x1: seg[0], y1: seg[1], x2: seg[2], y2: seg[3] }) > f.raio) continue; // (fora do alcance)
+                segmentosDaArea.push(seg);
+                angulosExtras.push(Math.atan2(seg[1] - f.y, seg[0] - f.x)); // (de cada canto da beira sai a borda de uma sombra; o outro canto é o início do lado seguinte)
+            }
+        }
+    }
+
     // Os ÂNGULOS: um a cada ~0,08 casa na beira do alcance (entre 96 e 720 raios) e, de cada ângulo especial, um pouquinho antes e um pouquinho depois.
     const quantos = Math.min(720, Math.max(96, Math.ceil((2 * Math.PI * f.raio) / 0.08)));
     const angulos: number[] = [];
@@ -427,26 +470,21 @@ export function poligonoDeVisao(f: FonteDeVisao, colunas: number, linhas: number
         return px >= 0 && py >= 0 && px < largura && py < altura && bitEm(area as MascaraDeFog, px, py);
     };
     const pontos: number[] = [];
-    const passo = 1 / (2 * SUB_FOG); // (meio pontinho: a área é conferida a cada meio pontinho ao longo do raio)
     for (const a of angulos) {
         const dx = Math.cos(a);
         const dy = Math.sin(a);
         let t = f.raio;
         for (const [ax, ay, bx, by] of segmentos) t = Math.min(t, raioNoSegmento(f.x, f.y, dx, dy, ax, ay, bx, by));
         for (const c of redondas) t = Math.min(t, raioNaElipse(f.x, f.y, dx, dy, c));
-        if (area) {
-            // A ÁREA: anda pelo raio (depois da folga em volta da fonte, como na máscara) até sair dela; a beira é refinada pela metade, 6 vezes.
-            for (let s = FOLGA_DA_AREA; s < t; s += passo) {
-                if (naArea(f.x + dx * s, f.y + dy * s)) continue;
-                let dentro = s - passo;
-                let fora = s;
-                for (let k = 0; k < 6; k++) {
-                    const meio = (dentro + fora) / 2;
-                    if (naArea(f.x + dx * meio, f.y + dy * meio)) dentro = meio;
-                    else fora = meio;
+        if (area && FOLGA_DA_AREA < t) {
+            // A ÁREA: perto da fonte (a FOLGA, como na máscara) ela não conta. Se o raio já começa FORA da área depois da folga, ele para ali; senão, para na
+            // primeira linha da beira que cruzar (as que cruzam dentro da folga não contam).
+            if (!naArea(f.x + dx * FOLGA_DA_AREA, f.y + dy * FOLGA_DA_AREA)) t = FOLGA_DA_AREA;
+            else {
+                for (const [ax, ay, bx, by] of segmentosDaArea) {
+                    const d = raioNoSegmento(f.x, f.y, dx, dy, ax, ay, bx, by);
+                    if (d > FOLGA_DA_AREA && d < t) t = d;
                 }
-                t = Math.min(t, fora);
-                break;
             }
         }
         const x = Math.round((f.x + dx * t) * 100) / 100;
@@ -476,6 +514,12 @@ export function limparPoligonos(bruto: unknown): number[][] {
         if (p.every((v) => typeof v === "number" && Number.isFinite(v))) saida.push(p as number[]);
     }
     return saida;
+}
+
+/** Confere a lista `escuro` que veio da rede (as POSIÇÕES, em `poligonos`, dos polígonos só de visão no escuro: tons de cinza): inteiros de 0 a `quantos` − 1, sem repetir. */
+export function limparIndicesDoEscuro(bruto: unknown, quantos: number): number[] {
+    if (!Array.isArray(bruto)) return [];
+    return [...new Set(bruto.filter((i): i is number => Number.isInteger(i) && i >= 0 && i < quantos))];
 }
 
 /** Confere uma parede que veio de fora: números finitos dentro do tabuleiro máximo, arredondados a 0,01, com algum comprimento. null = estragada. */

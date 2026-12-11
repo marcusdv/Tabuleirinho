@@ -1253,14 +1253,14 @@
     -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12' height='13' rx='2'/%3E%3Cpath d='M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2'/%3E%3C/svg%3E");
     mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12' height='13' rx='2'/%3E%3Cpath d='M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2'/%3E%3C/svg%3E");
 }
-#ajuda-fichas-corpo ul {
+:is(#ajuda-fichas-corpo, #ajuda-tags-textos) ul {
     margin: 0 0 12px;
     padding-left: 22px;
 }
-#ajuda-fichas-corpo li {
+:is(#ajuda-fichas-corpo, #ajuda-tags-textos) li {
     margin: 0 0 5px;
 }
-#ajuda-fichas-corpo {
+:is(#ajuda-fichas-corpo, #ajuda-tags-textos) {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -1271,7 +1271,7 @@
     scroll-behavior: smooth;
 }
 /* O TÍTULO de cada PARTE: grande, em destaque, com uma barra dourada e uma LINHA DIVISÓRIA acima separando-o da parte anterior (pedido do dono, 19/11/2026). */
-#ajuda-fichas-corpo h4 {
+:is(#ajuda-fichas-corpo, #ajuda-tags-textos) h4 {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -1284,7 +1284,7 @@
     color: #f2f2f6;
     scroll-margin-top: 6px;
 }
-#ajuda-fichas-corpo h4::before {
+:is(#ajuda-fichas-corpo, #ajuda-tags-textos) h4::before {
     content: "";
     flex: none;
     width: 6px;
@@ -1292,7 +1292,7 @@
     border-radius: 3px;
     background: #9a9aab;
 }
-#ajuda-fichas-corpo h4:first-child {
+:is(#ajuda-fichas-corpo, #ajuda-tags-textos) h4:first-child {
     margin-top: 0;
     padding-top: 0;
     border-top: 0;
@@ -1306,11 +1306,12 @@
     font-weight: 700;
     color: #e8e8f0;
 }
-#ajuda-fichas-corpo p {
+:is(#ajuda-fichas-corpo, #ajuda-tags-textos) p {
     margin: 0 0 10px;
 }
 /* O ÍNDICE do alto: um botão por parte, para ir direto a ela. */
-#ajuda-fichas-indice {
+/* (o índice da página Tags, #ajuda-tags-indice, usa o mesmo visual: 11/12/2026) */
+:is(#ajuda-fichas-indice, #ajuda-tags-indice) {
     flex: none;
     display: flex;
     flex-wrap: wrap;
@@ -1319,7 +1320,7 @@
     padding-bottom: 14px;
     border-bottom: 1px solid #3a3a45;
 }
-#ajuda-fichas-indice button {
+:is(#ajuda-fichas-indice, #ajuda-tags-indice) button {
     padding: 5px 12px;
     border: 1px solid #4a4a58;
     border-radius: 14px;
@@ -1329,7 +1330,7 @@
     font-size: 13px;
     cursor: pointer;
 }
-#ajuda-fichas-indice button:hover {
+:is(#ajuda-fichas-indice, #ajuda-tags-indice) button:hover {
     border-color: #6a6a7a;
     color: #ffffff;
 }
@@ -1363,6 +1364,256 @@
 #ajuda-fichas-rodape .editor-imagem-botoes {
     flex: none;
     margin: 0 0 0 auto;
+}
+/* As PÁGINAS das instruções (11/12/2026): "Fichas" e "Tags", duas abas no cabeçalho, ao lado do título. */
+#ajuda-fichas-paginas {
+    display: flex;
+    gap: 4px;
+    margin-left: 14px;
+}
+#ajuda-fichas-paginas button,
+#ajuda-fichas-corpo .ajuda-ir-tags {
+    padding: 5px 14px;
+    border: 1px solid #4a4a58;
+    border-radius: 14px;
+    background: #2f2f3a;
+    color: #c9c9d4;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+#ajuda-fichas-paginas button:hover,
+#ajuda-fichas-corpo .ajuda-ir-tags:hover {
+    border-color: #6a6a7a;
+    color: #ffffff;
+}
+#ajuda-fichas-paginas button[aria-selected="true"] {
+    border-color: #9a9aab;
+    background: #44445a;
+    color: #ffffff;
+    font-weight: 600;
+}
+/* A PÁGINA TAGS: os textos (com rolagem própria) à esquerda e o PALCO com o token do goblin à direita, sempre à vista. */
+/* A PÁGINA TAGS (2ª rodada, 11/12/2026): o índice no alto e, embaixo, o texto que rola. O TOKEN fica só ao lado de DANO e CURA (#ajuda-tags-area): com
+   position sticky ele acompanha a rolagem e para no fim dessa parte, antes de "Cores e outras marcações" (pedido do dono). */
+#ajuda-tags-corpo {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+#ajuda-tags-area {
+    display: flex;
+    align-items: flex-start; /* (sem esticar o palco: o sticky precisa da altura dele) */
+    gap: 24px;
+    margin-top: 44px;
+    padding-top: 28px;
+    border-top: 2px solid #44445a; /* (a linha divisória que o título "Tags de dano" teria) */
+}
+#ajuda-tags-listas {
+    flex: 1;
+    min-width: 0;
+}
+#ajuda-tags-palco {
+    position: sticky;
+    top: 0;
+    flex: none;
+    display: flex; /* (a largura acompanha o canvas: 260 px; ui/exemplosDeTags.ts) */
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid #3a3a48;
+    border-radius: 12px;
+    background: #2a2a34 radial-gradient(circle at center, #3a3a4a 0, #2a2a34 70%);
+}
+#ajuda-tags-palco .ajuda-tags-canvas {
+    display: block;
+}
+#ajuda-tags-legenda {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: #e8e8f0;
+}
+/* "Em cima, quem lança; embaixo, o alvo" (11/12/2026): o palco tem dois tokens. */
+#ajuda-tags-palco .ajuda-tags-papeis {
+    margin: 0;
+    font-size: 12px;
+    color: #9a9aab;
+}
+/* Os GRUPOS (11/12/2026, pedido do dono): "Comum" no topo e depois um TÍTULO e uma GRADE por grupo (Físico: cortante, Elemental...). */
+.ajuda-tags-grupo {
+    margin: 14px 0 6px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: #9a9aab;
+}
+.ajuda-tags-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 6px;
+    margin-bottom: 8px;
+}
+/* Cada TAG é um botão: o ÍCONE do efeito (espada = dano, coração = cura) e, ao lado, DUAS LINHAS, o NOME em cima e a TAG embaixo (pedidos do dono, 11/12/2026:
+   a faixa colorida da esquerda saiu e a borda é igual nos quatro lados). */
+.ajuda-tag {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    padding: 6px 10px;
+    border: 1px solid #3a3a48;
+    border-radius: 8px;
+    background: #2a2a34;
+    color: #c9c9d4;
+    font: inherit;
+    font-size: 13.5px;
+    line-height: 1.45;
+    text-align: left;
+    cursor: pointer;
+}
+.ajuda-tag:hover {
+    background: #33333f;
+}
+.ajuda-tag.tocando {
+    border-color: #9a9aab;
+    background: #3a3a4a;
+}
+.ajuda-tag .ajuda-tag-icone {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+}
+.ajuda-tag-textos {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+/* As duas linhas: cada uma numa linha só (uma tag longa termina em "..." em vez de quebrar). */
+:is(.ajuda-tag-nome, .ajuda-tag-codigo) {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.ajuda-tag-nome {
+    color: #f2f2f6;
+}
+.ajuda-tag-codigo {
+    font-size: 12.5px;
+    color: #a8a8b8;
+}
+/* A TABELA de todas as marcações da ficha. */
+#ajuda-tags-textos .ajuda-tags-sub {
+    margin: 22px 0 8px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #e8e8f0;
+}
+.ajuda-tags-tabela {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    line-height: 1.45;
+}
+.ajuda-tags-tabela :is(th, td) {
+    padding: 6px 10px;
+    border-bottom: 1px solid #3a3a48;
+    text-align: left;
+    vertical-align: top;
+}
+.ajuda-tags-tabela th {
+    color: #9a9aab;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+.ajuda-tags-tabela td:first-child {
+    color: #f2f2f6;
+    font-weight: 600;
+    white-space: nowrap;
+}
+/* PERSONALIZAR CARTÕES (ui/exemplosDeCartoes.ts): as opções e o texto da ficha à esquerda, a PRÉVIA do cartão (o mesmo do chat) à direita. */
+#ajuda-cartoes {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    margin-bottom: 12px;
+}
+#ajuda-cartoes-opcoes {
+    flex: 1;
+    min-width: 0;
+}
+#ajuda-tags-textos .ajuda-cartoes-rotulo {
+    margin: 10px 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: #9a9aab;
+}
+#ajuda-cartoes-cores,
+#ajuda-cartoes-modelos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.ajuda-cartoes-cor {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 2px solid #2a2a34;
+    border-radius: 50%;
+    background: var(--cor-amostra);
+    box-shadow: 0 0 0 1px #4a4a58;
+    cursor: pointer;
+}
+/* A "padrão" (sem marca): o verde-água com um traço, para não parecer uma cor escrita. */
+.ajuda-cartoes-cor.padrao {
+    background: linear-gradient(135deg, transparent 45%, #2a2a34 45%, #2a2a34 55%, transparent 55%), var(--cor-amostra);
+}
+.ajuda-cartoes-cor[aria-pressed="true"] {
+    box-shadow: 0 0 0 2px #f2f2f6;
+}
+.ajuda-cartoes-modelo {
+    padding: 5px 12px;
+    border: 1px solid #4a4a58;
+    border-radius: 14px;
+    background: #2f2f3a;
+    color: #e6e6ea;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+.ajuda-cartoes-modelo[aria-pressed="true"] {
+    border-color: #9a9aab;
+    background: #44445a;
+    color: #ffffff;
+}
+#ajuda-cartoes-codigo {
+    margin: 0;
+    white-space: pre-wrap;
+}
+.ajuda-cartoes-marca {
+    color: var(--cor-marca);
+    font-weight: 700;
+}
+#ajuda-cartoes-previa {
+    flex: none;
+    width: 300px;
+    padding: 12px;
+    border: 1px solid #3a3a48;
+    border-radius: 12px;
+    background: #24242c;
+}
+.ajuda-tags-nota {
+    font-size: 13px;
+    color: #9a9aa8;
 }
 /* O RESULTADO da conta de uma variável na LEITURA (o modo de edição usa o ::after de .trecho.variavel-valor): mesma cor apagada. */
 .resultado-variavel {

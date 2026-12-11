@@ -115,7 +115,7 @@ ok("9e) ao tirar o mouse a caixa some", !(await p.locator("#editor-ficha-dica-ro
 const ultimaMensagem = () => p.evaluate(() => { const m = window.__tabuleirinho.estado.mensagens.at(-1); return { titulo: m?.rolagemFicha?.nome ?? null, secreta: m?.secreta === true }; });
 await p.locator("#editor-ficha-previa .rolagem-previa").nth(2).click({ button: "right" });
 await p.waitForTimeout(100);
-ok("10a) o clique direito numa rolagem da leitura abre o menu com as duas opções, a de MESTRE primeiro", (await p.locator("#menu-rolagem").isVisible()) && (await p.locator("#menu-rolagem button").count()) === 2 && (await p.locator("#menu-rolagem button").first().getAttribute("data-modo")) === "mestre");
+ok("10a) o clique direito numa rolagem da leitura abre o menu com as duas opções, a de MESTRE primeiro", (await p.locator("#menu-rolagem").isVisible()) && (await p.locator('#menu-rolagem button:is([data-modo="mestre"], [data-modo="livre"])').count()) === 2 && /* (11/12/2026: os itens extras, como "Tipo de dano ▸", vêm depois) */ (await p.locator("#menu-rolagem button").first().getAttribute("data-modo")) === "mestre");
 await p.click('#menu-rolagem button[data-modo="mestre"]');
 await p.waitForTimeout(150);
 const secreta = await ultimaMensagem();

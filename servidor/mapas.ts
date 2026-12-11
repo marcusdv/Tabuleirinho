@@ -129,6 +129,12 @@ export async function carregarMapas(): Promise<void> {
         const registro = { id: m.id, nome: limparNomeDeMapa(m.nome), tipo: m.tipo, largura: m.largura as number, altura: m.altura as number, bytes: m.bytes as number, quemVe } as RegistroDeMapa;
         if (m.grade !== undefined) registro.grade = limparGradeDaMesa(m.grade);
         if (Number.isSafeInteger(m.colunas) && Number.isSafeInteger(m.linhas) && (m.colunas as number) > 0 && (m.linhas as number) > 0) { registro.colunas = m.colunas as number; registro.linhas = m.linhas as number; }
+        // A PASTA e os GRUPOS (11/12/2026): só números inteiros positivos; uma pasta ou um grupo que não existe mais é ignorado na tela (conta como raiz / sem grupo).
+        if (Number.isSafeInteger(m.pasta) && (m.pasta as number) >= 1) registro.pasta = m.pasta as number;
+        if (Array.isArray(m.grupos)) {
+            const grupos = [...new Set((m.grupos as unknown[]).filter((g): g is number => Number.isSafeInteger(g) && (g as number) >= 1))].slice(0, 50);
+            if (grupos.length > 0) registro.grupos = grupos;
+        }
         if (!arquivos.has(`${registro.id}.${EXTENSAO[registro.tipo]}`)) { console.warn(`O mapa "${registro.nome}" foi ignorado: falta o arquivo da imagem.`); continue; }
         mapas.push(registro);
     }
@@ -163,6 +169,48 @@ export async function definirQuemVeMapa(id: string, todos: boolean, usuarios: st
     m.quemVe = { todos, usuarios };
     await gravarIndice().catch((falha) => console.warn(`Não foi possível gravar o índice dos mapas: ${falha instanceof Error ? falha.message : "erro"}`));
     return true;
+}
+
+/**
+ * PASTAS E GRUPOS DOS MAPAS (11/12/2026): organiza mapas da biblioteca (só o mestre; quem confere é o servidor.ts). `pasta` (undefined = não muda; null = a raiz) e `grupos`
+ * (undefined = não muda; a lista INTEIRA). Grava o índice uma vez. Devolve quantos mapas mudaram.
+ */
+export async function organizarMapas(ids: readonly string[], pasta: number | null | undefined, grupos: readonly number[] | undefined): Promise<number> {
+    let mudaram = 0;
+    for (const m of mapas) {
+        if (!ids.includes(m.id)) continue;
+        if (pasta !== undefined && (m.pasta ?? null) !== pasta) {
+            if (pasta === null) delete m.pasta;
+            else m.pasta = pasta;
+            mudaram += 1;
+        }
+        if (grupos !== undefined) {
+            if (grupos.length === 0) delete m.grupos;
+            else m.grupos = [...grupos];
+            mudaram += 1;
+        }
+    }
+    if (mudaram > 0) await gravarIndice().catch((falha) => console.warn(`Não foi possível gravar o índice dos mapas: ${falha instanceof Error ? falha.message : "erro"}`));
+    return mudaram;
+}
+
+/** Uma PASTA DE MAPAS foi apagada: os mapas de dentro SOBEM para a pasta de cima (`pai`; null = raiz), como os tokens, as fichas e as notas. true se algum mudou. */
+export async function mapasSobemDaPasta(pasta: number, pai: number | null): Promise<boolean> {
+    const dentro = mapas.filter((m) => m.pasta === pasta).map((m) => m.id);
+    return dentro.length > 0 && (await organizarMapas(dentro, pai, undefined)) > 0;
+}
+
+/** Um GRUPO foi apagado: os mapas perdem a marca dele. true se algum mudou. */
+export async function tirarGrupoDosMapas(grupo: number): Promise<boolean> {
+    let mudou = false;
+    for (const m of mapas) {
+        if (!m.grupos?.includes(grupo)) continue;
+        m.grupos = m.grupos.filter((g) => g !== grupo);
+        if (m.grupos.length === 0) delete m.grupos;
+        mudou = true;
+    }
+    if (mudou) await gravarIndice().catch((falha) => console.warn(`Não foi possível gravar o índice dos mapas: ${falha instanceof Error ? falha.message : "erro"}`));
+    return mudou;
 }
 
 /**

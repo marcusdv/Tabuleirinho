@@ -312,6 +312,36 @@
 #menu-grupo-mapa[hidden] {
     display: none;
 }
+/* O PAINEL AO LADO do menu (11/12/2026, pedido do dono): a lista de luzes ou a grade de condições, encostado no menu, com o mesmo visual. */
+#menu-grupo-lado {
+    position: fixed;
+    z-index: 30;
+    width: max-content;
+    min-width: 170px;
+    max-width: min(380px, calc(100vw - 16px));
+    max-height: calc(100vh - 8px);
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 8px;
+    background: rgba(34, 34, 42, 0.97);
+    border: 1px solid #3a3a45;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+#menu-grupo-lado[hidden] {
+    display: none;
+}
+#menu-grupo-lado h1 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #e8e8f0;
+}
+#menu-grupo-lado .grade-condicoes-grupo {
+    width: 360px;
+    max-width: 100%;
+}
 #menu-grupo-mapa h1 {
     margin: 0 0 6px;
     font-size: 12px;

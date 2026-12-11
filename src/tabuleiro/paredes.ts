@@ -5,6 +5,8 @@
 //     ponto em que apertou ao ponto em que soltou), em CÍRCULO ou QUADRADO.
 //   - "parede": cada CLIQUE acrescenta um ponto e liga ao anterior (uma linha de paredes); clicar de novo no último ponto, ou apertar Esc, termina a linha. ARRASTAR
 //     (apertar, andar e soltar) faz UMA parede, do ponto em que apertou ao ponto em que soltou. No encaixe "Grade", as pontas vão para a grade (a cada 1/4 de casa); o padrão é "Livre".
+//     No jeito "CURVA" (10/12/2026): os cliques só juntam pontos (com a prévia da curva até o mouse); clicar de novo no último ponto (ou Esc) termina, clicar no 1º
+//     FECHA a curva, e aí os pontos viram UMA curva suave em pedacinhos de 1/4 de casa (tabuleiro/curvaDeParede.ts), num pedido só. O padrão é "Reta".
 //   - "porta" e "janela" (08/12/2026): desenhadas como a "parede" (mesmos cliques e arrasto), com outra cor. A PORTA fechada tapa a visão e o mestre a abre e fecha
 //     pelo botão direito (menu do mapa); a JANELA tapa a visão, menos para o token na MESMA CASA que ela (a regra está em visao.ts: paredesQueBloqueiam).
 //     A borda da área visível é desenhada em LINHAS (tabuleiro/contornos.ts).
@@ -17,13 +19,14 @@
 // =====================================================================
 
 import { Container, Graphics, Sprite, Texture, type PointData } from "pixi.js";
-import { ALFA_AREA_VISIVEL, ALFA_JANELA, ALFA_BORDA_AREA_VISIVEL, ALFA_COLUNA, ALFA_PORTA_ABERTA, COR_AREA_VISIVEL, COR_CONTORNO_PAREDE, COR_JANELA, COR_LUZ, COR_PAREDE, COR_PORTA, GRUDE_DA_PAREDE, GRUDE_NA_PONTA, METROS_POR_CASA, TAMANHO_CASA, TOLERANCIA_APAGAR_PAREDE, TOLERANCIA_DO_CONTORNO, ESCALA_SOMBRA_LISA, MAX_PIXELS_SOMBRA_LISA } from "../config";
+import { ALFA_AREA_VISIVEL, ALFA_JANELA, ALFA_BORDA_AREA_VISIVEL, ALFA_COLUNA, ALFA_PORTA_ABERTA, COR_AREA_VISIVEL, COR_CONTORNO_PAREDE, COR_JANELA, COR_LUZ, COR_PAREDE, COR_PORTA, GRUDE_DA_PAREDE, GRUDE_NA_PONTA, METROS_POR_CASA, TAMANHO_CASA, TOLERANCIA_APAGAR_PAREDE, TOLERANCIA_DO_CONTORNO, ESCALA_SOMBRA_LISA, MAX_PIXELS_SOMBRA_LISA, MAX_PONTOS_DA_LINHA_DE_PAREDE, ALFA_BORDA_SUAVE_PAREDE, CURVA_SEM_NO } from "../config";
+import { curvaSuave } from "./curvaDeParede";
 import { estado } from "../estado";
 import { casasDaForma, contornoDasCasas, novaMascara, pintarTraco, RAIO_MAX_FOG, RAIO_MIN_FOG, SUB_FOG, type TracoDeFog } from "../fog";
 import { colunasSemAsDoPonto, luzesSemAsDoPonto, paredesSemAsDePerto, raioDoPontoDeLuz, type Coluna, type Parede, type PontoDeLuz, type TipoDeParede } from "../visao";
 import type { Camera } from "./camera";
 import type { FerramentaDeArrasto } from "./ferramenta";
-import { contornosDaMascara } from "./contornos";
+import { contornosDaMascara } from "../contornos";
 import { escalaDaSuavizacao } from "./suavizarFog";
 
 export type ModoDaVisao = "area-pintar" | "area-apagar" | "parede" | "porta" | "janela" | "coluna" | "luz" | "parede-apagar";
@@ -72,6 +75,8 @@ export interface ParedesDoTabuleiro extends FerramentaDeArrasto {
     definirLuz(metros: number): void;
     /** O encaixe das paredes e colunas: true = "Grade" (pontas e colunas alinhadas à grade); false = "Livre". */
     definirGrudar(grudar: boolean): void;
+    /** O jeito da LINHA (parede, porta, janela): true = "Curva" (os cliques viram uma curva suave ao terminar); false = "Reta" (cada clique, uma parede reta). */
+    definirCurva(curva: boolean): void;
     /** Esc: termina a linha de paredes em andamento. Devolve true se havia uma. */
     terminarLinha(): boolean;
 }
@@ -116,6 +121,8 @@ export function criarParedes(camera: Camera, opcoes: OpcoesParedes): ParedesDoTa
     let inicio: Ponto | null = null; // onde o botão foi apertado (parede, coluna, caixa da área)
     let atual: Ponto | null = null; // onde o mouse está agora, durante o arrasto
     let cadeia: Ponto | null = null; // o último ponto da linha de paredes em andamento (null = nenhuma)
+    let curva = false; // (o jeito "Curva", 10/12/2026: os cliques juntam pontos e, ao terminar, viram uma curva suave; ver tabuleiro/curvaDeParede.ts)
+    let pontosDaCurva: Ponto[] = []; // os pontos clicados da curva em andamento (ainda não enviados)
     let ultimoPincel: Ponto | null = null;
     let ultimaCasa = "";
     let ultimoApagar: Ponto | null = null;
@@ -165,6 +172,7 @@ export function criarParedes(camera: Camera, opcoes: OpcoesParedes): ParedesDoTa
     };
     const distancia = (a: Ponto, b: Ponto): number => Math.hypot(a.x - b.x, a.y - b.y);
     const largura = (): number => 3 / Math.max(camera.zoom, 0.2); // (a linha tem sempre ~3 px na tela, em qualquer zoom)
+    const pixel = (): number => largura() / 3; // (1 pixel da tela, em unidades do mundo: a largura da BORDA SUAVE das linhas)
 
     /** A ÁREA VISÍVEL como uma mancha translúcida (um pontinho por subcasa, como o fog). */
     function desenharArea(): void {
@@ -240,7 +248,10 @@ export function criarParedes(camera: Camera, opcoes: OpcoesParedes): ParedesDoTa
     }
     /**
      * Traça PAREDES como PEDRA (pedido do dono, 08/12/2026): primeiro o CONTORNO escuro e largo de todas, depois o MIOLO cinza por cima. (No PixiJS um traço não
-     * reaproveita o caminho do traço anterior, por isso o caminho é feito duas vezes.) `forca` deixa tudo mais fraco (a prévia).
+     * reaproveita o caminho do traço anterior, por isso o caminho é feito várias vezes.) `forca` deixa tudo mais fraco (a prévia).
+     * BORDA SUAVE (10/12/2026, pedido do dono: "as paredes não são smooth"): o PixiJS só alisa as bordas com o antialias (MSAA) da placa de vídeo, que muitos
+     * navegadores (o Chrome no Linux, por exemplo) não ligam; aí a linha sai em escadinha. Por isso cada traço ganha, por baixo, um traço 1 pixel de tela mais
+     * largo e meio transparente (`ALFA_BORDA_SUAVE_PAREDE`): a passagem da pedra para o mapa fica gradual, com ou sem MSAA.
      */
     function tracarParedes(g: Graphics, segmentos: readonly { x1: number; y1: number; x2: number; y2: number }[], forca: number, tipo?: TipoDeParede): void {
         if (segmentos.length === 0) return;
@@ -250,8 +261,13 @@ export function criarParedes(camera: Camera, opcoes: OpcoesParedes): ParedesDoTa
         // (a PORTA é mais grossa e clara; a JANELA, mais fina e azul de vidro; a parede, pedra)
         // (cores de 08/12/2026: a porta MARROM, a janela de VIDRO, com o miolo um pouco transparente, e a parede de CIMENTO)
         const [contorno, miolo, cor, alfa] = tipo === "porta" ? [3.2, 2.2, COR_PORTA, 1] : tipo === "janela" ? [2.4, 1.4, COR_JANELA, ALFA_JANELA] : [2.8, 1.8, COR_PAREDE, 1];
+        const px = pixel();
+        caminho();
+        g.stroke({ width: largura() * contorno + 2 * px, color: COR_CONTORNO_PAREDE, alpha: forca * ALFA_BORDA_SUAVE_PAREDE, cap: "round", join: "round" }); // (a borda suave de fora)
         caminho();
         g.stroke({ width: largura() * contorno, color: COR_CONTORNO_PAREDE, alpha: forca, cap: "round", join: "round" });
+        caminho();
+        g.stroke({ width: largura() * miolo + px, color: cor, alpha: forca * alfa * 0.5, cap: "round", join: "round" }); // (a borda suave entre o contorno e o miolo)
         caminho();
         g.stroke({ width: largura() * miolo, color: cor, alpha: forca * alfa, cap: "round", join: "round" });
     }
@@ -277,26 +293,77 @@ export function criarParedes(camera: Camera, opcoes: OpcoesParedes): ParedesDoTa
     }
     /** Um NÓ (a ponta de uma parede): um botãozinho de pedra um pouco mais largo que a parede, para ver onde elas se encontram. */
     function desenharNo(g: Graphics, x: number, y: number, forca: number, cor = COR_PAREDE): void {
+        g.circle(x * TAMANHO_CASA, y * TAMANHO_CASA, largura() * 1.85 + pixel()).fill({ color: COR_CONTORNO_PAREDE, alpha: forca * ALFA_BORDA_SUAVE_PAREDE }); // (a borda suave)
         g.circle(x * TAMANHO_CASA, y * TAMANHO_CASA, largura() * 1.6)
             .fill({ color: cor, alpha: forca })
             .stroke({ width: largura() * 0.5, color: COR_CONTORNO_PAREDE, alpha: forca });
+    }
+    /**
+     * Onde desenhar os NÓS (10/12/2026): em cada ponta de parede, MENOS onde exatamente duas linhas do mesmo tipo se encontram quase em linha reta (a curva vira
+     * menos que `CURVA_SEM_NO`): é o meio de uma curva suave ou de uma reta feita em vários cliques, e ali o nó pareceria uma conta de colar. Cantos, pontas
+     * soltas e cruzamentos continuam com o nó.
+     */
+    function nosVisiveis(lista: readonly Parede[]): { x: number; y: number; tipo?: TipoDeParede }[] {
+        const pontas = new Map<string, { x: number; y: number; tipo?: TipoDeParede; saidas: { dx: number; dy: number }[] }>();
+        for (const p of lista) {
+            const comprimento = Math.hypot(p.x2 - p.x1, p.y2 - p.y1) || 1;
+            for (const [x, y, sinal] of [[p.x1, p.y1, 1], [p.x2, p.y2, -1]] as const) {
+                const chave = `${p.tipo ?? ""}|${x}|${y}`;
+                let ponta = pontas.get(chave);
+                if (!ponta) pontas.set(chave, (ponta = { x, y, tipo: p.tipo, saidas: [] }));
+                ponta.saidas.push({ dx: (sinal * (p.x2 - p.x1)) / comprimento, dy: (sinal * (p.y2 - p.y1)) / comprimento }); // (a direção em que a parede SAI desta ponta)
+            }
+        }
+        const limite = -Math.cos(CURVA_SEM_NO); // (duas saídas quase opostas = a linha segue quase reta)
+        const nos: { x: number; y: number; tipo?: TipoDeParede }[] = [];
+        for (const ponta of pontas.values()) {
+            const [a, b] = ponta.saidas;
+            if (ponta.saidas.length === 2 && a.dx * b.dx + a.dy * b.dy < limite) continue;
+            nos.push(ponta);
+        }
+        return nos;
+    }
+    /** Os pontos de uma linha (em casas) como segmentos seguidos. */
+    const segmentosDe = (pontos: readonly Ponto[]): { x1: number; y1: number; x2: number; y2: number }[] =>
+        pontos.slice(1).map((q, i) => ({ x1: pontos[i].x, y1: pontos[i].y, x2: q.x, y2: q.y }));
+    /** O tipo da linha que a ferramenta desenha (sem = parede). */
+    const tipoDaLinha = (): TipoDeParede | undefined => (modo === "porta" || modo === "janela" ? modo : undefined);
+    const corDaLinha = (): number => (modo === "porta" ? COR_PORTA : modo === "janela" ? COR_JANELA : COR_PAREDE);
+    /** A curva em andamento fecha se o próximo ponto cair no 1º? (precisa de pelo menos 2 pontos já clicados) */
+    const fechaACurva = (p: Ponto): boolean => pontosDaCurva.length >= 2 && distancia(p, pontosDaCurva[0]) < MESMO_PONTO;
+    /** A PRÉVIA da curva em andamento: a curva suave pelos pontos clicados e pelo mouse (`mouse`), e um nó claro em cada ponto clicado. */
+    function mostrarPreviaDaCurva(mouse: Ponto | null): void {
+        previa.clear();
+        const fechar = mouse !== null && fechaACurva(mouse);
+        const pontos = mouse && !fechar ? [...pontosDaCurva, mouse] : pontosDaCurva;
+        if (pontos.length >= 2) tracarParedes(previa, segmentosDe(curvaSuave(pontos, fechar, MAX_PONTOS_DA_LINHA_DE_PAREDE)), 0.55, tipoDaLinha());
+        for (const p of pontosDaCurva) desenharNo(previa, p.x, p.y, 0.6, corDaLinha());
+        if (mouse) desenharNo(previa, mouse.x, mouse.y, 0.85, corDaLinha());
+    }
+    /** Termina a curva em andamento: com 2 pontos ou mais, ela vira paredes (UM pedido só: um Ctrl+Z desfaz a curva inteira). `fechada`: volta ao 1º ponto. */
+    function enviarCurva(fechada: boolean): void {
+        const pontos = pontosDaCurva;
+        pontosDaCurva = [];
+        previa.clear();
+        if (pontos.length < 2) return;
+        opcoes.antesDeMudar();
+        opcoes.aoCriarParedes(curvaSuave(pontos, fechada && pontos.length >= 3, MAX_PONTOS_DA_LINHA_DE_PAREDE), tipoDaLinha());
     }
     /** As PAREDES (traço de pedra, com um nó em cada ponta) e as COLUNAS (blocos de pedra quase opacos). */
     function desenharParedes(): void {
         linhas.clear();
         const { paredes: lista, colunas } = estado.paredesDoMapa;
-        for (const c of colunas) forma2d(linhas, c.forma, c.x, c.y, c.rx, c.ry);
-        if (colunas.length > 0) linhas.fill({ color: COR_PAREDE, alpha: ALFA_COLUNA }).stroke({ width: largura(), color: COR_CONTORNO_PAREDE, alpha: 1 });
+        if (colunas.length > 0) {
+            for (const c of colunas) forma2d(linhas, c.forma, c.x, c.y, c.rx, c.ry);
+            linhas.stroke({ width: largura() + 2 * pixel(), color: COR_CONTORNO_PAREDE, alpha: ALFA_BORDA_SUAVE_PAREDE }); // (a borda suave)
+            for (const c of colunas) forma2d(linhas, c.forma, c.x, c.y, c.rx, c.ry);
+            linhas.fill({ color: COR_PAREDE, alpha: ALFA_COLUNA }).stroke({ width: largura(), color: COR_CONTORNO_PAREDE, alpha: 1 });
+        }
         // As paredes e as JANELAS aqui (só com o painel aberto); as PORTAS na camada delas (sempre à vista do mestre).
         const deTipo = (t: TipoDeParede | undefined): Parede[] => lista.filter((p) => p.tipo === t);
         tracarParedes(linhas, deTipo(undefined), 1);
         tracarParedes(linhas, deTipo("janela"), 1, "janela");
-        for (const p of lista) {
-            if (p.tipo === "porta") continue;
-            const cor = p.tipo === "janela" ? COR_JANELA : COR_PAREDE;
-            desenharNo(linhas, p.x1, p.y1, 1, cor);
-            desenharNo(linhas, p.x2, p.y2, 1, cor);
-        }
+        for (const no of nosVisiveis(lista.filter((p) => p.tipo !== "porta"))) desenharNo(linhas, no.x, no.y, 1, no.tipo === "janela" ? COR_JANELA : COR_PAREDE);
         portas.clear();
         portas.visible = estado.mestre;
         const todas = deTipo("porta");
@@ -479,6 +546,7 @@ export function criarParedes(camera: Camera, opcoes: OpcoesParedes): ParedesDoTa
             const c = emCasas(ponto);
             if (ehLinha(modo)) {
                 atual = ponta(c);
+                if (curva) return mostrarPreviaDaCurva(atual); // (na curva, o ponto vale onde o botão for SOLTO)
                 if (inicio && distancia(inicio, atual) > MOVER_PARA_ARRASTAR) mostrarPreviaDaParede(inicio, atual);
                 return;
             }
@@ -507,6 +575,17 @@ export function criarParedes(camera: Camera, opcoes: OpcoesParedes): ParedesDoTa
         },
         soltar() {
             arrastando = false;
+            if (ehLinha(modo) && curva && atual) {
+                // A CURVA (10/12/2026): cada clique junta um ponto. Clicar de novo no último ponto termina; clicar no 1º FECHA a curva (e termina).
+                const p = atual;
+                const ultimo = pontosDaCurva[pontosDaCurva.length - 1];
+                inicio = null;
+                atual = null;
+                if (fechaACurva(p)) return enviarCurva(true);
+                if (ultimo && distancia(p, ultimo) < MESMO_PONTO) return enviarCurva(false);
+                pontosDaCurva.push(p);
+                return mostrarPreviaDaCurva(null);
+            }
             if (ehLinha(modo) && inicio && atual) {
                 const tipo = modo === "parede" ? undefined : modo; // (porta ou janela)
                 if (distancia(inicio, atual) > MOVER_PARA_ARRASTAR) {
@@ -554,6 +633,7 @@ export function criarParedes(camera: Camera, opcoes: OpcoesParedes): ParedesDoTa
         passar(ponto) {
             if (!modo || arrastando) return;
             const c = emCasas(ponto);
+            if (ehLinha(modo) && curva) return pontosDaCurva.length > 0 ? mostrarPreviaDaCurva(ponta(c)) : mostrarPonto(ponta(c));
             if (ehLinha(modo)) return cadeia ? mostrarPreviaDaParede(cadeia, ponta(c)) : mostrarPonto(ponta(c));
             if (modo === "coluna") return mostrarColuna(c);
             if (modo === "luz") return mostrarLuz(c);
@@ -573,6 +653,7 @@ export function criarParedes(camera: Camera, opcoes: OpcoesParedes): ParedesDoTa
         },
         definirModo(novo) {
             if (novo !== modo) {
+                enviarCurva(false); // (a curva em andamento não se perde ao trocar de ferramenta: vira paredes com o tipo da ferramenta de antes)
                 cadeia = null;
                 inicio = null;
                 arrastando = false;
@@ -604,7 +685,18 @@ export function criarParedes(camera: Camera, opcoes: OpcoesParedes): ParedesDoTa
         definirGrudar(sim) {
             grudar = sim;
         },
+        definirCurva(sim) {
+            if (sim === curva) return;
+            enviarCurva(false); // (trocar de Curva para Reta no meio de uma curva: ela vira paredes)
+            cadeia = null;
+            curva = sim;
+            previa.clear();
+        },
         terminarLinha() {
+            if (curva && pontosDaCurva.length > 0) {
+                enviarCurva(false); // (Esc termina a curva: com 2 pontos ou mais, ela vira paredes)
+                return true;
+            }
             if (!cadeia) return false;
             cadeia = null;
             previa.clear();

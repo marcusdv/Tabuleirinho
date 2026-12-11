@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FICHAS_DE_TESTE } from "../../src/exemplosTeste.ts";
+import { TIPOS_DE_CURA, TIPOS_DE_DANO } from "../../src/config.ts";
 import { analisarAbas, type VariavelFicha } from "../../src/formulas.ts";
 
 /** Analisa todas as páginas de uma ficha de teste (pelo nome) e devolve as análises. */
@@ -17,10 +18,10 @@ function valor(nome: string, variavel: string): number | null {
     return v?.valor ?? null;
 }
 
-test("as 5 fichas de teste existem, com imagem WebP e o Ogro em 2×2", () => {
+test("as 6 fichas de teste existem, com imagem WebP e o Ogro em 2×2", () => {
     assert.deepEqual(
         FICHAS_DE_TESTE.map((f) => f.nome),
-        ["Helga Martelo-de-Sol", "Kael Ventoferro", "Pipa Pé-Ligeiro", "Lobo", "Ogro"],
+        ["Helga Martelo-de-Sol", "Kael Ventoferro", "Pipa Pé-Ligeiro", "Boneco de Treino", "Lobo", "Ogro"],
     );
     for (const f of FICHAS_DE_TESTE) assert.ok(f.imagem.startsWith("data:image/webp;base64,"), `${f.nome}: imagem`);
     assert.equal(FICHAS_DE_TESTE.find((f) => f.nome === "Ogro")?.tamanho, 2);
@@ -65,5 +66,16 @@ test("só os 3 personagens de jogador vão para o grupo Jogadores", () => {
     assert.deepEqual(
         FICHAS_DE_TESTE.filter((f) => f.jogador).map((f) => f.nome),
         ["Helga Martelo-de-Sol", "Kael Ventoferro", "Pipa Pé-Ligeiro"],
+    );
+});
+
+test("Boneco de Treino: uma rolagem de cada TIPO de dano e de cura (tags com acento e maiúscula também valem)", () => {
+    const a = analisar("Boneco de Treino")[0];
+    const tipos = (efeito: string): (string | null)[] => a.rolagens.filter((r) => r.efeito === efeito).map((r) => r.tipoDoEfeito);
+    assert.deepEqual(tipos("dano"), [null, ...TIPOS_DE_DANO.map((t) => t.id), "gelo"]); // (todos os tipos de dano, na ordem da lista, e o da encadeada)
+    assert.deepEqual(tipos("cura"), [null, ...TIPOS_DE_CURA.map((t) => t.id)]);
+    assert.deepEqual(
+        a.cartoes[0].expressoes.map((e) => e.tipoDoEfeito),
+        ["fogo", "gelo", "escuridao", "planta", "raizes"],
     );
 });

@@ -16,24 +16,24 @@ await abrirPagina(p);
 const caixa = (s) => p.locator(s).boundingBox();
 const topos = (s) => p.locator(s).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
 const cor = (s, prop) => p.locator(s).first().evaluate((el, prop) => getComputedStyle(el)[prop], prop);
-const cincoPorLinha = (t, total) => t.length === total && new Set(t.slice(0, 4)).size === 1 && t[4] > t[0]; // (a coluna da direita comporta 4 por linha)
+const cincoPorLinha = (t, total) => t.length === total && new Set(t.slice(0, 5)).size === 1 && t[5] > t[0]; // (5 por linha, fixo: 11/12/2026)
 
 // ================= a bolsa com 5 por linha: tokens
 await p.evaluate(() => window.__tabuleirinho.semear(Array.from({ length: 6 }, (_, i) => ({ id: 11 + i, nome: `Guardado ${i + 1}`, imagem: null, col: 0, row: 0, cor: 0x3498db, corBorda: 0xffffff, size: 1, guardado: true }))));
 const bPeq = await caixa("#bolsa"), chat = await caixa("#chat");
 ok("1a) a bolsa fica na coluna da direita (~318 px) e CONTINUA na coluna da direita, sem invadir o chat", Math.abs(bPeq.width - 318) <= 3 && bPeq.x >= chat.x, JSON.stringify({ bolsa: bPeq.x, chatFim: chat.x + chat.width }));
 const tTok = await topos(".ficha");
-ok("1b) tokens, bolsa PEQUENA: 4 por linha (o quinto vai para a de baixo)", cincoPorLinha(tTok, 6), tTok.join());
+ok("1b) tokens, bolsa PEQUENA: 5 por linha (o sexto vai para a de baixo)", cincoPorLinha(tTok, 6), tTok.join());
 const bMed = await caixa("#bolsa");
 const tTokM = await topos(".ficha");
-ok("1c) tokens, bolsa MÉDIA: também 4 por linha, sem invadir o chat", cincoPorLinha(tTokM, 6) && bMed.x >= chat.x, `${tTokM.join()} / ${bMed.x} >= ${chat.x + chat.width}`);
+ok("1c) tokens, bolsa MÉDIA: também 5 por linha, sem invadir o chat", cincoPorLinha(tTokM, 6) && bMed.x >= chat.x, `${tTokM.join()} / ${bMed.x} >= ${chat.x + chat.width}`);
 // fichas (documentos)
 await p.click("#bolsa-aba-fichas");
 for (let i = 0; i < 6; i++) await criarFichaFechada(p);
 const tDocM = await topos(".bolsa-doc");
-ok("2a) documentos, bolsa MÉDIA: 4 por linha", cincoPorLinha(tDocM, 6), tDocM.join());
+ok("2a) documentos, bolsa MÉDIA: 5 por linha", cincoPorLinha(tDocM, 6), tDocM.join());
 const tDocP = await topos(".bolsa-doc");
-ok("2b) documentos, bolsa PEQUENA: 4 por linha", cincoPorLinha(tDocP, 6), tDocP.join());
+ok("2b) documentos, bolsa PEQUENA: 5 por linha", cincoPorLinha(tDocP, 6), tDocP.join());
 const larguras = await p.locator(".bolsa-doc").evaluateAll((els) => els.slice(0, 5).map((e) => Math.round(e.getBoundingClientRect().width)));
 ok("2c) cada cartão continua com um tamanho confortável (~56 px) para caber o nome", larguras.every((l) => l >= 52 && l <= 72), larguras.join());
 
@@ -110,7 +110,7 @@ await p.setViewportSize({ width: 1400, height: 800 });
 await escNaFicha(p);
 
 // ================= abrir a ficha a partir da bolsa em TELA CHEIA
-await p.click("#bolsa-gerenciar"); // tela cheia
+await p.click("#lateral-abrir-bolsona"); // tela cheia
 ok("8a) (preparo) a bolsa está em tela cheia", ((await p.locator("#bolsa").getAttribute("class")) ?? "").includes("expandida"));
 await p.locator(".bolsa-doc").first().dblclick();
 const classe = (await p.locator("#bolsa").getAttribute("class")) ?? "";

@@ -6,7 +6,10 @@
 //   - o código "#rrggbb" e uma prévia.
 // O <input type="color"> original CONTINUA no HTML (escondido): é ele que guarda a cor ("#rrggbb") e avisa quem a usa pelo evento "input", então o resto do código não muda.
 // A transparência vai à parte (`aoMudarAlfa`): o jogo guarda a OPACIDADE (alfa de 0.1 a 1; 1 = opaco).
+// No ALTO da caixa fica a PALETA_DE_CORES (10/12/2026, pedido do dono: "mais cores e paleta de cores"): um clique numa amostra já escolhe a cor.
 // =====================================================================
+
+import { COLUNAS_DA_PALETA, PALETA_DE_CORES } from "../config";
 
 export interface OpcoesSeletorDeCor {
     /** O <input type="color"> de verdade (fica escondido; guarda a cor e dispara "input"). */
@@ -15,6 +18,8 @@ export interface OpcoesSeletorDeCor {
     alfa?: number;
     /** A pessoa mexeu na transparência: a nova opacidade (0.1 a 1). */
     aoMudarAlfa?(alfa: number): void;
+    /** A caixa FECHOU (para quem só quer guardar a cor no fim, e não a cada movimento do mouse; ex.: a cor de um cartão, que salva a ficha). */
+    aoFechar?(): void;
 }
 
 export interface SeletorDeCor {
@@ -62,6 +67,11 @@ function hsvParaRgb({ h, s, v }: Hsv): [number, number, number] {
 }
 
 let caixaAberta: { fechar(): void } | null = null; // só UMA caixa aberta por vez
+
+/** Fecha a caixa de cor que estiver aberta (de qualquer seletor). O menu do botão direito chama ao fechar, para a caixa não ficar sozinha na tela. */
+export function fecharSeletorDeCorAberto(): void {
+    caixaAberta?.fechar();
+}
 
 export function criarSeletorDeCor(opcoes: OpcoesSeletorDeCor): SeletorDeCor {
     const { entrada } = opcoes;
@@ -126,6 +136,28 @@ export function criarSeletorDeCor(opcoes: OpcoesSeletorDeCor): SeletorDeCor {
         c.className = "seletor-cor-caixa";
         c.setAttribute("role", "dialog");
         c.setAttribute("aria-label", botao.getAttribute("aria-label") ?? "Escolher cor");
+
+        // A PALETA: uma amostra por cor de PALETA_DE_CORES, numa grade de COLUNAS_DA_PALETA colunas (claras, vivas, escuras).
+        const paleta = document.createElement("div");
+        paleta.className = "seletor-cor-paleta";
+        paleta.style.setProperty("--colunas", String(COLUNAS_DA_PALETA));
+        paleta.setAttribute("role", "group");
+        paleta.setAttribute("aria-label", "Paleta de cores");
+        for (const cor of PALETA_DE_CORES) {
+            const hex = `#${cor.toString(16).padStart(6, "0")}`;
+            const amostra = document.createElement("button");
+            amostra.type = "button";
+            amostra.className = "seletor-cor-amostra";
+            amostra.style.setProperty("--amostra", hex);
+            amostra.title = hex;
+            amostra.setAttribute("aria-label", `Cor ${hex}`);
+            amostra.addEventListener("click", () => {
+                hsv = rgbParaHsv(...hexParaRgb(hex));
+                aplicarCor();
+            });
+            paleta.append(amostra);
+        }
+        c.append(paleta);
 
         quadrado = document.createElement("div"); // saturação (→) e brilho (↑)
         quadrado.className = "seletor-cor-sv";
@@ -261,6 +293,7 @@ export function criarSeletorDeCor(opcoes: OpcoesSeletorDeCor): SeletorDeCor {
         document.removeEventListener("keydown", teclas, true);
         window.removeEventListener("resize", posicionar);
         if (caixaAberta?.fechar === fechar) caixaAberta = null;
+        opcoes.aoFechar?.();
     }
     botao.addEventListener("click", () => (caixa ? fechar() : abrir()));
 
@@ -299,4 +332,97 @@ export function aplicarSeletoresDeCor(raiz: ParentNode = document): number {
     const campos = Array.from(raiz.querySelectorAll<HTMLInputElement>('input[type="color"]:not(.seletor-cor-nativo)'));
     for (const entrada of campos) criarSeletorDeCor({ entrada });
     return campos.length;
+}
+
+/** O que `coresDoMenu` precisa saber. */
+export interface OpcoesCoresDoMenu {
+    /** O rótulo em cima da grade ("Cor", "Cor do cartão"). */
+    titulo: string;
+    /** A cor de agora (0xRRGGBB), ou null = sem cor (o padrão de quem usa). */
+    atual: number | null;
+    /** A dica do botão "sem cor" ("Sem cor", "Cor padrão"). */
+    dicaSem: string;
+    /** Como pintar uma amostra (ex.: com a transparência da barra rápida). Sem isto, a cor pura. */
+    pintarAmostra?(cor: number): string;
+    /** true: a cor do seletor livre vale a CADA movimento (barato, como a barra rápida). false: só quando a caixa FECHA (o cartão, que salva a ficha a cada troca). */
+    aoVivo: boolean;
+    /** A pessoa escolheu: a cor nova, ou null = sem cor. */
+    aoEscolher(cor: number | null): void;
+}
+
+/**
+ * As CORES de um menu do botão direito (a barra de acesso rápido e os cartões da ficha; 10/12/2026, pedido do dono: "mais cores e paleta de cores ... em tudo que pode usar
+ * cor"): o rótulo, a grade da PALETA_DE_CORES e, embaixo, o botão "sem cor" e a barra "Outra cor" (este seletor, com o quadrado de cores e o código #rrggbb).
+ * Devolve os elementos, para quem monta o menu os pôr na caixa dele. A amostra da cor de agora fica marcada (aria-pressed); uma cor de fora da paleta marca a barra.
+ */
+export function coresDoMenu(o: OpcoesCoresDoMenu): HTMLElement[] {
+    const hex = (cor: number): string => `#${cor.toString(16).padStart(6, "0")}`;
+    const rotulo = document.createElement("span");
+    rotulo.className = "acesso-rapido-rotulo";
+    rotulo.textContent = o.titulo;
+
+    const grade = document.createElement("div");
+    grade.className = "acesso-rapido-amostras menu-cores";
+    grade.style.setProperty("--colunas", String(COLUNAS_DA_PALETA));
+    grade.setAttribute("role", "group");
+    grade.setAttribute("aria-label", o.titulo);
+    const baixo = document.createElement("div");
+    baixo.className = "menu-cores-baixo";
+    const sem = document.createElement("button");
+    sem.type = "button";
+    sem.className = "acesso-rapido-amostra sem";
+    sem.title = o.dicaSem;
+    sem.setAttribute("aria-label", o.dicaSem);
+
+    const botoes: HTMLButtonElement[] = [sem];
+    /** Marca o botão escolhido (ou nenhum, quando a cor veio do seletor livre) e diz se a cor de agora está fora da paleta. */
+    const marcar = (escolhido: HTMLButtonElement | null, livre: boolean): void => {
+        for (const b of botoes) b.setAttribute("aria-pressed", String(b === escolhido));
+        baixo.classList.toggle("com-cor-livre", livre);
+    };
+    for (const cor of PALETA_DE_CORES) {
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.className = "acesso-rapido-amostra";
+        botao.style.setProperty("--amostra", o.pintarAmostra ? o.pintarAmostra(cor) : hex(cor));
+        botao.title = hex(cor);
+        botao.setAttribute("aria-label", `Cor ${hex(cor)}`);
+        botao.addEventListener("click", () => {
+            marcar(botao, false);
+            o.aoEscolher(cor);
+        });
+        botoes.push(botao);
+        grade.append(botao);
+    }
+    sem.addEventListener("click", () => {
+        marcar(sem, false);
+        o.aoEscolher(null);
+    });
+
+    // "Outra cor": um <input type="color"> que este seletor troca pela barra com a cor (o <input> precisa estar dentro de `baixo` ANTES, porque a barra entra ao lado dele).
+    const entrada = document.createElement("input");
+    entrada.type = "color";
+    entrada.title = "Outra cor";
+    entrada.setAttribute("aria-label", "Outra cor");
+    entrada.value = hex(o.atual ?? PALETA_DE_CORES[COLUNAS_DA_PALETA + 6]); // (sem cor: o seletor abre no azul vivo)
+    baixo.append(sem, entrada);
+    const lerEntrada = (): number => parseInt(entrada.value.slice(1), 16);
+    let mudou = false;
+    entrada.addEventListener("input", () => {
+        marcar(null, true);
+        if (o.aoVivo) o.aoEscolher(lerEntrada());
+        else mudou = true;
+    });
+    criarSeletorDeCor({
+        entrada,
+        aoFechar() {
+            if (!mudou) return;
+            mudou = false;
+            o.aoEscolher(lerEntrada());
+        },
+    });
+
+    const naPaleta = o.atual === null ? -1 : PALETA_DE_CORES.indexOf(o.atual);
+    marcar(o.atual === null ? sem : naPaleta >= 0 ? botoes[naPaleta + 1] : null, o.atual !== null && naPaleta < 0);
+    return [rotulo, grade, baixo];
 }

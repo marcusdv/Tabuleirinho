@@ -10,7 +10,7 @@ const p = await nav.newPage({ viewport: { width: 1400, height: 800 } });
 const erros = [];
 p.on("pageerror", (e) => erros.push(String(e)));
 await abrirPagina(p);
-await p.click("#bolsa-gerenciar");
+await p.click("#lateral-abrir-bolsona");
 await p.waitForTimeout(300);
 
 const altura = (seletor) => p.locator(seletor).evaluate((el) => Math.round(el.getBoundingClientRect().height));

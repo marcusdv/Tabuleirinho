@@ -43,6 +43,7 @@ import {
     definirDesenhos,
     podeApagarDesenho,
     naCenaAtual,
+    tokensNaArea,
     criarToken,
     duplicarToken,
     criarPeca,
@@ -98,9 +99,10 @@ import {
     valoresAtuaisDaFicha,
     ajustarValorDaFicha,
     aplicarResultado,
-    frasePraChatDeDano,
     totalDaRolagem,
     efeitoDaRolagem,
+    tipoDoEfeitoDaRolagem,
+    tokenQueRolou,
     statusDaAcao,
     rotuloDoStatus,
     definirTodosOsValoresDasFichas,
@@ -145,7 +147,7 @@ import {
     PASSOS_DESFAZER_VISAO,
     MAX_BYTES_DESFAZER_AREA,
 } from "./config";
-import { distanciaEmCasas } from "./desenhos";
+import { areaNoPonto, distanciaEmCasas } from "./desenhos";
 import { preverGrade } from "./coordenadas";
 import { gastar, novoBalde, paginaParada, passouOIntervalo } from "./limite";
 import { criarCalibragem } from "./tabuleiro/calibragem";
@@ -246,10 +248,12 @@ import { criarPainelDesenho, type NomeFerramenta } from "./ui/painelDesenho";
 import { criarFog } from "./tabuleiro/fog";
 import { criarPainelFog } from "./ui/painelFog";
 import { criarParedes as criarParedesDoTabuleiro, type ModoDaVisao } from "./tabuleiro/paredes";
+import { criarContornoDaVisao } from "./tabuleiro/contornoDaVisao";
+import { criarLuzesDoMestre } from "./tabuleiro/luzesDoMestre";
 import { criarPainelVisao } from "./ui/painelVisao";
 import { aplicarSeletoresDeCor } from "./ui/seletorDeCor";
 import { mascaraDoTexto, mascaraParaTexto, novaMascara, temAreaRevelada } from "./fog";
-import { colunasSemAsDoPonto, limparColuna, limparLuz, limparParede, limparPoligonos, luzesSemAsDoPonto, paredeDoGrupo, paredesDaLinha, paredesSemAsDePerto, portaPerto, somarAoExplorado, temAlgoPintado, type Coluna, type GrupoDeParede, type LuzDoMapa, type Parede, type PontoDeLuz } from "./visao";
+import { colunasSemAsDoPonto, limparColuna, limparIndicesDoEscuro, limparLuz, limparParede, limparPoligonos, luzesSemAsDoPonto, paredeDoGrupo, paredesDaLinha, paredesSemAsDePerto, portaPerto, somarAoExplorado, temAlgoPintado, type Coluna, type GrupoDeParede, type LuzDoMapa, type Parede, type PontoDeLuz } from "./visao";
 import { criarFocosDeLuz } from "./tabuleiro/focosDeLuz";
 import { criarMenuFoco } from "./ui/menuFoco";
 import { criarStatusRede } from "./ui/statusRede";
@@ -269,6 +273,18 @@ async function iniciar(): Promise<void> {
         autoDensity: true,
     });
     container.appendChild(app.canvas);
+    // A DENSIDADE DE PIXELS acompanha a tela (10/12/2026, junto das paredes lisas): o zoom do navegador (Ctrl + / Ctrl −) ou levar a janela para outro monitor muda o
+    // devicePixelRatio; sem refazer a resolução, o navegador ESTICARIA o desenho antigo e as linhas ficariam serrilhadas ou borradas. O `matchMedia` avisa uma vez a
+    // cada mudança (por isso o ouvinte se refaz a cada aviso).
+    const acompanharDensidade = (): void => {
+        const densidade = window.devicePixelRatio || 1;
+        if (app.renderer.resolution !== densidade) {
+            app.renderer.resolution = densidade;
+            app.resize();
+        }
+        window.matchMedia(`(resolution: ${densidade}dppx)`).addEventListener("change", acompanharDensidade, { once: true });
+    };
+    acompanharDensidade();
 
     // Os ícones das condições precisam estar carregados antes de criar os tokens.
     const texturas = await carregarTexturasCondicoes();
@@ -585,7 +601,9 @@ async function iniciar(): Promise<void> {
         aoArrastarResultado: (ponto) => {
             const naIniciativa = ponto ? painelIniciativa.sobre(ponto) : null;
             painelIniciativa.destacarSoltar(naIniciativa !== null); // (por cima da caixa da iniciativa: ela se destaca)
-            tokens.destacarAlvo(ponto && !naIniciativa ? tokenSobOPonto(ponto) : null);
+            const alvo = ponto && !naIniciativa ? tokenSobOPonto(ponto) : null;
+            tokens.destacarAlvo(alvo);
+            if (ponto && !naIniciativa && !alvo) tokens.destacarVarios((tokensDaAreaSobOPonto(ponto) ?? []).map((t) => t.id)); // (sobre uma ÁREA: crescem todos os tokens dela)
         },
         aoSoltarResultado: (idDaMensagem, ponto, indice, dado) => {
             tokens.destacarAlvo(null);
@@ -595,7 +613,14 @@ async function iniciar(): Promise<void> {
                 return;
             }
             const alvo = tokenSobOPonto(ponto);
-            if (!alvo) return;
+            if (!alvo) {
+                // Solto numa ÁREA DE EFEITO (fora de um token): o número vale para TODOS os tokens dentro dela, menos nas emanações (11/12/2026, pedido do dono). O token sob o
+                // ponteiro tem a preferência: soltar em cima de um token dentro da área continua valendo só para ele (ou a seleção dele).
+                const naArea = tokensDaAreaSobOPonto(ponto);
+                if (naArea?.length) darDanoArrastadoEmVarios(naArea, idDaMensagem, indice, dado);
+                else if (naArea) aviso.mostrar("Nenhum token dentro dessa área.", { duracaoMs: TEMPO_AVISO_MAPA_MS });
+                return;
+            }
             // Solto num token que faz parte de uma SELEÇÃO de 2 ou mais: o número vale para TODOS os selecionados (dano ou cura; 06/12/2026, pedido do dono). Fora da seleção, só para ele.
             const selecionados = tokens.selecionados;
             if (selecionados.length > 1 && selecionados.some((t) => t.id === alvo.id)) darDanoArrastadoEmVarios(selecionados, idDaMensagem, indice, dado);
@@ -685,7 +710,7 @@ async function iniciar(): Promise<void> {
         window.clearTimeout(temporizadorDoAviso);
         temporizadorDoAviso = window.setTimeout(() => {
             botao.classList.remove("limite");
-            botao.removeAttribute("title");
+            botao.title = botao.dataset.dica ?? ""; // (volta a dica de sempre do botão grande: "Rolar 2d6 + 3"; ui/painelDados.ts)
         }, 900);
     }
 
@@ -1101,6 +1126,14 @@ async function iniciar(): Promise<void> {
         return tokens.tokenEm(ponto);
     }
 
+    /** Os tokens da ÁREA DE EFEITO sob este ponto da tela (a de cima; emanações não contam): null = não há área ali; lista vazia = a área não tem tokens. */
+    function tokensDaAreaSobOPonto(ponto: { x: number; y: number }): Token[] | null {
+        if (document.elementFromPoint(ponto.x, ponto.y) !== app.canvas) return null;
+        const mundo = camera.telaParaMundo(ponto);
+        const area = areaNoPonto(estado.desenhos, { x: mundo.x / TAMANHO_CASA, y: mundo.y / TAMANHO_CASA });
+        return area ? tokensNaArea(area) : null;
+    }
+
     /**
      * O TOTAL de uma rolagem do chat foi solto num token: ele perde essa quantidade do status marcado com "Subtraído por números arrastados". Online o pedido vai ao servidor (que lê o total
      * da mensagem e avisa todos); no modo local, tudo aqui.
@@ -1123,11 +1156,17 @@ async function iniciar(): Promise<void> {
             aviso.mostrar(resultado.erro, { duracaoMs: TEMPO_AVISO_MAPA_MS });
             return;
         }
-        tokens.redesenhar(token, resultado.efeito === "aumentar" ? "cura" : "dano"); // a barra muda na hora (e a peça pisca em verde na cura e em vermelho no dano)
+        tokens.redesenhar(token, resultado.efeito === "aumentar" ? "cura" : "dano", tipoDoEfeitoDaRolagem(idDaMensagem, indice), lancadorDaMensagem(idDaMensagem)); // a barra muda na hora (e a peça anima: o tipo do dano/cura escolhe a animação; quem rolou faz o gesto antes)
         if (resultado.fichaAlterada !== undefined) aplicarValoresDaFicha(resultado.fichaAlterada); // (ficha Token Único: as barras e o painel da ficha acompanham)
         redesenharMortos(resultado);
-        adicionarMensagem(AUTOR_PROVISORIO, frasePraChatDeDano(token, resultado));
-        chat.atualizar();
+        // (sem frase no chat: o "registro de dano" saiu a pedido do dono, 11/12/2026; a barra e a animação mostram o que aconteceu)
+    }
+
+    /** MODO LOCAL: o token que rolou a mensagem (null = nenhum, ou guardado): ele faz a animação de LANÇAR voltado para o alvo, antes do dano (11/12/2026; online, quem diz é o servidor). */
+    function lancadorDaMensagem(idDaMensagem: number): Token | null {
+        const id = tokenQueRolou(idDaMensagem);
+        const lancador = id === null ? undefined : buscarToken(id);
+        return lancador && !lancador.guardado ? lancador : null;
     }
 
     /**
@@ -1150,10 +1189,9 @@ async function iniciar(): Promise<void> {
         if (total === null) return;
         const feito = aplicarResultadoEmVarios(ids.flatMap((id) => buscarToken(id) ?? []), total, efeitoDaRolagem(idDaMensagem, indice));
         for (const { token, resultado } of feito.itens) {
-            tokens.redesenhar(token, resultado.efeito === "aumentar" ? "cura" : "dano"); // (cada peça pisca: verde na cura, vermelho no dano)
+            tokens.redesenhar(token, resultado.efeito === "aumentar" ? "cura" : "dano", tipoDoEfeitoDaRolagem(idDaMensagem, indice), lancadorDaMensagem(idDaMensagem)); // (cada peça anima conforme o tipo do dano/cura; o lançador anima uma vez só)
             if (resultado.fichaAlterada !== undefined) aplicarValoresDaFicha(resultado.fichaAlterada);
             redesenharMortos(resultado);
-            adicionarMensagem(AUTOR_PROVISORIO, frasePraChatDeDano(token, resultado)); // (uma frase POR TOKEN)
         }
         chat.atualizar();
         if (feito.pulados.length > 0)
@@ -1569,11 +1607,7 @@ async function iniciar(): Promise<void> {
                 dica: "Põe este token na ordem de combate (a caixa Iniciativa, na pilha da esquerda)",
                 aoClicar: () => adicionarTokenNaIniciativa(token.id),
             },
-            {
-                texto: "+ Nova ação",
-                dica: "Criar ou excluir ações (valem para todos os tokens)",
-                aoClicar: () => modalAcoes.abrir(),
-            },
+            // ("+ Nova ação" saiu do botão direito em 11/12/2026, pedido do dono.)
         ];
     }
     /** Dano ou cura em vários tokens: online o SERVIDOR rola os dados UMA vez e aplica a todos; no modo local, aqui. */
@@ -1915,6 +1949,23 @@ async function iniciar(): Promise<void> {
             listaDeJogadores
                 .filter((j) => j.mapa === id && j.mestre !== true)
                 .map((j) => ({ nome: j.apelido, semPermissao: j.semPermissao === true })),
+        // PASTAS E GRUPOS DOS MAPAS (11/12/2026): só online (a biblioteca mora no servidor), e só o mestre; o servidor confere e avisa.
+        aoCriarPasta: (nome, pai) => rede?.enviar({ tipo: "criar_pasta", tipoDaPasta: "mapas", nome, pai }),
+        aoRenomearPasta: (pasta, nome) => rede?.enviar({ tipo: "editar_pasta", id: pasta.id, nome }),
+        aoMoverPasta: (pasta, pai) => rede?.enviar({ tipo: "editar_pasta", id: pasta.id, pai }),
+        aoExcluirPasta: (pasta) =>
+            void confirmacao
+                .perguntar({
+                    titulo: "Excluir pasta?",
+                    mensagem: `A pasta "${pasta.nome}" será apagada. O que está dentro dela (pastas e mapas) NÃO é apagado: sobe para a pasta de cima.`,
+                    confirmar: "Excluir pasta",
+                })
+                .then((sim) => {
+                    if (sim) rede?.enviar({ tipo: "excluir_pasta", id: pasta.id });
+                }),
+        aoOrganizar: (ids, mudanca) => rede?.enviar({ tipo: "organizar_mapas", ids, ...mudanca }),
+        aoCriarGrupo: () => bolsa.criarGrupo(),
+        aoEditarGrupo: (grupo) => bolsa.editarGrupo(grupo),
     });
 
     // A VISÃO (zoom e posição da câmera) é lembrada POR MAPA, neste navegador (localStorage): ao trocar de mapa e voltar, ou ao reabrir o site, a câmera volta onde estava.
@@ -2114,6 +2165,8 @@ async function iniciar(): Promise<void> {
             if (rede?.ativa) rede.enviar({ tipo: "fog_pintar", tracos }); // (aqui já foi pintado na hora; o servidor guarda e avisa os outros)
         },
     });
+    // AS LUZES PARA O MESTRE (11/12/2026): onde a luz de qualquer token (monstro ou jogador) ou de um foco alcança, o fog do mestre fica limpo.
+    criarLuzesDoMestre(app.ticker, (poligonos) => fog.definirLuzesDoMestre(poligonos));
     /** Liga ou desliga o fog do mapa (depois de o mestre confirmar). Online, o servidor confirma e avisa; no modo local, é feito aqui (ligar coloca um fog novo, todo coberto; desligar o remove). */
     function aplicarLigarFog(ativo: boolean): void {
         if (rede?.ativa)
@@ -2313,6 +2366,7 @@ async function iniciar(): Promise<void> {
         aoMudarPincelDaArea: (raio, forma, alinhamento) => paredes.definirPincelDaArea(raio, forma, alinhamento),
         aoMudarColuna: (raio, forma) => paredes.definirColuna(raio, forma),
         aoMudarGrudar: (sim) => paredes.definirGrudar(sim),
+        aoMudarCurva: (sim) => paredes.definirCurva(sim),
         aoMudarLuz: (metros) => paredes.definirLuz(metros),
         aoLimparLuzes: () =>
             void confirmacao
@@ -2387,6 +2441,8 @@ async function iniciar(): Promise<void> {
         });
 
     let emPan = false; // (a tela está sendo arrastada agora: o balão dos tokens fica quieto)
+    // O CONTORNO DA VISÃO (10/12/2026): o mestre seleciona tokens e vê até onde cada um enxerga (visão no escuro e luz). Criado antes dos tokens: fica por baixo deles.
+    const contornoDaVisao = criarContornoDaVisao(camera, app.ticker);
     const tokens = criarTokens(camera, grade, texturas, {
         sobreBolsa: (ponto) => {
             // Arrastando um token até a COLUNA da direita com a aba "Chat" à vista: a coluna troca sozinha para a "Bolsa" (que estava escondida), e então
@@ -2411,7 +2467,10 @@ async function iniciar(): Promise<void> {
         aoRemoverArrastando: (token, col, row) => avisarRemocao(token.nome, () => desfazerRemocao(token.id, col, row)), // (soltar o token na bolsa também permite "Desfazer")
         aoSoltarModelo: (token, col, row) => colocarModeloNoTabuleiro(token, col, row),
         aoSemPermissao: (nome) => avisarSemPermissaoParaTirar(nome),
-        aoMudarSelecao: (selecionados) => mostrarAvisoDaSelecao(selecionados),
+        aoMudarSelecao: (selecionados) => {
+            mostrarAvisoDaSelecao(selecionados);
+            contornoDaVisao.definirSelecao(selecionados.map((t) => t.id));
+        },
         aoRemoverPeca: (token) => removerPeca(token),
         aoRemoverVarios: (lista) => removerVarios(lista),
         aoMostrarSobreBolsa: (token, centro, diametro, borda) => bolsa.mostrarFantasma(token, centro, diametro, borda),
@@ -3234,7 +3293,9 @@ async function iniciar(): Promise<void> {
                     const alvo = buscarToken(evento.id);
                     if (alvo) {
                         alvo.valores = evento.valores.map((v) => ({ ...v })); // o valor novo (uma ação foi aplicada)
-                        tokens.redesenhar(alvo, evento.efeito ?? true); // (pisca: dano ou cura; com `efeito` o servidor diz qual, mesmo se esta pessoa não vê o valor)
+                        // O token que ROLOU faz a animação de lançar, ANTES, e o dano chega do lado dele (11/12/2026; o servidor só manda `lancador` se esta pessoa pode ver esse token e ele não é o próprio alvo).
+                        const lancador = evento.lancador === undefined || !evento.efeito ? null : (buscarToken(evento.lancador) ?? null);
+                        tokens.redesenhar(alvo, evento.efeito ?? true, evento.tipoDoEfeito, lancador); // (anima: dano ou cura; com `efeito` o servidor diz qual, mesmo se esta pessoa não vê o valor; `tipoDoEfeito` escolhe a animação)
                     }
                     return;
                 }
@@ -3380,6 +3441,7 @@ async function iniciar(): Promise<void> {
                 case "grupo_criado":
                     receberGrupo(evento.grupo);
                     bolsa.grupoCriado(evento.grupo);
+                    if (estado.mestre) bolsaMapas.atualizar(true); // (os chips de grupo da aba Mapas)
                     return;
                 case "fog_definido": {
                     // O fog do mapa em que estou (a máscara inteira): liga a camada ou a desliga.
@@ -3443,25 +3505,41 @@ async function iniciar(): Promise<void> {
                     const mascara = mascaraDoTexto(evento.colunas, evento.linhas, evento.vista) ?? novaMascara(evento.colunas, evento.linhas, false); // (pronta: o servidor já cortou pelas paredes)
                     somarAoExplorado(explorado, mascara);
                     // (os POLÍGONOS, 08/12/2026: a borda RETA da luz no desenho; a máscara continua decidindo o que vejo)
-                    estado.visaoNoEscuro = { colunas: evento.colunas, linhas: evento.linhas, mascara, explorado, poligonos: limparPoligonos(evento.poligonos) };
+                    // (`escuro`, 10/12/2026: quais polígonos são só VISÃO NO ESCURO, pintados em tons de cinza. Os polígonos são conferidos UM A UM, para as posições
+                    // continuarem certas mesmo se algum estragado sair da lista.)
+                    const brutos = Array.isArray(evento.poligonos) ? evento.poligonos.slice(0, 300) : [];
+                    const marcados = new Set(limparIndicesDoEscuro(evento.escuro, brutos.length));
+                    const poligonos: number[][] = [];
+                    const escuro: number[] = [];
+                    brutos.forEach((bruto, i) => {
+                        const [limpo] = limparPoligonos([bruto]);
+                        if (!limpo) return;
+                        if (marcados.has(i)) escuro.push(poligonos.length);
+                        poligonos.push(limpo);
+                    });
+                    estado.visaoNoEscuro = { colunas: evento.colunas, linhas: evento.linhas, mascara, explorado, poligonos, escuro };
                     fog.atualizar();
                     return;
                 }
                 case "pasta_definida":
                     receberPasta(evento.pasta);
                     atualizarListasDaBolsa();
+                    if (evento.pasta.tipo === "mapas") bolsaMapas.atualizar(true); // (as pastas de MAPAS, 11/12/2026)
                     return;
                 case "pasta_excluida":
                     estado.pastas = estado.pastas.filter((p) => p.id !== evento.id);
                     atualizarListasDaBolsa();
+                    if (estado.mestre) bolsaMapas.atualizar(true);
                     return;
                 case "grupo_editado":
                     receberGrupo(evento.grupo);
                     bolsa.atualizarGrupos();
+                    if (estado.mestre) bolsaMapas.atualizar(true);
                     return;
                 case "grupo_excluido":
                     excluirGrupo(evento.id); // tira o grupo e a marca dele de todos os tokens, fichas e status (o servidor faz o mesmo nos arquivos e manda "status_definidos" se algum status o citava)
                     bolsa.atualizarGrupos();
+                    if (estado.mestre) bolsaMapas.atualizar(true); // (os mapas perdem a marca quando o servidor manda a biblioteca nova)
                     return;
                 case "desenho_criado": {
                     // Um desenho novo: o MEU (a `ref` bate com um pendente) troca o id temporário pelo de verdade; o dos outros entra como está.

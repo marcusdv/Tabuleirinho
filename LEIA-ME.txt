@@ -29,8 +29,11 @@ COMO FUNCIONA
      na página do projeto. Na primeira vez, o iniciador baixa as bibliotecas
      e prepara o site sozinho, com internet.)
 
-  c) (Opcional) cloudflared: só se os amigos forem jogar de FORA da sua
-     casa. Veja a parte 4.
+  c) cloudflared: necessário para jogar pela INTERNET. É ele que cria a
+     conexão entre o seu computador e os jogadores. Como instalar e usar:
+     parte 4.
+     Download: https://developers.cloudflare.com/tunnel/downloads/
+     GitHub:   https://github.com/cloudflare/cloudflared
 
 
 --------------------------------------------------------------------------
@@ -104,6 +107,8 @@ COMO FUNCIONA
                     curl -L -o ~/bin/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
                     chmod +x ~/bin/cloudflared
                     (se "cloudflared" não for encontrado, use ~/bin/cloudflared)
+          Outras versões e sistemas, na página oficial:
+                    https://developers.cloudflare.com/tunnel/downloads/
 
      2. Com o Tabuleirinho ligado, abra OUTRO terminal (ou Prompt de
         Comando) e rode:

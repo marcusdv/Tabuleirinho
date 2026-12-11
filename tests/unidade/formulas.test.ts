@@ -1,7 +1,7 @@
 // Testes RÁPIDOS (sem navegador) das fórmulas das fichas e do "/r" do chat. Rodar: npm run test:unidade
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { analisarFicha, calcularConta, rolarConta } from "../../src/formulas.ts";
+import { analisarAbas, analisarFicha, calcularConta, rolarConta } from "../../src/formulas.ts";
 
 /** Um "sorteador" previsível: devolve os valores dados, em ordem (0 = sai 1; 0,999 = sai o maior lado). */
 const sorteios = (...valores: number[]): (() => number) => {
@@ -48,4 +48,13 @@ test("a ficha calcula variáveis que dependem de outras e resolve as rolagens", 
 test("variável que depende de si mesma dá erro (não trava)", () => {
     const a = analisarFicha("A:: B + 1\nB:: A + 1");
     assert.ok(a.variaveis.every((v) => v.erro !== null));
+});
+
+test("a marca de cor de um cartão numa página que não é a 1ª tem a posição DESTA página (10/12/2026: a 2ª troca de cor ia para o fim do documento)", () => {
+    const pagina1 = 'Força:: 3\n(Golpe)"""dano [1d6]"""';
+    const pagina2 = 'Talentos\n(Alerta){ciano}"""\nSoma a proficiência à iniciativa.\n"""';
+    const cartao = analisarAbas([pagina1, pagina2])[1].cartoes[0];
+    assert.ok(cartao.posCor);
+    assert.equal(pagina2.slice(cartao.posCor.inicio, cartao.posCor.fim), "{ciano}");
+    assert.equal(pagina2.slice(cartao.posNome.inicio, cartao.posNome.fim), "(Alerta)");
 });

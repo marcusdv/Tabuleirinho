@@ -59,13 +59,18 @@
 #bolsa.filtros-ocultos:not(.expandida) #bolsa-busca,
 #bolsa.filtros-ocultos:not(.expandida) #bolsa-fichas-busca,
 #bolsa.filtros-ocultos:not(.expandida) #bolsa-notas-busca,
+#bolsa.filtros-ocultos:not(.expandida) #bolsa-mapas-busca,
+#bolsa.filtros-ocultos:not(.expandida) #bolsa-mapas-organizar,
 #bolsa.filtros-ocultos:not(.expandida) #bolsa-organizar,
 #bolsa.filtros-ocultos:not(.expandida) #notas-organizar {
     display: none;
 }
 /* A pesquisa das NOTAS (09/12/2026) só aparece na aba Notas, como a das fichas só na aba Fichas. (bolsa.css) */
 #bolsa:not(.aba-notas) #bolsa-notas-busca,
-#bolsa:not(.aba-notas) #notas-criar {
+#bolsa:not(.aba-notas) #notas-criar,
+#bolsa:not(.aba-mapas) #bolsa-mapas-busca,
+#bolsa:not(.aba-mapas) #bolsa-mapas-mover,
+#bolsa:not(.aba-mapas) #bolsa-mapas-enviar {
     display: none; /* (o "+ Criar nota" mora na linha da pesquisa na bolsinha: só na aba Notas, como o "+ Criar ficha" só na aba Fichas) */
 }
 

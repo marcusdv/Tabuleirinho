@@ -10,11 +10,11 @@
 // A marcação e o CSS ficam no index.html; aqui só ligamos os elementos.
 // =====================================================================
 
-import { CORES_CARTAO, DURACAO_ANIMACAO_CHAT, MAX_CARACTERES_MENSAGEM, MAX_DADOS_NO_CARTAO } from "../config";
+import { DURACAO_ANIMACAO_CHAT, MAX_CARACTERES_MENSAGEM, MAX_DADOS_NO_CARTAO } from "../config";
 import { detalheDaRolagem, formulaDosDados } from "../dados";
 import { buscarToken, estado, type Mensagem } from "../estado";
 import { lerPedacos } from "../formatacao";
-import type { CartaoRolado } from "../formulas";
+import type { CartaoRolado, DadosRolados } from "../formulas";
 import { pintarDisco } from "./aparenciaToken";
 import { formaDoDado } from "./formaDado";
 
@@ -139,7 +139,7 @@ function aplicarMarca(cartao: HTMLElement, marca: "critico" | "falha" | null): v
  * silhueta cinza), porque ainda não há foto de perfil nem imagem de token ligada à rolagem. Quando houver, é aqui que a imagem entra (a área já
  * é um círculo de tamanho fixo). O desenho é um SVG estático criado por createElementNS (nada vindo do jogador vira HTML); o nome vai só na dica.
  */
-function criarAvatar(nome: string, idDoToken?: number): HTMLElement {
+export function criarAvatar(nome: string, idDoToken?: number): HTMLElement {
     const area = document.createElement("div");
     area.className = "chat-avatar";
     area.title = nome;
@@ -164,6 +164,75 @@ function criarAvatar(nome: string, idDoToken?: number): HTMLElement {
     svg.append(cabeca, ombros);
     area.append(svg);
     return area;
+}
+
+/**
+ * O CORPO de um cartão de ficha: o texto em linhas (cada linha um bloco; "# ", "## " e "### " no começo da linha viram título, e **negrito** e *itálico* valem, como na
+ * ficha), com os resultados das [expressões] no meio das linhas. Os pedaços já vêm do servidor, cortados nas expressões. Fica fora do `criarChat` desde 11/12/2026 para a página
+ * Tags das Instruções desenhar a PRÉVIA do cartão igual à do chat (ui/exemplosDeCartoes.ts). `aoCriarNumero` recebe cada número (o chat o torna arrastável).
+ */
+export function corpoDoCartao(c: CartaoRolado, aoCriarNumero?: (resultado: HTMLElement, indice: number) => void): HTMLElement {
+    const corpo = document.createElement("div");
+    corpo.className = "chat-cartao-corpo";
+    let linha: HTMLElement | null = null;
+    let comecoDeLinha = true; // o próximo texto começa uma linha? (só ali um "# " vale como título)
+    let numeros = 0; // quantos resultados (números) já foram desenhados: o índice de cada um, que o arrasto diz ao soltar
+    const novaLinha = (): HTMLElement => {
+        const bloco = document.createElement("div");
+        corpo.append(bloco);
+        comecoDeLinha = true;
+        return bloco;
+    };
+    for (const pedaco of c.pedacos) {
+        if (pedaco.tipo === "texto") {
+            pedaco.texto.split("\n").forEach((trecho, i) => {
+                if (i > 0 || linha === null) linha = novaLinha();
+                let resto = trecho;
+                const titulo = comecoDeLinha ? /^(#{1,3}) /.exec(resto) : null;
+                if (titulo) {
+                    linha.className = `chat-cartao-titulo t${titulo[1].length}`;
+                    resto = resto.slice(titulo[0].length);
+                }
+                if (resto === "" && i > 0 && trecho === "") linha.append(document.createElement("br")); // (linha em branco mantém a altura)
+                for (const p of lerPedacos(resto)) {
+                    const parte = document.createElement("span");
+                    if (p.negrito) parte.classList.add("negrito");
+                    if (p.italico) parte.classList.add("italico");
+                    parte.textContent = p.texto;
+                    linha.append(parte);
+                }
+                if (resto !== "") comecoDeLinha = false;
+            });
+            continue;
+        }
+        if (linha === null) linha = novaLinha();
+        comecoDeLinha = false;
+        const resultado = document.createElement("span");
+        resultado.className = "chat-cartao-resultado " + pedaco.tipo + (pedaco.efeito ? ` efeito-${pedaco.efeito}` : ""); // ({cura}: o número dentro de um coração; {dano}: com a espada)
+        // Só o TOTAL aparece (o cálculo não): a fórmula e o que saiu em cada dado ficam na dica do mouse.
+        const total = document.createElement("b");
+        total.textContent = String(pedaco.total);
+        // (11/12/2026, pedido do dono) A CONTA FIXA (sem dado) é só o número, solto no texto, sem caixa. A ROLAGEM aparece DENTRO DA FORMA DO DADO (a mesma peça do chat):
+        // o maior dado que saiu (1d8 + 1d6 = o hexágono do d8); com um dado só, o máximo fica verde e o 1 vermelho. O coração do {cura} continua sendo o fundo do número.
+        const maior = pedaco.tipo === "rolagem" ? pedaco.dados.reduce<DadosRolados | null>((m, d) => (m === null || d.lados > m.lados ? d : m), null) : null;
+        const forma = maior && pedaco.efeito !== "cura" ? formaDoDado(maior.lados) : null;
+        if (pedaco.tipo === "rolagem" && maior && forma) {
+            const dado = document.createElement("span");
+            dado.className = "chat-cartao-dado";
+            dado.dataset.lados = String(maior.lados);
+            const unico = pedaco.dados.length === 1 && maior.resultados.length === 1 ? maior.resultados[0] : null;
+            if (unico !== null && unico === maior.lados) dado.classList.add("maximo");
+            else if (unico === 1 && maior.lados >= 4) dado.classList.add("minimo");
+            dado.append(forma, total);
+            resultado.classList.add("com-forma");
+            resultado.append(dado);
+        } else resultado.append(total);
+        // Cada número se ARRASTA como o total de uma rolagem: até um token (dá esse dano a ele) ou até a caixa da iniciativa.
+        aoCriarNumero?.(resultado, numeros++); // (no chat: o número se arrasta; na prévia das Instruções, não)
+        resultado.title = `${pedaco.tipo === "rolagem" ? pedaco.detalhe : pedaco.formula} = ${pedaco.total}`; // (a dica mostra a fórmula COM os números que saíram em cada dado, ex.: "8d6 [4, 2, 6...] + 3")
+        linha.append(resultado);
+    }
+    return corpo;
 }
 
 export function criarChat(opcoes: OpcoesChat): Chat {
@@ -243,60 +312,6 @@ export function criarChat(opcoes: OpcoesChat): Chat {
         });
     }
 
-    /**
-     * O CORPO de um cartão de ficha: o texto em linhas (cada linha um bloco; "# ", "## " e "### " no começo da linha viram título, e **negrito** e *itálico* valem, como na ficha), com os
-     * resultados das [expressões] no meio das linhas. Os pedaços já vêm do servidor, cortados nas expressões.
-     */
-    function corpoDoCartao(c: CartaoRolado, idDaMensagem: number): HTMLElement {
-        const corpo = document.createElement("div");
-        corpo.className = "chat-cartao-corpo";
-        let linha: HTMLElement | null = null;
-        let comecoDeLinha = true; // o próximo texto começa uma linha? (só ali um "# " vale como título)
-        let numeros = 0; // quantos resultados (números) já foram desenhados: o índice de cada um, que o arrasto diz ao soltar
-        const novaLinha = (): HTMLElement => {
-            const bloco = document.createElement("div");
-            corpo.append(bloco);
-            comecoDeLinha = true;
-            return bloco;
-        };
-        for (const pedaco of c.pedacos) {
-            if (pedaco.tipo === "texto") {
-                pedaco.texto.split("\n").forEach((trecho, i) => {
-                    if (i > 0 || linha === null) linha = novaLinha();
-                    let resto = trecho;
-                    const titulo = comecoDeLinha ? /^(#{1,3}) /.exec(resto) : null;
-                    if (titulo) {
-                        linha.className = `chat-cartao-titulo t${titulo[1].length}`;
-                        resto = resto.slice(titulo[0].length);
-                    }
-                    if (resto === "" && i > 0 && trecho === "") linha.append(document.createElement("br")); // (linha em branco mantém a altura)
-                    for (const p of lerPedacos(resto)) {
-                        const parte = document.createElement("span");
-                        if (p.negrito) parte.classList.add("negrito");
-                        if (p.italico) parte.classList.add("italico");
-                        parte.textContent = p.texto;
-                        linha.append(parte);
-                    }
-                    if (resto !== "") comecoDeLinha = false;
-                });
-                continue;
-            }
-            if (linha === null) linha = novaLinha();
-            comecoDeLinha = false;
-            const resultado = document.createElement("span");
-            resultado.className = "chat-cartao-resultado " + pedaco.tipo + (pedaco.efeito ? ` efeito-${pedaco.efeito}` : ""); // ({cura}: o número dentro de um coração; {dano}: com a espada)
-            // Só o TOTAL aparece (o cálculo não): a fórmula e o que saiu em cada dado ficam na dica do mouse.
-            const total = document.createElement("b");
-            total.textContent = String(pedaco.total);
-            resultado.append(total);
-            // Cada número se ARRASTA como o total de uma rolagem: até um token (dá esse dano a ele) ou até a caixa da iniciativa.
-            tornarTotalArrastavel(resultado, idDaMensagem, numeros++);
-            resultado.title = `${pedaco.tipo === "rolagem" ? pedaco.detalhe : pedaco.formula} = ${pedaco.total}`; // (a dica mostra a fórmula COM os números que saíram em cada dado, ex.: "8d6 [4, 2, 6...] + 3")
-            linha.append(resultado);
-        }
-        return corpo;
-    }
-
     function criarCartao(mensagem: Mensagem): HTMLElement {
         const cartao = document.createElement("div");
         cartao.className = "chat-mensagem";
@@ -337,8 +352,8 @@ export function criarChat(opcoes: OpcoesChat): Chat {
         if (mensagem.cartaoFicha) {
             cartao.classList.add("chat-rolagem", "chat-cartao-ficha");
             const c = mensagem.cartaoFicha;
-            // A COR do cartão (08/12/2026): só uma das CORES_CARTAO entra no CSS (sem ela, o verde-água de sempre).
-            if (c.cor !== undefined && CORES_CARTAO.some((x) => x.cor === c.cor)) cartao.style.setProperty("--cor-cartao", `#${c.cor.toString(16).padStart(6, "0")}`);
+            // A COR do cartão (08/12/2026): só um NÚMERO inteiro de cor (0 a 0xffffff) entra no CSS (sem ele, o verde-água de sempre). Desde 10/12/2026 vale qualquer cor, não só as CORES_CARTAO.
+            if (c.cor !== undefined && Number.isInteger(c.cor) && c.cor >= 0 && c.cor <= 0xffffff) cartao.style.setProperty("--cor-cartao", `#${c.cor.toString(16).padStart(6, "0")}`);
             const titulo = document.createElement("p");
             titulo.className = "chat-formula chat-titulo-ficha";
             const nome = document.createElement("strong");
@@ -349,7 +364,7 @@ export function criarChat(opcoes: OpcoesChat): Chat {
             criatura.className = "chat-criatura";
             criatura.textContent = c.ficha;
             criatura.title = c.ficha;
-            cartao.append(avatar(), cabecalho, titulo, criatura, corpoDoCartao(c, mensagem.id));
+            cartao.append(avatar(), cabecalho, titulo, criatura, corpoDoCartao(c, (resultado, indice) => tornarTotalArrastavel(resultado, mensagem.id, indice)));
             return cartao;
         }
 

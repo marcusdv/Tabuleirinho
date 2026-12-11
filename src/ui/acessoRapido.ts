@@ -6,7 +6,7 @@
 //   - ARRASTAR um espaço até outro troca os dois de lugar (o número e a tecla vão junto com o lugar, não com a rolagem).
 // O botão da SETA, na ponta esquerda, OCULTA a barra (sobra só ele), como as gavetas da pilha; a escolha fica no navegador. Oculta, as teclas 1 a 9 continuam rolando.
 // Os espaços são FIXOS: tirar uma rolagem deixa o espaço vazio (as outras não mudam de número, e a tecla de cada uma continua a mesma).
-// A COR é uma das CORES_ACESSO_RAPIDO, todas com a mesma transparência (ALFA_COR_ACESSO_RAPIDO); o ÍCONE é um dos ícones dos PINGS, na cor do ping, no canto de cima à direita.
+// A COR é qualquer uma (as amostras da PALETA_DE_CORES ou o seletor livre, desde 10/12/2026), todas com a mesma transparência (ALFA_COR_ACESSO_RAPIDO); o ÍCONE é um dos ícones dos PINGS, na cor do ping, no canto de cima à direita.
 //
 // Cada item guarda ONDE a rolagem está (ficha, página, posição) e o NOME dela: ao rolar, o servidor confere o nome (e acha a rolagem pelo nome, se a ficha foi editada e
 // ela mudou de lugar). A barra fica no NAVEGADOR, uma por conta (`CHAVE_ACESSO_RAPIDO` + o usuário), e é conferida ao ler (o que vem do armazenamento não é confiável).
@@ -17,13 +17,13 @@ import {
     ALFA_COR_ACESSO_RAPIDO,
     CHAVE_ACESSO_RAPIDO,
     CHAVE_ACESSO_RAPIDO_OCULTO,
-    CORES_ACESSO_RAPIDO,
     DADOS_DAS_FORMAS_DE_PING,
     FORMAS_ESPECIAIS_DE_PING,
     MAX_ACESSO_RAPIDO,
     MAX_CARACTERES_NOME_ROLAGEM,
 } from "../config";
 import { abrirMenuDeRolagem } from "./menuRolagem";
+import { coresDoMenu } from "./seletorDeCor";
 import { guardarPreferencia, lerPreferencia } from "./preferencias";
 
 /** Um dos ícones dos pings (o nome da forma: "alvo", "perigo"...). */
@@ -36,7 +36,7 @@ export interface ItemDoAcessoRapido {
     indice: number;
     nome: string;
     token: number | null; // o token da ficha quando a rolagem foi adicionada (o ícone no chat e a imagem do espaço); o servidor só aceita se o token ainda tem essa ficha
-    cor?: number | null; // uma das CORES_ACESSO_RAPIDO (null/ausente = o cinza padrão)
+    cor?: number | null; // 0xRRGGBB, qualquer cor (null/ausente = o cinza padrão)
     icone?: IconeDoEspaco | null; // um dos ícones dos pings (null/ausente = sem ícone)
     cartao?: boolean; // é um CARTÃO da ficha, e não uma rolagem (08/12/2026): usar = mandar o cartão ao chat (achado pelo NOME na versão atual da ficha)
 }
@@ -99,7 +99,7 @@ function limparEspacos(bruto: unknown): Espaco[] {
             indice: i.indice,
             nome: i.nome,
             token: eInteiro(i.token) ? i.token : null,
-            cor: eInteiro(i.cor) && CORES_ACESSO_RAPIDO.includes(i.cor) ? i.cor : null,
+            cor: eInteiro(i.cor) && i.cor >= 0 && i.cor <= 0xffffff ? i.cor : null, // (qualquer cor desde 10/12/2026: a paleta ou o seletor livre)
             icone: eIcone(i.icone) ? i.icone : null,
             ...(i.cartao === true && { cartao: true }),
         };
@@ -210,20 +210,16 @@ export function criarAcessoRapido(opcoes: OpcoesAcessoRapido): AcessoRapido {
             }
             caixa.append(rotulo, linha);
         };
-        grupo<number>(
-            "Cor",
-            [null, ...CORES_ACESSO_RAPIDO],
-            item.cor ?? null,
-            (botao, cor) => {
-                if (cor === null) {
-                    botao.classList.add("sem");
-                    botao.title = "Sem cor";
-                } else {
-                    botao.style.setProperty("--amostra", corCss(cor, ALFA_COR_ACESSO_RAPIDO));
-                    botao.title = "Cor";
-                }
-            },
-            (cor) => personalizar(n, { cor }),
+        // A COR (10/12/2026, pedido do dono: "mais cores e paleta"): a paleta inteira + "sem cor" + "Outra cor" (o seletor livre, que vale a cada movimento: aqui é barato).
+        caixa.append(
+            ...coresDoMenu({
+                titulo: "Cor",
+                atual: item.cor ?? null,
+                dicaSem: "Sem cor",
+                pintarAmostra: (cor) => corCss(cor, ALFA_COR_ACESSO_RAPIDO),
+                aoVivo: true,
+                aoEscolher: (cor) => personalizar(n, { cor }),
+            }),
         );
         grupo<IconeDoEspaco>(
             "Ícone",

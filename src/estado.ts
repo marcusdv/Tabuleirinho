@@ -5,7 +5,7 @@
 // navegadores apenas desenharão o que vier daqui.
 // =====================================================================
 
-import { limparDadosDaArea, limparEmanacao, type DadosDaArea, type EmanacaoDoToken } from "./areas.ts";
+import { casasDaArea, chaveDaCasa, conjuntoDeCasas, limparDadosDaArea, limparEmanacao, type DadosDaArea, type EmanacaoDoToken } from "./areas.ts";
 import type { RegistroDeMapa } from "./protocolo.ts";
 import type { MascaraDeFog } from "./fog.ts";
 import type { Coluna, LuzDoMapa, Parede } from "./visao.ts";
@@ -207,7 +207,7 @@ export const estado = {
     fog: { ativo: false, mascara: null as MascaraDeFog | null },
     // A VISÃO NO ESCURO deste JOGADOR no mapa em que ele está (o servidor manda: src/visao.ts): o que ele vê agora (`mascara`, 1 = vê) e o que já viu (`explorado`). null = mestre,
     // modo local ou sem fog. A camada do fog (tabuleiro/fog.ts) usa as duas: limpo onde vê, véu transparente onde já viu, preto no resto.
-    visaoNoEscuro: null as { colunas: number; linhas: number; mascara: MascaraDeFog; explorado: MascaraDeFog; poligonos: number[][] } | null, // (`poligonos`, 08/12/2026: a borda RETA da luz, ver tabuleiro/fog.ts)
+    visaoNoEscuro: null as { colunas: number; linhas: number; mascara: MascaraDeFog; explorado: MascaraDeFog; poligonos: number[][]; escuro: number[] } | null, // (`escuro`, 10/12/2026: as posições, em `poligonos`, dos que são só visão no escuro: o mapa ali sai em TONS DE CINZA, ver tabuleiro/fog.ts) // (`poligonos`, 08/12/2026: a borda RETA da luz, ver tabuleiro/fog.ts)
     // Só do MESTRE (painel Visão, 07/12/2026): as PAREDES e a ÁREA VISÍVEL do mapa em que ele está (o servidor manda; o painel Visão desenha e edita). Os jogadores nunca as recebem.
     paredesDoMapa: { paredes: [] as Parede[], colunas: [] as Coluna[], area: null as MascaraDeFog | null },
     // Os FOCOS DE LUZ do mapa em que a pessoa está (07/12/2026): TODOS recebem (a luz se vê); quem criou um foco (ou o mestre) o arrasta e muda.
@@ -763,7 +763,7 @@ export function montarGrupo(nome: string, cor: number): Grupo | null {
 export interface Pasta {
     id: number;
     nome: string;
-    tipo: "tokens" | "fichas" | "notas"; // pastas de tokens, de fichas e de NOTAS (09/12/2026) são separadas
+    tipo: "tokens" | "fichas" | "notas" | "mapas"; // pastas de tokens, de fichas, de NOTAS (09/12/2026) e de MAPAS (11/12/2026; só o mestre) são separadas
     pai: number | null; // a pasta de cima (null = na raiz)
     nivel?: "dono" | "editor" | "leitor"; // SÓ do servidor, para um JOGADOR: o que ele pode fazer com esta pasta
 }
@@ -809,7 +809,7 @@ export const cabePastaDentro = (pai: number | null): boolean => nivelDaPasta(pai
 
 /** Monta uma pasta NOVA (sem guardar): confere o tipo, o nome e a pasta de cima (que precisa existir e ser do mesmo tipo). null se não dá. */
 export function montarPasta(tipo: unknown, nome: unknown, pai: unknown): Pasta | null {
-    if (tipo !== "tokens" && tipo !== "fichas" && tipo !== "notas") return null;
+    if (tipo !== "tokens" && tipo !== "fichas" && tipo !== "notas" && tipo !== "mapas") return null;
     if (estado.pastas.length >= MAX_PASTAS) return null;
     const idPai = typeof pai === "number" && Number.isSafeInteger(pai) ? pai : null;
     if (idPai !== null && !estado.pastas.some((p) => p.id === idPai && p.tipo === tipo)) return null;
@@ -832,7 +832,7 @@ export function pastaValida(bruto: unknown): Pasta | null {
     if (typeof bruto !== "object" || bruto === null || Array.isArray(bruto)) return null;
     const p = bruto as Record<string, unknown>;
     if (typeof p.id !== "number" || !Number.isSafeInteger(p.id) || p.id < 1) return null;
-    if (p.tipo !== "tokens" && p.tipo !== "fichas" && p.tipo !== "notas") return null;
+    if (p.tipo !== "tokens" && p.tipo !== "fichas" && p.tipo !== "notas" && p.tipo !== "mapas") return null;
     const pai = typeof p.pai === "number" && Number.isSafeInteger(p.pai) && p.pai >= 1 && p.pai !== p.id ? p.pai : null;
     return { id: p.id, nome: limparNomeDePasta(p.nome), tipo: p.tipo, pai };
 }
@@ -1668,6 +1668,22 @@ export function efeitoDaRolagem(idDaMensagem: number, indice?: number): EfeitoDe
     return doCartao ? (doCartao.efeito ?? null) : null;
 }
 
+/** O TIPO do dano ou da cura de uma rolagem do chat (`{dano:fogo}` = "fogo"; 11/12/2026): a animação no token. null = sem tipo (a animação comum). Como `efeitoDaRolagem`. */
+export function tipoDoEfeitoDaRolagem(idDaMensagem: number, indice?: number): string | null {
+    const m = estado.mensagens.find((x) => x.id === idDaMensagem);
+    if (m?.rolagemFicha) return m.rolagemFicha.tipoDoEfeito ?? null;
+    const doCartao = m?.cartaoFicha && indice !== undefined && Number.isSafeInteger(indice) && indice >= 0 ? m.cartaoFicha.pedacos.filter((p) => p.tipo !== "texto")[indice] : undefined;
+    return doCartao ? (doCartao.tipoDoEfeito ?? null) : null;
+}
+
+/**
+ * O TOKEN que fez a rolagem do chat (a ficha foi aberta por ele ao rolar; 11/12/2026): é quem faz a animação de LANÇAR o golpe ou a magia quando o número arrastado
+ * cai em OUTRO token. null = rolagem sem token (o "/r", uma ficha aberta pela aba Fichas).
+ */
+export function tokenQueRolou(idDaMensagem: number): number | null {
+    return estado.mensagens.find((x) => x.id === idDaMensagem)?.token ?? null;
+}
+
 /** O TOTAL de uma rolagem do chat (dados ou ficha), pelo id da mensagem (ou o valor de UM dado, com `dado`); null se a mensagem não existe ou não é uma rolagem. O servidor lê o número AQUI: o navegador nunca manda o número. */
 export function totalDaRolagem(idDaMensagem: number, indice?: number, dado?: number): number | null {
     const m = estado.mensagens.find((x) => x.id === idDaMensagem);
@@ -1706,12 +1722,6 @@ export function aplicarResultadoEmVarios(
 /** O aviso para quem arrastou, quando algum token selecionado não pôde receber o número: "Pulados (sem o status): Baú, Porta". */
 export const avisoDosPulados = (pulados: { token: Token }[]): string =>
     `Pulados (sem o status que recebe o número): ${pulados.map((p) => p.token.nome).join(", ")}`.slice(0, 200);
-
-/** A frase curta do chat depois de um número ARRASTADO (cabe nos 72 caracteres): "Orc: Dano 9 (HP 15→6)" ou, com a etiqueta {cura}, "Orc: Cura 7 (HP 6→13)". */
-export function frasePraChatDeDano(token: Token, r: Extract<ResultadoDeAcao, { ok: true }>): string {
-    const numeros = r.todosVeem ? ` (${r.nomeStatus} ${r.antes}→${r.depois})` : ""; // (status que nem todos veem: sem os números no chat)
-    return `${token.nome}: ${r.efeito === "aumentar" ? "Cura" : "Dano"} ${r.quantia}${numeros}`.slice(0, MAX_CARACTERES_MENSAGEM);
-}
 
 /**
  * QUAL status uma ação atinge NUM token. A ação aponta para um status (`acao.status`); se esse status vale para o token, é ele. Senão, vale o status do token que lê a MESMA VARIÁVEL
@@ -1962,6 +1972,19 @@ export function alternarCondicao(tokenId: number, condicaoId: string): Token | n
         token.condicoes.push(condicaoId); // não tinha: adiciona
     }
     return token;
+}
+
+/**
+ * Os tokens À VISTA no mapa atual que estão DENTRO desta área de efeito: basta UMA das casas do token (um token grande ocupa `size` × `size` casas) estar pintada.
+ * Usado ao soltar um dano ou uma cura do chat numa área (11/12/2026): o número vale para todos eles.
+ */
+export function tokensNaArea(area: DadosDaArea): Token[] {
+    const casas = conjuntoDeCasas(casasDaArea(area));
+    return estado.tokens.filter((t) => {
+        if (!naCenaAtual(t)) return false;
+        for (let dc = 0; dc < t.size; dc++) for (let dr = 0; dr < t.size; dr++) if (casas.has(chaveDaCasa(t.col + dc, t.row + dr))) return true;
+        return false;
+    });
 }
 
 /** Este token está À VISTA no mapa atual? (Os da bolsa nunca; uma peça só no mapa em que foi colocada: ao trocar de mapa, as dos outros ficam guardadas, intactas, até voltarem.) */

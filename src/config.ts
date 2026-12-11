@@ -34,11 +34,147 @@ export const CHAVE_AREA_FORMA = "tabuleirinho.area.forma"; // a forma de área e
 export const CHAVE_AREA_TAMANHO = "tabuleirinho.area.casas."; // + a forma (ex.: "...casas.cone"): o tamanho, em casas, que a pessoa escolheu por último para cada forma
 /** SELEÇÃO de tokens no tabuleiro: a cor e a espessura do anel dos selecionados e as cores do retângulo de seleção (Ctrl + arrastar). */
 /** ANIMAÇÕES de vida no token: a piscada vermelha do DANO e a piscada verde da CURA (com barrinhas que sobem). Durações em ms. */
-export const MS_ANIMACAO_DANO = 380;
+export const MS_ANIMACAO_DANO = 460; // (era 380; 11/12/2026: com o CORTE e a VIBRAÇÃO, um pouco mais longa)
 export const MS_ANIMACAO_CURA = 950;
 export const COR_DANO = 0xff2d2d;
 export const PROFUNDIDADE_BORDA_DANO = 0.4; // quanto do raio, de fora para dentro, o vermelho do dano alcança (0 a 1)
 export const ANEIS_DA_BORDA_DANO = 10; // em quantos anéis finos o vermelho é desenhado (mais anéis = degradê mais suave)
+// O CORTE e a VIBRAÇÃO do dano (11/12/2026, pedido do dono: "além do piscar vermelho, um slash e uma vibração leve no token").
+export const COMPRIMENTO_CORTE_DANO = 2.1; // o comprimento do corte, em raios do token (atravessa o token em diagonal)
+export const LARGURA_CORTE_DANO = 0.12; // a espessura do meio do corte, em raios (as pontas afinam até zero)
+export const FRACAO_CORTE_DANO = 0.3; // em que parte da animação o corte termina de "passar" (depois só some)
+export const AMPLITUDE_VIBRACAO_DANO = 0.07; // quanto o token treme para os lados, em raios (leve)
+export const VIBRACOES_DANO = 3; // quantas idas e voltas o tremor dá (diminuindo até parar)
+/**
+ * TIPOS DE DANO E DE CURA (11/12/2026, pedido do dono): escritos na etiqueta da rolagem, depois de dois-pontos: `[2d6 + 3]{dano:fogo}`, `[1d8]{cura:luz}` (sem diferenciar
+ * maiúsculas nem acentos: "psíquico" = "psiquico"). Cada tipo tem uma ANIMAÇÃO própria no token (tabuleiro/animacoesDeVida.ts); `{dano}` e `{cura}` sozinhos continuam
+ * valendo (a animação comum). O clique direito numa rolagem da ficha escolhe o tipo. A LISTA VAI CRESCER (pedido do dono: anotado no TODO). `id` = o que o jogo guarda
+ * (sem acento); `nome` = o que aparece; `cor` = a cor principal da animação.
+ */
+// Os GRUPOS dos tipos (11/12/2026, pedido do dono): separam as tags na página Tags das instruções, nesta ordem. Cada tipo diz o seu em `grupo` (tem de ser um destes).
+export const GRUPOS_DE_DANO: readonly string[] = ["Físico: cortante", "Físico: perfurante", "Físico: impacto", "Elemental", "Natureza e veneno", "Mágico", "Sagrado", "Sombrio"];
+export const GRUPOS_DE_CURA: readonly string[] = ["Luz e céu", "Fé e espírito", "Natureza e elementos", "Mágica", "Cuidados", "Sombria"];
+export const TIPOS_DE_DANO: readonly { id: string; nome: string; grupo: string; cor: number; dica: string }[] = [
+    // Físico: cortante
+    { id: "corte-vertical", nome: "Corte vertical", grupo: "Físico: cortante", cor: 0xff3b3b, dica: "Um corte de cima a baixo, com a piscada vermelha e o tremor" },
+    { id: "corte-horizontal", nome: "Corte horizontal", grupo: "Físico: cortante", cor: 0xff3b3b, dica: "Um corte de lado a lado, com a piscada vermelha e o tremor" },
+    { id: "corte-diagonal", nome: "Corte diagonal", grupo: "Físico: cortante", cor: 0xff3b3b, dica: "Um corte na diagonal, do alto à direita para baixo à esquerda" },
+    { id: "corte-duplo", nome: "Corte duplo", grupo: "Físico: cortante", cor: 0xff3b3b, dica: "Dois cortes em X, com a piscada vermelha e o tremor" },
+    { id: "corte-aleatorio", nome: "Corte aleatório", grupo: "Físico: cortante", cor: 0xff3b3b, dica: "Sorteia um dos cortes (vertical, horizontal, diagonal ou duplo) a cada golpe" },
+    { id: "garras", nome: "Garras", grupo: "Físico: cortante", cor: 0xd01818, dica: "Três garras rasgam o token na diagonal, uma depois da outra" },
+    { id: "sangramento", nome: "Sangramento", grupo: "Físico: cortante", cor: 0xc4101c, dica: "Três feridas abrem no token e jorram sangue a cada pulso; o sangue escorre e forma uma poça embaixo" },
+    // Físico: perfurante
+    { id: "lanca", nome: "Lança", grupo: "Físico: perfurante", cor: 0xff3b3b, dica: "Uma lança estoca o token de lado, rápido, e volta" },
+    { id: "estocada", nome: "Estocada", grupo: "Físico: perfurante", cor: 0xff3b3b, dica: "Uma espada estoca o token em linha reta, com um rastro branco" },
+    { id: "facada-nas-costas", nome: "Facada nas costas", grupo: "Físico: perfurante", cor: 0xb0001a, dica: "Uma fumaça escura surge atrás do token e uma adaga crava pelas costas; o token dá um tranco para a frente" },
+    { id: "mordida", nome: "Mordida", grupo: "Físico: perfurante", cor: 0xd62020, dica: "Duas fileiras de dentes fecham no token e deixam a marca" },
+    { id: "flecha", nome: "Flecha", grupo: "Físico: perfurante", cor: 0xff3b3b, dica: "Uma flecha voa até o token e crava; o token treme" },
+    { id: "virote", nome: "Virote", grupo: "Físico: perfurante", cor: 0xff3b3b, dica: "Um virote de besta, curto e pesado, crava de lado e o token dá um tranco" },
+    { id: "bala", nome: "Bala", grupo: "Físico: perfurante", cor: 0xffd27a, dica: "Um clarão de disparo e um risco rápido; faíscas no impacto" },
+    { id: "zarabatana", nome: "Zarabatana", grupo: "Físico: perfurante", cor: 0x7fbf3f, dica: "Um dardo fino crava no token, rápido, e o veneno dele pulsa em verde" },
+    // Físico: impacto
+    { id: "soco", nome: "Soco", grupo: "Físico: impacto", cor: 0xff3b3b, dica: "Um cruzado: um arco curto vem do lado de quem lançou, curva até o meio do token e uma estrela de impacto estoura; o token gira" },
+    { id: "chute", nome: "Chute", grupo: "Físico: impacto", cor: 0xff3b3b, dica: "Um arco varre o token de baixo para cima e uma estrela de impacto estoura na ponta; o token gira e treme" },
+    { id: "concussao", nome: "Concussão", grupo: "Físico: impacto", cor: 0xff5a3b, dica: "Uma onda de impacto, o token balança amassando e estrelas giram em cima dele" },
+    { id: "esmagamento", nome: "Esmagamento", grupo: "Físico: impacto", cor: 0xff4a3b, dica: "O token é achatado contra o chão, levanta poeira e volta pulando" },
+    { id: "pedra", nome: "Pedra", grupo: "Físico: impacto", cor: 0x9a8f80, dica: "Uma pedra cai em arco sobre o token e se quebra em pedaços; o token achata" },
+    { id: "atropelamento", nome: "Atropelamento", grupo: "Físico: impacto", cor: 0xc08a50, dica: "Uma roda de carroça passa por cima do token, que fica achatado, com a marca da roda e poeira" },
+    // Elemental
+    { id: "fogo", nome: "Fogo", grupo: "Elemental", cor: 0xff7a1a, dica: "Um clarão e chamas grandes acendem em volta e por cima do token, com brasas; ele termina chamuscado" },
+    { id: "magma", nome: "Magma", grupo: "Elemental", cor: 0xff5a1a, dica: "O chão racha em brasa, gotas de lava saltam, a lava sobe pelo token e esfria numa crosta rachada" },
+    { id: "vapor", nome: "Vapor", grupo: "Elemental", cor: 0xe8eef2, dica: "Nuvens de vapor quente sobem em volta e o token fica avermelhado de escaldado" },
+    { id: "explosivo", nome: "Explosivo", grupo: "Elemental", cor: 0xff8a1a, dica: "Um clarão, uma bola de fogo que cresce, a onda de choque, estilhaços e fumaça" },
+    { id: "frio", nome: "Frio", grupo: "Elemental", cor: 0x8fdcff, dica: "Cristais de gelo crescem da borda para dentro e o token esfria" },
+    { id: "gelo", nome: "Gelo", grupo: "Elemental", cor: 0xbfeaff, dica: "A geada cobre o token, um bloco de gelo o congela, racha e se estilhaça" },
+    { id: "agua", nome: "Água", grupo: "Elemental", cor: 0x3a9bff, dica: "Um jato grosso de água bate no token com espuma e muitas gotas; o token é empurrado e pinga" },
+    { id: "vento", nome: "Vento", grupo: "Elemental", cor: 0xd8e4ea, dica: "Rajadas de vento varrem o token de lado e ele se inclina" },
+    { id: "eletrico", nome: "Elétrico", grupo: "Elemental", cor: 0x7fe0ff, dica: "Arcos elétricos estalam em volta do token, que pisca e treme (não vem de cima, como o trovejante)" },
+    { id: "trovejante", nome: "Trovejante", grupo: "Elemental", cor: 0x9fd3ff, dica: "Um raio cai, ondas de choque se espalham e o token treme forte" },
+    { id: "acido", nome: "Ácido", grupo: "Elemental", cor: 0xb5e61d, dica: "Gotas de ácido caem e escorrem pelo token, que fica esverdeado" },
+    { id: "pedra-elemental", nome: "Pedra elemental", grupo: "Elemental", cor: 0xa8865a, dica: "Pedras giram em volta do token e se fecham sobre ele numa casca, que racha e cai em pedaços" },
+    { id: "sismico", nome: "Sísmico", grupo: "Elemental", cor: 0xc89a5a, dica: "Uma rachadura corre pelo chão desde quem lançou, o chão estoura embaixo do token e o joga para cima" },
+    // Natureza e veneno
+    { id: "raizes", nome: "Raízes", grupo: "Natureza e veneno", cor: 0xa07040, dica: "Raízes saem da terra, sobem pelos lados do token até a metade e apertam" },
+    { id: "primal", nome: "Primal", grupo: "Natureza e veneno", cor: 0xc08a3a, dica: "Um círculo de runas acende, espinhos de pedra brotam em volta e três garras verdes rasgam o token" },
+    { id: "venenoso", nome: "Venenoso", grupo: "Natureza e veneno", cor: 0x7fd13f, dica: "O token pulsa em verde, balança enjoado e solta bolhas" },
+    { id: "doenca", nome: "Doença", grupo: "Natureza e veneno", cor: 0xa8c03a, dica: "Manchas e bolhas doentias aparecem no token, que fica esverdeado e enjoado; vapores sobem" },
+    { id: "putrefacao", nome: "Putrefação", grupo: "Natureza e veneno", cor: 0x8a9a3a, dica: "Manchas de mofo se espalham pelo token, que murcha e escorre; moscas voam em volta" },
+    // Mágico
+    { id: "arcano", nome: "Arcano", grupo: "Mágico", cor: 0xb46bff, dica: "Um círculo mágico gira, faíscas se juntam no token e estouram" },
+    { id: "forca", nome: "Força", grupo: "Mágico", cor: 0xc9b8ff, dica: "Ondas de energia invisível empurram o token para trás" },
+    { id: "psiquico", nome: "Psíquico", grupo: "Mágico", cor: 0xc05cff, dica: "Ondas roxas saem do centro do token, que treme de leve" },
+    { id: "musica", nome: "Música", grupo: "Mágico", cor: 0xff6bd5, dica: "Uma pauta torta aperta o token; a cada batida uma onda de som se fecha nele e notas são disparadas contra ele" },
+    { id: "cosmico", nome: "Cósmico", grupo: "Mágico", cor: 0x6b5cff, dica: "Um céu estrelado gira sobre o token e implode num clarão" },
+    { id: "temporal", nome: "Temporal", grupo: "Mágico", cor: 0xe0c070, dica: "Um relógio aparece, os ponteiros disparam e o token engasga aos solavancos" },
+    { id: "caos", nome: "Caos", grupo: "Mágico", cor: 0xff3bd0, dica: "O raio do caos: um raio de cores trocando bate no token, pedaços de vários elementos giram num redemoinho e o raio salta para fora" },
+    { id: "vacuo", nome: "Vácuo", grupo: "Mágico", cor: 0x9fa8ff, dica: "Um ponto escuro no meio do token suga tudo para dentro: o token se contrai e volta num estalo" },
+    { id: "desintegracao", nome: "Desintegração", grupo: "Mágico", cor: 0x6bff5a, dica: "Um raio verde atravessa o token; pedacinhos quadrados se soltam dele e somem no ar" },
+    { id: "beijo", nome: "Beijo", grupo: "Mágico", cor: 0xff4f8a, dica: "Uns lábios estalam um beijo no token, deixando a marca de batom; um coração aparece e parte ao meio" },
+    // Sagrado
+    { id: "radiante", nome: "Radiante", grupo: "Sagrado", cor: 0xffe680, dica: "Um pilar de luz cai sobre o token, com um clarão e faíscas" },
+    { id: "divino", nome: "Divino", grupo: "Sagrado", cor: 0xffd34a, dica: "Uma espada de luz dourada desce do alto e crava no token; raios dourados" },
+    { id: "espiritual", nome: "Espiritual", grupo: "Sagrado", cor: 0xa8e8ff, dica: "Uma alma vem de quem lançou, entra no token, que estremece gelado, e sai do outro lado puxando-o" },
+    // Sombrio
+    { id: "necrotico", nome: "Necrótico", grupo: "Sombrio", cor: 0x4f7a3a, dica: "O token escurece e murcha; fiapos de vida saem dele" },
+    { id: "necromantico", nome: "Necromântico", grupo: "Sombrio", cor: 0x8cff5a, dica: "Mãos de esqueleto saem do chão, agarram o token e o puxam para baixo; a vida dele afunda na terra em chamas verdes" },
+    { id: "dreno-de-vida", nome: "Dreno de vida", grupo: "Sombrio", cor: 0xff4f7a, dica: "Fios de vida são puxados para fora do token, que escurece e encolhe" },
+    { id: "maldicao", nome: "Maldição", grupo: "Sombrio", cor: 0x9b4dff, dica: "Um círculo de runas no chão, tentáculos de sombra e correntes prendem o token; a marca do olho é gravada nele e pinga escuridão" },
+    { id: "demoniaco", nome: "Demoníaco", grupo: "Sombrio", cor: 0xd01818, dica: "Um selo vermelho acende embaixo do token e fumaça escura explode dele" },
+    { id: "escuridao", nome: "Escuridão", grupo: "Sombrio", cor: 0x2a0a3d, dica: "Sombras se estendem até o token, a escuridão o engole por inteiro e se desfaz em fumaça negra" },
+    { id: "infernal", nome: "Infernal", grupo: "Sombrio", cor: 0xff4a1a, dica: "O chão se abre num círculo de brasa e uma coluna de fogo do inferno engole o token, com fumaça preta" },
+    { id: "sombras", nome: "Sombras", grupo: "Sombrio", cor: 0x8a5ad0, dica: "A sombra do token se levanta do chão atrás dele, de olhos acesos, e o rasga com garras escuras" },
+];
+export const TIPOS_DE_CURA: readonly { id: string; nome: string; grupo: string; cor: number; dica: string }[] = [
+    // Luz e céu
+    { id: "luz", nome: "Luz", grupo: "Luz e céu", cor: 0xffe066, dica: "Um halo dourado, raios girando e brilhos piscando em volta do token" },
+    { id: "solar", nome: "Solar", grupo: "Luz e céu", cor: 0xffc23a, dica: "Um sol aparece acima do token e seus raios descem sobre ele" },
+    { id: "lunar", nome: "Lunar", grupo: "Luz e céu", cor: 0xc8d8ff, dica: "Uma lua crescente surge acima do token e uma luz prateada desce sobre ele" },
+    { id: "estelar", nome: "Estelar", grupo: "Luz e céu", cor: 0xfff2a8, dica: "Um céu escuro se abre, uma constelação se desenha e as estrelas mergulham no token, que vira uma estrela" },
+    { id: "cosmica", nome: "Cósmica", grupo: "Luz e céu", cor: 0x9b7bff, dica: "Uma galáxia de nebulosas e estrelas gira em volta do token, é sugada por ele e acende numa estrela de quatro pontas" },
+    // Fé e espírito
+    { id: "religiosa", nome: "Religiosa", grupo: "Fé e espírito", cor: 0xffd27a, dica: "Mãos em oração aparecem sobre o token e derramam luz nele" },
+    { id: "espiritual", nome: "Espiritual", grupo: "Fé e espírito", cor: 0xbfe8ff, dica: "Uma coluna de luz desce, espíritos brilhantes giram em espiral com rastro e mergulham no token, que flutua" },
+    { id: "chakra", nome: "Chakra", grupo: "Fé e espírito", cor: 0xb06bff, dica: "Os sete chakras acendem de baixo para cima e uma auréola se abre" },
+    // Natureza e elementos
+    { id: "planta", nome: "Planta", grupo: "Natureza e elementos", cor: 0x5fd35f, dica: "Trepadeiras sobem pelos lados do token com folhas brotando, e um brilho verde cobre o token" },
+    { id: "flores", nome: "Flores", grupo: "Natureza e elementos", cor: 0xff8fc8, dica: "Flores desabrocham em volta do token e soltam pétalas" },
+    { id: "terra", nome: "Terra", grupo: "Natureza e elementos", cor: 0xb08850, dica: "O chão racha e um monte de terra ergue o token; cristais brotam em volta e viram luz que entra nele" },
+    { id: "primal", nome: "Primal", grupo: "Natureza e elementos", cor: 0xe0a030, dica: "Um anel âmbar no chão, chamas verdes sobem e o token cresce de força" },
+    { id: "agua", nome: "Água", grupo: "Natureza e elementos", cor: 0x5ab8ff, dica: "Duas correntes de água giram em volta do token, cada vez mais rápido, e entram nele" },
+    { id: "fogo", nome: "Fogo", grupo: "Natureza e elementos", cor: 0xffa03a, dica: "Chamas mornas e douradas sobem pelo token, com brasas e um calor que acolhe" },
+    { id: "folego", nome: "Fôlego", grupo: "Natureza e elementos", cor: 0xc8f4ff, dica: "Uma mão passa pela testa do token e volta, as gotas de suor voam e uma brisa passa; o token respira fundo" },
+    // Mágica
+    { id: "energia", nome: "Energia", grupo: "Mágica", cor: 0x5fe8ff, dica: "Orbes de energia giram em espiral e entram no token" },
+    { id: "arcana", nome: "Arcana", grupo: "Mágica", cor: 0xb46bff, dica: "Um círculo arcano gira sob o token e estrelinhas violetas entram nele" },
+    { id: "glifo", nome: "Glifo", grupo: "Mágica", cor: 0x5fe8e0, dica: "Um glifo brilhante se desenha sobre o token, pulsa e se desfaz em faíscas" },
+    { id: "alquimia", nome: "Alquimia", grupo: "Mágica", cor: 0xe8c24a, dica: "Um círculo de transmutação dourado se desenha e brilha" },
+    { id: "temporal", nome: "Temporal", grupo: "Mágica", cor: 0xe0c070, dica: "Um relógio volta no tempo: os ponteiros giram ao contrário e a areia sobe de volta para o token" },
+    { id: "musica", nome: "Música", grupo: "Mágica", cor: 0x6be0d5, dica: "Uma pauta gira em volta do token com notas; a cada batida uma onda de som se abre e o token pula" },
+    // Cuidados
+    { id: "medicina", nome: "Medicina", grupo: "Cuidados", cor: 0x5fd38f, dica: "Uma atadura envolve o token e cruzes verdes sobem (quem lança puxa de si um esparadrapo e um serrote)" },
+    { id: "pocao", nome: "Poção", grupo: "Cuidados", cor: 0xff3b5c, dica: "O token bebe a poção: o frasco inclina na boca, o líquido baixa a cada gole e o token brilha" },
+    { id: "culinaria", nome: "Culinária", grupo: "Cuidados", cor: 0xf0b060, dica: "Uma tigela fumegante aparece acima do token; ele dá uma mordida e se anima" },
+    { id: "descanso", nome: "Descanso", grupo: "Cuidados", cor: 0x9ab8ff, dica: "Letras Z sobem devagar e o token respira fundo, tranquilo" },
+    { id: "energia-vital", nome: "Energia vital", grupo: "Cuidados", cor: 0xff4f7a, dica: "Um coração bate duas vezes sobre o token, com a linha do batimento" },
+    { id: "beijo", nome: "Beijo", grupo: "Cuidados", cor: 0xff7ab0, dica: "Um beijo estala no token, deixando a marca de batom; corações sobem e ele brilha rosado" },
+    // Sombria
+    { id: "demoniaco", nome: "Demoníaco", grupo: "Sombria", cor: 0xc4142c, dica: "Fumaça vermelho-escura entra girando no token, com um selo vermelho embaixo" },
+    { id: "necromantica", nome: "Necromântica", grupo: "Sombria", cor: 0xb8f03a, dica: "Fumaça escura e chamas verde-limão sobem; um crânio com chifres e olhos acesos solta energia verde que entra no token" },
+    { id: "sanguinea", nome: "Sanguínea", grupo: "Sombria", cor: 0xd01830, dica: "Um círculo de sangue gira no chão, fitas de sangue sobem em espiral até o token e ele pulsa como um coração" },
+    { id: "infernal", nome: "Infernal", grupo: "Sombria", cor: 0xff5a1a, dica: "Chamas do inferno envolvem o token sem queimar; ele renasce em brasas, que sobem, e brilha alaranjado" },
+];
+// A ANIMAÇÃO DE QUEM LANÇA (11/12/2026, pedido do dono): quando o número arrastado sai da rolagem de um token e cai em OUTRO, o token que rolou faz o GESTO do tipo
+// (tabuleiro/animacoesDeLancamento.ts: cada tipo tem o seu). A duração de cada gesto é um múltiplo desta.
+export const MS_ANIMACAO_LANCAMENTO = 560;
+/** Os cortes que o "corte-aleatorio" sorteia (um a cada golpe; quem lança e o alvo usam o MESMO): ver `sortearTipo` em tabuleiro/animacoesBase.ts. */
+export const CORTES_DO_ALEATORIO: readonly string[] = ["corte-vertical", "corte-horizontal", "corte-diagonal", "corte-duplo"];
+export const MS_ANTECEDENCIA_LANCAMENTO = 200; // o gesto de quem lança começa ANTES do dano/cura no alvo (4ª rodada, 11/12/2026, pedido do dono: "para indicar que ele fez antes")
+export const AVANCO_GOLPE_LANCAMENTO = 0.35; // quanto o token avança até o alvo no golpe, em raios
+export const COICE_DISPARO_LANCAMENTO = 0.15; // quanto o token recua no disparo, em raios
+export const MS_ANIMACAO_DANO_LONGA = 760; // a duração das animações de dano com mais coisa acontecendo (flecha, psíquico, fogo, gelo, raízes, escuridão)
+export const MS_ANIMACAO_CURA_TIPO = 1100; // a duração das animações dos tipos de cura
+export const MS_EXTRA_ANIMACAO_VIDA = 0; // somado à duração de TODAS as animações de dano e cura (o dono pediu +500 ms e depois "diminua em meio segundo", 11/12/2026: voltou a 0; é só mudar aqui)
+export const MS_ANIMACAO_CURA_LONGA = 1500; // a duração da cura religiosa (as mãos aparecem, derramam a luz e somem)
 export const COR_CURA = 0x3ddc84;
 export const BARRAS_DA_CURA = 7;
 
@@ -51,6 +187,8 @@ export const CHAVE_PASTAS_TOKENS = "tabuleirinho.bolsa.pastas.tokens"; // "0" = 
 export const CHAVE_PASTAS_FICHAS = "tabuleirinho.bolsa.pastas.fichas"; // idem na aba Fichas
 export const CHAVE_PASTAS_NOTAS = "tabuleirinho.bolsa.pastas.notas"; // idem na aba Notas (09/12/2026)
 export const CHAVE_ORDEM_NOTAS = "tabuleirinho.bolsa.ordem.notas"; // a ORDEM da lista de notas (3ª rodada de 09/12/2026)
+export const CHAVE_PASTAS_MAPAS = "tabuleirinho.bolsa.pastas.mapas"; // "0" = a aba Mapas mostra os mapas SEM pastas (11/12/2026); o padrão é com pastas
+export const CHAVE_ORDEM_MAPAS = "tabuleirinho.bolsa.ordem.mapas"; // a ORDEM da lista de mapas (11/12/2026)
 export const CHAVE_ORDEM_TOKENS = "tabuleirinho.bolsa.ordem.tokens"; // a ordem escolhida na aba Tokens (ver ORDENS em ui/bolsa.ts)
 export const CHAVE_ORDEM_FICHAS = "tabuleirinho.bolsa.ordem.fichas"; // idem na aba Fichas
 export const CHAVE_STATUS_AJUDA = "tabuleirinho.status.ajuda.v2"; // "1" = a pessoa deixou à MOSTRA as instruções dos status (o "?"); sem escolha guardada: OCULTAS (pedido do dono; a chave é nova de propósito: a escolha antiga, de quando o padrão era à mostra, não vale mais)
@@ -107,10 +245,19 @@ export const VARIAVEL_VISAO_NOTURNA = "VISAO_NOTURNA";
 export const MAX_VISAO_NOTURNA_METROS = 120; // (um valor maior na ficha vale este; protege a conta do servidor)
 // O ESCURO para o jogador (o fog): onde nunca viu, preto (opaco); onde JÁ VIU (explorado) mas não vê agora, um véu escuro TRANSPARENTE: ele conhece o terreno, mas não vê quem está lá.
 export const ALFA_ESCURO_EXPLORADO = 0.72; // (08/12/2026, pedido do dono: um pouco mais escuro; antes 0,6)
+// (Os TONS DE CINZA da visão no escuro, de 10/12/2026, foram TIRADOS em 11/12/2026 a pedido do dono: o mapa ficava "sépia". A visão no escuro mostra as cores.)
+// O CONTORNO DA VISÃO para o MESTRE (10/12/2026, pedido do dono; tabuleiro/contornoDaVisao.ts): ao selecionar tokens que enxergam no escuro ou têm luz, o mestre vê
+// sobre o mapa até onde cada um enxerga (cortado pelas paredes, colunas e área), sem deixar de ver tudo. A LUZ usa COR_LUZ; a VISÃO NO ESCURO, esta cor.
+export const COR_CONTORNO_VISAO_ESCURO = 0xa9b8d6; // (cinza azulado: a visão sem cores)
+// (11/12/2026, pedido do dono: "a cor e a borda estão muito fortes; só uma borda muito fina e quase transparente": sem preenchimento, sem a borda suave, uma linha de 1 px.)
+// (2ª rodada, 11/12/2026, pedido do dono: "a borda um pouco mais forte e um pouco de cor na área de visão".)
+export const ALFA_CONTORNO_VISAO = 0.55; // a opacidade da linha do contorno (antes de 11/12: 0,9 com uma borda suave de 4 px; na 1ª rodada de 11/12: 0,3)
+export const LARGURA_CONTORNO_VISAO = 1.5; // (em pixels da tela, em qualquer zoom; 1ª rodada: 1)
+export const ALFA_DENTRO_DO_CONTORNO = 0.05; // o preenchimento leve da área vista (antes de 11/12: 0,07; na 1ª rodada: nenhum)
+export const MAX_TOKENS_COM_CONTORNO = 6; // com mais tokens selecionados que isto, só os primeiros ganham contorno (cada um custa uma conta de visão)
 // SOMBRAS LISAS (08/12/2026, pedido do dono): o escuro do fog e da visão é desenhado AMPLIADO (até esta escala) e com a borda alisada (tabuleiro/suavizarFog.ts).
 // Um mapa enorme, cuja imagem ampliada passaria de MAX_PIXELS_SOMBRA_LISA, fica com o desenho antigo (rápido, mas "quadrado").
 export const ESCALA_SOMBRA_LISA = 4;
-export const MARGEM_DA_BORDA_DA_LUZ = 0.1; // (em casas) quanto o polígono de visão é alargado no desenho (cobre a ondulação do "já explorado" na beira da luz)
 export const MAX_PIXELS_SOMBRA_LISA = 3_000_000; // (~10 ms num mapa de 25 × 25 casas, ~25 ms num de 50 × 50 com 4 vezes; um de 100 × 100 é ampliado só 2 vezes)
 // O FOG PARA O MESTRE (filtros do mestre, 07/12/2026): ele vê tudo, com o fog translúcido, em CAMADAS. Quanto menor, mais claro:
 // (Pedido do dono, 07/12/2026: primeiro os tons estavam próximos demais e foram afastados (0,78 / 0,42 / 0,08); depois o fog ficou escuro demais e voltou ao 0,55 de antes,
@@ -118,6 +265,10 @@ export const MAX_PIXELS_SOMBRA_LISA = 3_000_000; // (~10 ms num mapa de 25 × 25
 export const ALFA_FOG_MESTRE = 0.55; // onde nenhum jogador esteve (o fog de sempre do mestre)
 export const ALFA_FOG_MESTRE_EXPLORADO = 0.27; // onde algum jogador JÁ ESTEVE (explorado), mas ninguém vê agora
 export const ALFA_FOG_MESTRE_VISTO = 0.04; // o que algum jogador VÊ AGORA (com os tokens dele que enxergam no escuro): quase limpo
+// A LUZ PARA O MESTRE (11/12/2026, pedido do dono: "o mestre também vê a luz dinâmica iluminando", para saber até onde monstros, jogadores e itens enxergam):
+// onde há LUZ (a luz de QUALQUER token do mapa, monstro ou jogador, e os focos de luz), o fog do mestre fica com esta opacidade (tabuleiro/luzesDoMestre.ts e fog.ts).
+export const ALFA_FOG_MESTRE_LUZ = 0; // (0 = limpo, como o jogador vê a área iluminada)
+export const MS_ENTRE_LUZES_DO_MESTRE = 100; // no mínimo este tempo entre duas contas das luzes do mestre (arrastar um token com luz refaz a conta, mas não a cada quadro)
 // PAREDES E ÁREA VISÍVEL (sistema de visão, etapas 3 e 4, 07/12/2026): o mestre desenha paredes e pinta a área visível no painel "Visão". Limites (o servidor confere):
 export const MAX_PAREDES_POR_MAPA = 3000;
 export const MAX_COLUNAS_POR_MAPA = 1000; // as COLUNAS (pilares que bloqueiam a visão)
@@ -169,6 +320,9 @@ export const GRUDE_DA_PAREDE = 0.25; // (07/12/2026: nas pontas, no meio E entre
 export const COR_PAREDE = 0xa8a49b; // o miolo: COR DE CIMENTO (08/12/2026, pedido do dono; era cinza de pedra 0x8e8e98). Vale para paredes e colunas
 export const COR_CONTORNO_PAREDE = 0x1c1c22; // o contorno escuro em volta
 export const ALFA_COLUNA = 0.9; // a opacidade do preenchimento da coluna
+// PAREDES LISAS (10/12/2026, pedido do dono: "as paredes não são smooth"; tabuleiro/paredes.ts e tabuleiro/curvaDeParede.ts):
+export const ALFA_BORDA_SUAVE_PAREDE = 0.35; // a BORDA SUAVE: em volta de cada traço, nó e coluna, um traço 1 pixel de tela mais largo com esta opacidade (alisa a escadinha mesmo sem o antialias da placa de vídeo)
+export const CURVA_SEM_NO = (35 * Math.PI) / 180; // onde DUAS paredes se encontram virando menos que isto (35°), não se desenha o nó (o meio de uma curva suave); cantos mais fechados continuam com nó
 // PORTAS e JANELAS (08/12/2026): a porta é um traço cinza CLARO (aberta: bem transparente); a janela, azul de vidro e mais fina. As duas com o contorno escuro.
 export const COR_PORTA = 0x8b5a2b; // MARROM, de madeira (08/12/2026, pedido do dono; era cinza claro)
 export const ALFA_PORTA_ABERTA = 0.35;
@@ -343,6 +497,14 @@ export const COR_GRUPO_JOGADOR = 0x3498db; // azul
 export const CORES_STATUS = [0x4cd17a, 0x4f8cff, 0xff9f43, 0xb05ce8, 0xf5b83d, 0xe5484d];
 /** A barra no tabuleiro: altura e vão entre uma barra e a próxima (em pixels do mundo, antes do zoom). */
 export const ALTURA_BARRA_STATUS = 8; // barras FINAS (já foram 14 e 10; pedido do dono): o número "100/100" ainda cabe DENTRO dela, com a letra pequena
+// A BARRA QUE REAGE (11/12/2026, pedido do dono: "que nem temos em video game"): quando o valor de um status muda, a barra RESPONDE primeiro (a parte que mudou PISCA UMA VEZ:
+// começa branca e vira vermelha no dano, verde na cura) e DEPOIS anima o efeito (a parte vermelha encolhe até o valor novo; o preenchimento cresce até a verde). Ver `tokens.ts`.
+// (2ª versão, mesmo dia: "uma piscada só" e "mais instantânea"; eram 380 ms parada + 520 ms andando, com a cura pulsando.)
+export const MS_BARRA_RESPOSTA = 150; // quanto tempo a parte destacada fica parada antes de a barra andar
+export const MS_BARRA_EFEITO = 250; // quanto tempo a barra leva para chegar ao valor novo
+export const MS_BARRA_CLARAO = 150; // a parte que mudou começa BRANCA e chega à cor (vermelha ou verde) neste tempo: a piscada
+export const COR_BARRA_DANO = 0xff4a3d; // a parte da barra que o dano tirou, antes de sumir
+export const COR_BARRA_CURA = 0xa8ff9a; // a parte da barra que a cura vai encher, antes de o preenchimento chegar
 export const TAMANHO_NUMERO_BARRA = 13; // tamanho da letra do número e do nome da barra (era 16; o texto é feito com o dobro e reduzido à metade, então fica nítido)
 export const VAO_BARRA_TOKEN = 1; // px entre a BORDA do círculo do token e a primeira barra (a barra encosta no círculo, não no bloco)
 export const VAO_BARRA_STATUS = 2;
@@ -442,13 +604,23 @@ export const DIAMETRO_RECORTE = 280; // diâmetro (px) do círculo de recorte de
 export const ZOOM_MIN_RECORTE = 1; // (era 0.2: afastar deixava a imagem MENOR que o círculo, com uma moldura da cor do token; agora a imagem sempre PREENCHE o token até a borda, pedido do dono, 17/11/2026)
 export const ZOOM_MAX_RECORTE = 6;
 
-// --- Bolsa expandida: criação de tokens ---
-// Paleta de cores do token (e dos grupos): cores VIVAS e harmônicas (pedido do dono, 17/11/2026: "cores mais interessantes"): carmim, coral, âmbar, lima, esmeralda, turquesa,
-// azul, índigo, violeta e magenta; branco e grafite, fixos, por último.
-export const CORES_TOKEN = [
-    0xe5484d, 0xff7a45, 0xf5b83d, 0x9bd448, 0x2fc28a, 0x1fb5c9,
-    0x4f8cff, 0x7c6cf6, 0xb05ce8, 0xf06aa8, 0xffffff, 0x1f2430,
+// --- A PALETA DE CORES do jogo ---
+// As 10 cores VIVAS e harmônicas (pedido do dono, 17/11/2026: "cores mais interessantes"): carmim, coral, âmbar, lima, esmeralda, turquesa, azul, índigo, violeta e magenta.
+// Os cartões da ficha dão um NOME a cada uma (NOMES_CORES_CARTAO).
+export const CORES_VIVAS = [0xe5484d, 0xff7a45, 0xf5b83d, 0x9bd448, 0x2fc28a, 0x1fb5c9, 0x4f8cff, 0x7c6cf6, 0xb05ce8, 0xf06aa8];
+// A PALETA COMPLETA (10/12/2026, pedido do dono: "mais cores ... em tudo que pode usar cor"): uma grade de COLUNAS_DA_PALETA colunas (os 10 matizes, um marrom e um neutro)
+// por 3 linhas: CLARA (tons pastel; o neutro é o branco), VIVA (as de cima; o neutro é um cinza) e ESCURA (o neutro é o grafite). Vale nas amostras do token, da borda e
+// dos grupos, na barra de acesso rápido, nos cartões da ficha e dentro da caixa do seletor de cor (Desenho, Área, Status, Notas).
+export const COLUNAS_DA_PALETA = 12;
+export const PALETA_DE_CORES = [
+    0xf4a3a5, 0xffc2a1, 0xfadd96, 0xcdeaa3, 0x9fe3c6, 0x99dde6, 0xa9c6ff, 0xbdb4fb, 0xdcb0f3, 0xf8b8d6, 0xe0c7a8, 0xffffff,
+    ...CORES_VIVAS, 0x9a6a3c, 0x8a90a0,
+    0x9e2a2f, 0xb3501f, 0xa87a12, 0x5e8a22, 0x16805a, 0x127887, 0x2a5bb8, 0x4b3fb0, 0x7330a3, 0xa83a72, 0x5c3d22, 0x1f2430,
 ];
+
+// --- Bolsa expandida: criação de tokens ---
+// Paleta de cores do token (e da borda e dos grupos): a PALETA_DE_CORES inteira (antes eram as 10 vivas + branco e grafite). Qualquer outra cor continua pelo seletor livre.
+export const CORES_TOKEN = PALETA_DE_CORES;
 export const COR_INICIAL_TOKEN = 0x4f8cff; // cor marcada ao abrir a bolsa (azul)
 export const TAMANHO_INICIAL_TOKEN = 1; // tamanho marcado ao abrir a bolsa (1 = 1×1)
 
@@ -541,9 +713,10 @@ export const MAX_ACESSO_RAPIDO = 9; // quantas rolagens cabem no ACESSO RÁPIDO 
 export const CHAVE_ONLINE_OCULTO = "tabuleirinho.onlineOculto"; // "1" = a lista de QUEM ESTÁ ONLINE oculta (só a aba da seta, no pé da tela; 08/12/2026)
 export const CHAVE_ACESSO_RAPIDO_OCULTO = "tabuleirinho.acessoRapidoOculto"; // "1" = a barra de acesso rápido OCULTA (só o botão da seta); o script do index.html lê a mesma chave antes da 1ª pintura
 export const CHAVE_ACESSO_RAPIDO = "tabuleirinho.acessoRapido"; // + "." + o usuário: as rolagens do acesso rápido de cada conta, neste navegador
-export const CORES_ACESSO_RAPIDO = [0xe5484d, 0xff7a45, 0xf5b83d, 0x9bd448, 0x2fc28a, 0x1fb5c9, 0x4f8cff, 0x7c6cf6, 0xb05ce8, 0xf06aa8]; // as cores FIXAS de um espaço do acesso rápido (as de CORES_TOKEN, sem o branco e o preto)
-// AS CORES DOS CARTÕES da ficha (08/12/2026, pedido do dono: "cores predefinidas iguais às da barra rápida"): as MESMAS de CORES_ACESSO_RAPIDO, cada uma com o NOME
+export const CORES_ACESSO_RAPIDO = PALETA_DE_CORES; // as AMOSTRAS de cor de um espaço do acesso rápido (a paleta inteira desde 10/12/2026; "Outra cor" abre o seletor livre)
+// AS CORES DOS CARTÕES da ficha (08/12/2026, pedido do dono: "cores predefinidas iguais às da barra rápida"): as 10 CORES_VIVAS, cada uma com o NOME
 // que se escreve no cartão: `(Bola de Fogo){vermelho}"""texto"""`. Sem marca, o cartão fica com o verde-água de sempre.
 export const NOMES_CORES_CARTAO = ["vermelho", "laranja", "amarelo", "lima", "verde", "ciano", "azul", "anil", "roxo", "rosa"] as const;
-export const CORES_CARTAO: readonly { nome: string; cor: number }[] = NOMES_CORES_CARTAO.map((nome, i) => ({ nome, cor: CORES_ACESSO_RAPIDO[i] }));
+export const CORES_CARTAO: readonly { nome: string; cor: number }[] = NOMES_CORES_CARTAO.map((nome, i) => ({ nome, cor: CORES_VIVAS[i] }));
+// As OUTRAS cores do cartão (as da paleta que não têm nome, ou qualquer uma do seletor livre; 10/12/2026) se escrevem pelo código: `(Escudo){#2a5bb8}"""texto"""`.
 export const ALFA_COR_ACESSO_RAPIDO = 0.5; // a MESMA transparência para todas as cores do acesso rápido (o fundo escuro aparece por trás e o nome continua legível)

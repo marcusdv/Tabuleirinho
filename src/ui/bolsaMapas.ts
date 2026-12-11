@@ -3,12 +3,18 @@
 //   - Lista: o nome, o tamanho em pixels e em MB, e o selo "Atual" no mapa que está à vista.
 //   - "Usar" (mestre): troca o mapa atual para todos. "Excluir" (mestre): apaga da biblioteca (com a caixa de confirmar). "+ Enviar mapa" (mestre): abre o seletor de arquivos.
 //   - Sem o servidor (modo local), a aba só explica que os mapas compartilhados precisam do modo online (o botão "Escolher mapa" da barra Tabuleiro continua valendo, só nesta aba).
+//   - PASTAS E GRUPOS (11/12/2026, pedido do dono: "igual a fichas, tokens e notas"; só o mestre): a barra das pastas, os ladrilhos e o arrastar de ui/pastas.ts (uma
+//     instância só desta aba); a ORDEM; os GRUPOS da mesa como chips (bolsona) ou "Grupos ▾" (bolsinha), "Sem grupo" e "+ Grupo"; o BOTÃO DIREITO num mapa (Usar,
+//     Configurar, Quem vê, Grupos…, tirar da pasta, Excluir). Pesquisando, a barra das pastas some e aparecem os mapas de todas as pastas.
 // Este módulo só desenha e avisa: quem manda no servidor é o `main.ts` (callbacks). Todo texto que vem do servidor (nomes) entra por `textContent`, nunca como HTML. A aba em si (a classe `aba-mapas`) é ligada pelo `ui/bolsa.ts`.
 // =====================================================================
 
-import { LADO_MAPA_RECOMENDADO, LADO_MINIATURA_MAPA, MAX_BYTES_MAPA } from "../config";
-import { estado } from "../estado";
+import { CHAVE_ORDEM_MAPAS, CHAVE_PASTAS_MAPAS, LADO_MAPA_RECOMENDADO, LADO_MINIATURA_MAPA, MAX_BYTES_MAPA, MAX_GRUPOS } from "../config";
+import { caminhoDaPasta, estado, type Grupo, type Pasta } from "../estado";
 import type { RegistroDeMapa } from "../protocolo";
+import { corCss } from "./aparenciaToken";
+import { criarPastasDaBolsa } from "./pastas";
+import { guardarPreferencia, lerPreferencia } from "./preferencias";
 
 export interface OpcoesBolsaMapas {
     /** O mestre escolheu um arquivo de imagem para enviar. */
@@ -27,6 +33,16 @@ export interface OpcoesBolsaMapas {
     jogadoresConhecidos(): { usuario: string; nome: string }[];
     /** MODO DE TESTE (sem servidor): o endereço do mapa de exemplo que está na mesa, para a aba mostrar o cartão dele (null = nenhum). */
     mapaDeTeste?(): string | null;
+    // PASTAS E GRUPOS (11/12/2026): as pastas são as da mesa (tipo "mapas"); o servidor confere e avisa.
+    aoCriarPasta(nome: string, pai: number | null): void;
+    aoRenomearPasta(pasta: Pasta, nome: string): void;
+    aoMoverPasta(pasta: Pasta, pai: number | null): void;
+    aoExcluirPasta(pasta: Pasta): void;
+    /** Põe mapas numa pasta (`pasta`; null = raiz) e/ou troca os grupos deles (`grupos`, a lista inteira). */
+    aoOrganizar(ids: string[], mudanca: { pasta?: number | null; grupos?: number[] }): void;
+    /** O "+ Grupo" e o botão direito num chip: as janelas de grupo da bolsa. */
+    aoCriarGrupo(): void;
+    aoEditarGrupo(grupo: Grupo): void;
 }
 
 export interface BolsaMapas {
@@ -116,6 +132,261 @@ export function criarBolsaMapas(opcoes: OpcoesBolsaMapas): BolsaMapas {
     const grade = pegar("mapas-tabuleiro-grade");
     let online = false;
     let mapaDaJanela: RegistroDeMapa | null = null; // o mapa cuja configuração a janela mostra (null = o único tabuleiro do modo local)
+
+    // ---------------------------------------------------------------
+    // PASTAS, ORDEM E GRUPOS DOS MAPAS (11/12/2026, pedido do dono: "igual a fichas, tokens e notas"). Só o mestre (só ele vê a biblioteca).
+    // ---------------------------------------------------------------
+    const linhaOrganizar = pegar("bolsa-mapas-organizar");
+    const caixaChips = pegar("bolsa-mapas-grupos-chips");
+    const botaoFiltroGrupos = pegar<HTMLButtonElement>("bolsa-mapas-filtro-grupos");
+    const botaoGrupoNovo = pegar<HTMLButtonElement>("bolsa-mapas-grupo-novo");
+    const menuGrupos = pegar("menu-mapas-grupos");
+    const filtroGrupos = new Set<number>(); // os grupos marcados no filtro (vale o mapa que está em QUALQUER um deles)
+    let filtroSemGrupo = false; // "Sem grupo": soma-se aos grupos marcados
+    let verPastas = lerPreferencia(CHAVE_PASTAS_MAPAS) !== "0"; // a visão em pastas (o 📁 da barra liga e desliga; lembrado)
+    const pastas = criarPastasDaBolsa({
+        aoCriar: (_tipo, nome, pai) => opcoes.aoCriarPasta(nome, pai),
+        aoRenomear: (pasta, nome) => opcoes.aoRenomearPasta(pasta, nome),
+        aoMoverPasta: (pasta, pai) => opcoes.aoMoverPasta(pasta, pai),
+        aoExcluir: (pasta) => opcoes.aoExcluirPasta(pasta),
+        aoMoverItens: () => undefined, // (nesta instância só há mapas: vão por `aoMoverMapas`)
+        aoMoverMapas: (ids, pasta) => moverParaPasta(ids, pasta),
+        aoCompartilhar: () => undefined, // (pastas de mapas não se compartilham)
+        visaoLigada: () => verPastas,
+        aoAlternarVisao: () => {
+            verPastas = !verPastas;
+            guardarPreferencia(CHAVE_PASTAS_MAPAS, verPastas ? "1" : "0");
+            atualizar(online);
+        },
+        ehMestre: () => estado.mestre,
+        aoMudarPasta: () => atualizar(online),
+        quantasNotasNaPasta: () => 0,
+    });
+    const barraPastas = pastas.barra("mapas");
+    pegar("bolsa-gerenciar").before(barraPastas); // (começa no RODAPÉ da bolsinha, como as outras; na bolsona o ui/bolsa.ts a leva para cima dos filtros)
+    /** Só os mapas que MUDAM de pasta vão ao servidor. */
+    function moverParaPasta(ids: string[], pasta: number | null): void {
+        const mudam = ids.filter((id) => {
+            const m = estado.mapas.find((x) => x.id === id);
+            return m !== undefined && (m.pasta ?? null) !== pasta;
+        });
+        if (mudam.length > 0) opcoes.aoOrganizar(mudam, { pasta });
+    }
+
+    // A ORDEM da lista (lembrada no navegador). A biblioteca vem na ordem de ENVIO (o mais antigo primeiro).
+    type OrdemDosMapas = "recentes" | "antigos" | "nome" | "grupo";
+    const ORDENS: [OrdemDosMapas, string][] = [
+        ["antigos", "Menos recentes"], // o PADRÃO (a ordem de sempre da aba)
+        ["recentes", "Mais recentes"],
+        ["nome", "Nome (A–Z)"],
+        ["grupo", "Por grupo"],
+    ];
+    const seletorOrdem = pegar<HTMLSelectElement>("bolsa-mapas-ordem");
+    seletorOrdem.replaceChildren(...ORDENS.map(([valor, texto]) => new Option(texto, valor)));
+    const ordemGuardada = lerPreferencia(CHAVE_ORDEM_MAPAS);
+    let ordem: OrdemDosMapas = ORDENS.some(([o]) => o === ordemGuardada) ? (ordemGuardada as OrdemDosMapas) : "antigos";
+    seletorOrdem.value = ordem;
+    seletorOrdem.addEventListener("change", () => {
+        ordem = seletorOrdem.value as OrdemDosMapas;
+        guardarPreferencia(CHAVE_ORDEM_MAPAS, ordem);
+        atualizar(online);
+    });
+    const gruposDoMapa = (m: RegistroDeMapa): Grupo[] => (m.grupos ?? []).map((g) => estado.grupos.find((x) => x.id === g)).filter((g): g is Grupo => g !== undefined);
+    function emOrdem(lista: readonly RegistroDeMapa[]): RegistroDeMapa[] {
+        const comparar = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true }).compare;
+        const copia = [...lista];
+        if (ordem === "recentes") return copia.reverse();
+        if (ordem === "nome") return copia.sort((a, b) => comparar(a.nome, b.nome));
+        if (ordem === "grupo") return copia.sort((a, b) => comparar(gruposDoMapa(a)[0]?.nome ?? "\uffff", gruposDoMapa(b)[0]?.nome ?? "\uffff")); // (sem grupo: no fim)
+        return copia;
+    }
+    /** Passa pelo filtro de GRUPOS? (qualquer grupo marcado, ou "Sem grupo"; nada marcado = todos) */
+    function passaNoFiltro(m: RegistroDeMapa): boolean {
+        const existentes = new Set(estado.grupos.map((g) => g.id));
+        for (const id of [...filtroGrupos]) if (!existentes.has(id)) filtroGrupos.delete(id); // (um grupo excluído sai do filtro)
+        if (filtroGrupos.size === 0 && !filtroSemGrupo) return true;
+        const grupos = (m.grupos ?? []).filter((g) => existentes.has(g));
+        return grupos.some((g) => filtroGrupos.has(g)) || (filtroSemGrupo && grupos.length === 0);
+    }
+
+    /** Um chip de filtro (o visual dos chips da bolsa): o pontinho da cor e o nome; `ligado` = marcado. */
+    function chip(nome: string, cor: string, ligado: boolean, dica: string, aoClicar: () => void): HTMLButtonElement {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "bolsa-chip";
+        b.style.setProperty("--cor-grupo", cor);
+        b.setAttribute("aria-pressed", String(ligado));
+        b.title = dica;
+        const ponto = document.createElement("span");
+        ponto.className = "ponto-grupo";
+        const texto = document.createElement("span");
+        texto.textContent = nome; // (texto da mesa: textContent, nunca HTML)
+        b.append(ponto, texto);
+        b.addEventListener("click", aoClicar);
+        return b;
+    }
+    function alternarFiltro(id: number): void {
+        if (filtroGrupos.has(id)) filtroGrupos.delete(id);
+        else filtroGrupos.add(id);
+        atualizar(online);
+    }
+    function desenharChips(): void {
+        botaoGrupoNovo.disabled = estado.grupos.length >= MAX_GRUPOS;
+        const ligados = filtroGrupos.size + (filtroSemGrupo ? 1 : 0);
+        botaoFiltroGrupos.textContent = ligados > 0 ? `Grupos (${ligados}) ▾` : "Grupos ▾";
+        botaoFiltroGrupos.setAttribute("aria-pressed", String(ligados > 0));
+        const chips = estado.grupos.map((grupo) => {
+            const c = chip(grupo.nome, corCss(grupo.cor), filtroGrupos.has(grupo.id), `Grupo "${grupo.nome}": clique para filtrar (botão direito ou duplo clique: editar)`, () => alternarFiltro(grupo.id));
+            c.addEventListener("contextmenu", (e) => {
+                e.preventDefault();
+                opcoes.aoEditarGrupo(grupo);
+            });
+            c.addEventListener("dblclick", () => opcoes.aoEditarGrupo(grupo));
+            return c;
+        });
+        const semGrupo = chip("Sem grupo", "#8a8a99", filtroSemGrupo, "Sem grupo: mostra só os mapas que não estão em nenhum grupo (soma-se aos grupos marcados)", () => {
+            filtroSemGrupo = !filtroSemGrupo;
+            atualizar(online);
+        });
+        semGrupo.classList.add("sem-grupo");
+        caixaChips.replaceChildren(...chips, semGrupo);
+    }
+    botaoGrupoNovo.addEventListener("click", () => opcoes.aoCriarGrupo());
+
+    /** Uma linha de um menu de grupos: a marca (✓ ou +), o pontinho da cor (opcional) e o texto. */
+    function linhaDoMenu(marca: string, cor: number | null, texto: string, aoClicar: () => void): HTMLButtonElement {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("role", "menuitem");
+        const m = document.createElement("span");
+        m.className = "marca";
+        m.textContent = marca;
+        b.append(m);
+        if (cor !== null) {
+            const ponto = document.createElement("span");
+            ponto.className = "ponto-grupo";
+            ponto.style.setProperty("--cor-grupo", corCss(cor));
+            b.append(ponto);
+        }
+        const t = document.createElement("span");
+        t.textContent = texto;
+        b.append(t);
+        b.addEventListener("click", aoClicar);
+        return b;
+    }
+    let menuDeGruposDe: { mapa: string | null; x: number; y: number } | null = null; // o menu aberto: o filtro (mapa null) ou os grupos de um mapa
+    function posicionarMenuDeGrupos(x: number, y: number): void {
+        menuGrupos.hidden = false;
+        const caixa = menuGrupos.getBoundingClientRect();
+        menuGrupos.style.left = `${Math.max(4, Math.min(x, window.innerWidth - caixa.width - 4))}px`;
+        menuGrupos.style.top = `${Math.max(4, Math.min(y, window.innerHeight - caixa.height - 4))}px`;
+    }
+    function fecharMenuDeGrupos(): void {
+        menuGrupos.hidden = true;
+        menuDeGruposDe = null;
+    }
+    /** A LISTA SUSPENSA do filtro (bolsinha): marcar um grupo liga o filtro; o menu continua aberto para marcar outros. */
+    function abrirFiltroDeGrupos(x: number, y: number): void {
+        menuDeGruposDe = { mapa: null, x, y };
+        const linhas = estado.grupos.map((g) => linhaDoMenu(filtroGrupos.has(g.id) ? "✓" : "", g.cor, g.nome, () => alternarFiltro(g.id)));
+        const semGrupo = linhaDoMenu(filtroSemGrupo ? "✓" : "", null, "Sem grupo", () => {
+            filtroSemGrupo = !filtroSemGrupo;
+            atualizar(online);
+        });
+        const todos = linhaDoMenu("", null, "Mostrar todos", () => {
+            filtroGrupos.clear();
+            filtroSemGrupo = false;
+            fecharMenuDeGrupos();
+            atualizar(online);
+        });
+        const novo = linhaDoMenu("+", null, "Novo grupo…", () => {
+            fecharMenuDeGrupos();
+            opcoes.aoCriarGrupo();
+        });
+        menuGrupos.replaceChildren(semGrupo, ...linhas, document.createElement("hr"), todos, document.createElement("hr"), novo);
+        posicionarMenuDeGrupos(x, y);
+    }
+    botaoFiltroGrupos.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!menuGrupos.hidden) return fecharMenuDeGrupos(); // (clicar de novo fecha)
+        const r = botaoFiltroGrupos.getBoundingClientRect();
+        abrirFiltroDeGrupos(r.left, r.bottom + 2);
+    });
+    /** Os GRUPOS DE UM MAPA: ✓ = está no grupo; clicar põe ou tira (vale quando o servidor confirmar: o menu se refaz sozinho). */
+    function abrirGruposDoMapa(id: string, x: number, y: number): void {
+        const mapa = estado.mapas.find((m) => m.id === id);
+        if (!mapa) return fecharMenuDeGrupos();
+        menuDeGruposDe = { mapa: id, x, y };
+        const atuais = mapa.grupos ?? [];
+        const linhas = estado.grupos.map((g) => {
+            const dentro = atuais.includes(g.id);
+            return linhaDoMenu(dentro ? "✓" : "", g.cor, g.nome, () => opcoes.aoOrganizar([id], { grupos: dentro ? atuais.filter((x) => x !== g.id) : [...atuais, g.id] }));
+        });
+        const novo = linhaDoMenu("+", null, "Novo grupo…", () => {
+            fecharMenuDeGrupos();
+            opcoes.aoCriarGrupo();
+        });
+        menuGrupos.replaceChildren(...linhas, ...(linhas.length > 0 ? [document.createElement("hr")] : []), novo);
+        posicionarMenuDeGrupos(x, y);
+    }
+    function refazerMenuDeGrupos(): void {
+        if (!menuDeGruposDe || menuGrupos.hidden) return;
+        const { mapa, x, y } = menuDeGruposDe;
+        if (mapa === null) abrirFiltroDeGrupos(x, y);
+        else abrirGruposDoMapa(mapa, x, y);
+    }
+    document.addEventListener("pointerdown", (e) => {
+        if (!menuGrupos.hidden && !menuGrupos.contains(e.target as Node) && e.target !== botaoFiltroGrupos) fecharMenuDeGrupos();
+    }, true);
+    window.addEventListener("resize", fecharMenuDeGrupos);
+
+    // O BOTÃO DIREITO num mapa: o mesmo visual do menu das pastas (.menu-pasta).
+    let menuDoMapa: HTMLElement | null = null;
+    function fecharMenuDoMapa(): void {
+        menuDoMapa?.remove();
+        menuDoMapa = null;
+        document.removeEventListener("pointerdown", fecharMenuDoMapaFora, true);
+    }
+    function fecharMenuDoMapaFora(e: PointerEvent): void {
+        if (menuDoMapa && !menuDoMapa.contains(e.target as Node)) fecharMenuDoMapa();
+    }
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        if (menuDoMapa) fecharMenuDoMapa();
+        if (!menuGrupos.hidden) fecharMenuDeGrupos();
+    });
+    function abrirMenuDoMapa(mapa: RegistroDeMapa, cartao: HTMLElement, x: number, y: number): void {
+        fecharMenuDoMapa();
+        fecharMenuDeGrupos();
+        const menu = document.createElement("div");
+        menu.className = "menu-pasta";
+        menu.setAttribute("role", "menu");
+        const item = (texto: string, acao: () => void): HTMLButtonElement => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.setAttribute("role", "menuitem");
+            b.textContent = texto;
+            b.addEventListener("click", () => {
+                fecharMenuDoMapa();
+                acao();
+            });
+            return b;
+        };
+        if (estado.mapaId !== mapa.id) menu.append(item("Usar", () => opcoes.aoUsar(mapa)));
+        menu.append(item("Configurar o tabuleiro", () => abrirJanela(mapa)));
+        const quem = cartao.querySelector<HTMLElement>(".bolsa-mapa-quem");
+        if (quem) menu.append(item("Quem vê…", () => abrirMenuQuemVe(mapa, quem)));
+        menu.append(item("Grupos…", () => abrirGruposDoMapa(mapa.id, x, y)));
+        const pastaDoMapa = mapa.pasta != null && estado.pastas.some((p) => p.id === mapa.pasta && p.tipo === "mapas") ? mapa.pasta : null;
+        if (pastaDoMapa !== null) menu.append(item("Tirar desta pasta (subir um nível)", () => moverParaPasta([mapa.id], caminhoDaPasta(pastaDoMapa).at(-2)?.id ?? null)));
+        menu.append(item("Excluir", () => opcoes.aoExcluir(mapa)));
+        document.body.append(menu);
+        const caixa = menu.getBoundingClientRect();
+        menu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - caixa.width - 4))}px`;
+        menu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - caixa.height - 4))}px`;
+        menuDoMapa = menu;
+        document.addEventListener("pointerdown", fecharMenuDoMapaFora, true);
+    }
 
     // ---------------------------------------------------------------
     // A JANELA DO TABULEIRO (colunas, linhas, mapa de fundo, grade), FORA da caixa do chat: abre pelo ⚙ de cada mapa (pedido do dono, 17/11/2026). As configurações valem para o mapa em
@@ -293,7 +564,27 @@ export function criarBolsaMapas(opcoes: OpcoesBolsaMapas): BolsaMapas {
         const nome = document.createElement("span");
         nome.className = "bolsa-mapa-nome";
         nome.textContent = mapa.nome;
-        nome.title = mapa.nome;
+        const grupos = ehMestre ? gruposDoMapa(mapa) : [];
+        nome.title = grupos.length > 0 ? `${mapa.nome} [${grupos.map((g) => g.nome).join(", ")}]` : mapa.nome;
+        if (grupos.length > 0) {
+            // Os GRUPOS do mapa: as bolinhas coloridas dos tokens, fichas e notas (no máximo 3; os nomes na dica do mouse).
+            const bolinhas = document.createElement("span");
+            bolinhas.className = "item-grupos";
+            bolinhas.setAttribute("aria-hidden", "true");
+            for (const g of grupos.slice(0, 3)) {
+                const ponto = document.createElement("i");
+                ponto.style.setProperty("--cor-grupo", corCss(g.cor));
+                bolinhas.append(ponto);
+            }
+            nome.append(bolinhas);
+        }
+        if (ehMestre) {
+            item.addEventListener("contextmenu", (e) => {
+                e.preventDefault();
+                abrirMenuDoMapa(mapa, item, e.clientX, e.clientY);
+            });
+            pastas.ligarArrastoDoItem(item, "mapas", () => [mapa.id]); // (arrastar o cartão até uma pasta, ou até o caminho, o põe lá)
+        }
         const info = document.createElement("span");
         info.className = "bolsa-mapa-info";
         info.textContent = `${mapa.largura}×${mapa.altura} px · ${formatarMB(mapa.bytes)}`;
@@ -389,12 +680,26 @@ export function criarBolsaMapas(opcoes: OpcoesBolsaMapas): BolsaMapas {
             return;
         }
         const busca = normalizar(campoBusca.value.trim());
-        const visiveis = busca === "" ? estado.mapas : estado.mapas.filter((m) => normalizar(m.nome).includes(busca));
+        const visiveis = emOrdem(estado.mapas.filter((m) => (busca === "" || normalizar(m.nome).includes(busca)) && (!ehMestre || passaNoFiltro(m))));
+        // PASTAS (só o mestre, sem pesquisa): a barra (o 📁 sempre; o caminho e o "+ Pasta" com a visão ligada), os ladrilhos e só os mapas da pasta aberta.
+        linhaOrganizar.hidden = !ehMestre || estado.mapas.length === 0;
+        barraPastas.hidden = !ehMestre || busca !== "";
+        if (!barraPastas.hidden) pastas.atualizarBarra("mapas");
+        const comPastas = ehMestre && verPastas && busca === "";
+        const naPasta = comPastas ? pastas.filtrar("mapas", visiveis) : visiveis;
+        const ladrilhos = comPastas ? pastas.ladrilhos("mapas", "li") : [];
         if (estado.mapas.length === 0) explicacao.textContent = ehMestre ? 'Nenhum mapa ainda. Use "+ Enviar mapa".' : "Nenhum mapa na biblioteca ainda.";
-        else if (visiveis.length === 0) explicacao.textContent = `Nenhum mapa encontrado para "${campoBusca.value.trim()}".`; // (o texto vem de quem digitou: textContent)
+        else if (visiveis.length === 0) explicacao.textContent = busca !== "" ? `Nenhum mapa encontrado para "${campoBusca.value.trim()}".` : "Nenhum mapa com esse filtro."; // (o texto vem de quem digitou: textContent)
+        else if (naPasta.length === 0) explicacao.textContent = "Nenhum mapa nesta pasta.";
         else explicacao.hidden = true;
         for (const id of [...miniaturas.keys()]) if (!estado.mapas.some((m) => m.id === id)) esquecerMiniatura(id); // (mapas apagados)
-        lista.replaceChildren(...visiveis.map((m) => criarLinha(m, ehMestre)));
+        lista.replaceChildren(...ladrilhos, ...naPasta.map((m) => criarLinha(m, ehMestre)));
+        if (ehMestre) desenharChips();
+        refazerMenuDeGrupos();
+        if (!ehMestre) {
+            fecharMenuDoMapa();
+            fecharMenuDeGrupos();
+        }
     }
 
     atualizar(false);

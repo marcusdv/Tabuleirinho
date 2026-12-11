@@ -13,12 +13,14 @@
 .bolsa-pastas-barra[hidden] {
     display: none;
 }
-/* Só a barra da ABA ABERTA aparece (as três moram no mesmo rodapé); nas abas Mapas, Jogadores, Condições e Status, nenhuma. A das NOTAS desde 09/12/2026. */
+/* Só a barra da ABA ABERTA aparece (as três moram no mesmo rodapé); nas abas Jogadores, Condições e Status, nenhuma. A das NOTAS desde 09/12/2026; a dos MAPAS
+   (11/12/2026) mora dentro da própria aba Mapas (ui/bolsaMapas.ts). */
 #bolsa:not(.aba-fichas) .bolsa-pastas-barra[data-tipo="fichas"],
 #bolsa.aba-fichas .bolsa-pastas-barra[data-tipo="tokens"],
 #bolsa:not(.aba-notas) .bolsa-pastas-barra[data-tipo="notas"],
 #bolsa.aba-notas .bolsa-pastas-barra:not([data-tipo="notas"]),
-#bolsa.aba-mapas .bolsa-pastas-barra,
+#bolsa.aba-mapas .bolsa-pastas-barra:not([data-tipo="mapas"]),
+#bolsa:not(.aba-mapas) .bolsa-pastas-barra[data-tipo="mapas"],
 #bolsa.aba-jogadores .bolsa-pastas-barra,
 #bolsa.aba-condicoes .bolsa-pastas-barra,
 #bolsa.aba-status .bolsa-pastas-barra {
@@ -281,9 +283,6 @@
     margin: 10px 0 0;
     font-size: 12px;
     font-weight: 600;
-}
-#bolsa:not(.expandida) .bolsa-pastas-barra ~ #bolsa-gerenciar {
-    margin-top: 6px; /* (a barra das pastas já dá o respiro de cima) */
 }
 #bolsa:not(.expandida) .bolsa-pastas-alternar,
 #bolsa:not(.expandida) .bolsa-pastas-voltar,

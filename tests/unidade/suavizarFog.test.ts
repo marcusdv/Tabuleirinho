@@ -48,7 +48,7 @@ test("sombras lisas: TRÊS tons lado a lado (preto, cinza do explorado, claro) m
     for (let X = 0; X < W * 4; X++) assert.ok([255, 184, 0].includes(s[linha + X]) || Math.abs(X - 28) <= 2 || Math.abs(X - 56) <= 2, `só há mistura nas bordas (pixel ${X})`);
 });
 
-import { contornosDaMascara } from "../../src/tabuleiro/contornos.ts";
+import { contornosDaMascara } from "../../src/contornos.ts";
 
 test("área visível (08/12/2026): a beira vira LAÇOS de linhas retas", () => {
     const quadrado = contornosDaMascara((x, y) => x >= 2 && x < 8 && y >= 3 && y < 9, 12, 12, 0.75);

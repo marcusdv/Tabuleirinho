@@ -59,7 +59,7 @@ await p.selectOption("#bolsa-ordem", "antigos");
 const base = await nomes(); // (daqui em diante `base` = ordem de criação)
 ok("B1) 4 tokens genéricos criados, na ordem de criação", base.length === 4 && base.join() === [...naOrdemDeFabrica].reverse().join(), base.join());
 
-await p.click("#bolsa-gerenciar"); // (os CHIPS e o "+ Grupo" só existem na tela cheia; no canto os grupos são uma lista suspensa)
+await p.click("#lateral-abrir-bolsona"); // (os CHIPS e o "+ Grupo" só existem na tela cheia; no canto os grupos são uma lista suspensa)
 await p.click("#bolsa-grupo-novo");
 await p.fill("#editor-grupo-nome", "Goblins");
 await p.click("#editor-grupo-salvar");
@@ -108,7 +108,7 @@ await p.locator("#menu-grupos button").first().click();
 ok("B13) a ficha entra no grupo (pontinho) e o filtro das fichas é independente do dos tokens", (await p.locator("#bolsa-fichas-lista .item-grupos").count()) === 1 && (await p.locator("#bolsa-grupos-chips .bolsa-chip[aria-pressed=true]").count()) === 0);
 
 // editar e excluir o grupo (pelos chips, na tela cheia)
-await p.click("#bolsa-gerenciar");
+await p.click("#lateral-abrir-bolsona");
 await p.locator("#bolsa-grupos-chips .bolsa-chip").first().click({ button: "right" });
 ok("B14) clique direito no chip abre a janela de edição (com 'Excluir grupo')", (await p.locator("#editor-grupo").isVisible()) && !(await p.locator("#editor-grupo-excluir").isHidden()));
 await p.fill("#editor-grupo-nome", "Orcs");

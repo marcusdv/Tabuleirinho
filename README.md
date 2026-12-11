@@ -33,6 +33,36 @@ O painel ao lado lista as variáveis, os recursos e as rolagens da página.
 
 ![Uma caverna com fog: a parte longe dos tokens fica escura e só o entorno deles aparece](docs/imagens/fog.png)
 
+**Dano e cura:** arraste o número de uma rolagem do chat até um token, uma seleção ou uma área. A vida muda e os dois tokens animam: quem rolou faz o gesto e, logo depois, o alvo recebe o efeito do tipo escrito na ficha (`[1d8]{dano:fogo}`, `[2d4]{cura:terra}`). A lista completa de tipos fica na página **Tags** das instruções.
+
+<table>
+<tr>
+<td align="center"><img src="docs/imagens/animacoes/dano-corte.png" width="260" alt="Dano cortante: o token azul golpeia e um corte diagonal atravessa o goblin"><br>Corte</td>
+<td align="center"><img src="docs/imagens/animacoes/dano-flecha.png" width="260" alt="Dano de flecha: o token azul atira com um arco e a flecha acerta o goblin vindo do lado dele"><br>Flecha</td>
+<td align="center"><img src="docs/imagens/animacoes/dano-fogo.png" width="260" alt="Dano de fogo: o token azul lança fogo e o goblin queima"><br>Fogo</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/imagens/animacoes/dano-eletrico.png" width="260" alt="Dano elétrico: faíscas em volta do token azul e um choque no goblin"><br>Elétrico</td>
+<td align="center"><img src="docs/imagens/animacoes/dano-trovejante.png" width="260" alt="Dano trovejante: um raio sobe do token azul e cai no goblin"><br>Trovejante</td>
+<td align="center"><img src="docs/imagens/animacoes/dano-gelo.png" width="260" alt="Dano de gelo: o goblin fica coberto de gelo"><br>Gelo</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/imagens/animacoes/dano-raizes.png" width="260" alt="Dano de raízes: o chão quebra no pé do token azul e raízes prendem o goblin"><br>Raízes</td>
+<td align="center"><img src="docs/imagens/animacoes/dano-espiritual.png" width="260" alt="Dano espiritual: uma alma sai do token azul, entra no goblin e sai do outro lado"><br>Espiritual</td>
+<td align="center"><img src="docs/imagens/animacoes/dano-dreno.png" width="260" alt="Dreno de vida: a vida sai do goblin e entra no token azul"><br>Dreno de vida</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/imagens/animacoes/cura-religiosa.png" width="260" alt="Cura religiosa: mãos em oração aparecem sobre o goblin e derramam luz"><br>Cura religiosa</td>
+<td align="center"><img src="docs/imagens/animacoes/cura-terra.png" width="260" alt="Cura de terra: um monte de terra ergue o goblin e cristais viram luz que entra nele"><br>Cura de terra</td>
+<td align="center"><img src="docs/imagens/animacoes/cura-culinaria.png" width="260" alt="Cura culinária: o token azul oferece um prato de comida e o goblin se cura"><br>Cura culinária</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/imagens/animacoes/cura-pocao.png" width="260" alt="Cura de poção: o goblin bebe uma poção"><br>Poção</td>
+<td align="center"><img src="docs/imagens/animacoes/cura-musica.png" width="260" alt="Cura de música: o token azul dança e notas musicais envolvem o goblin"><br>Cura de música</td>
+<td align="center"><img src="docs/imagens/animacoes/cura-planta.png" width="260" alt="Cura de planta: plantas crescem em volta do goblin"><br>Cura de planta</td>
+</tr>
+</table>
+
 ---
 
 ## Só quero jogar
@@ -42,10 +72,11 @@ Leia o **[`LEIA-ME.txt`](LEIA-ME.txt)**: o que baixar, como ligar, como chamar o
 Resumo:
 
 1. Instale o **Node.js 22.18 ou mais novo** (https://nodejs.org).
-2. Baixe o `.zip` em **[Releases](https://github.com/marcusdv/Tabuleirinho/releases)** e descompacte.
-3. Dois cliques em **`iniciar_windows.bat`** (Windows) ou **`iniciar_linux.sh`** (Linux; no macOS, `./iniciar_linux.sh` no Terminal).
-4. O **mestre** abre `http://127.0.0.1:3737/` **no mesmo computador** e cria a conta dele.
-5. Os **jogadores** entram pelo link do túnel (`cloudflared tunnel --url http://127.0.0.1:3737`) e escrevem só o nome.
+2. Instale o **[cloudflared](https://developers.cloudflare.com/tunnel/downloads/)**: é ele que cria a conexão pela internet (passo a passo no `LEIA-ME.txt`).
+3. Baixe o `.zip` em **[Releases](https://github.com/marcusdv/Tabuleirinho/releases)** e descompacte.
+4. Dois cliques em **`iniciar_windows.bat`** (Windows) ou **`iniciar_linux.sh`** (Linux; no macOS, `./iniciar_linux.sh` no Terminal).
+5. O **mestre** abre `http://127.0.0.1:3737/` **no mesmo computador** e cria a conta dele.
+6. Os **jogadores** entram pelo link do túnel do [cloudflared](https://developers.cloudflare.com/tunnel/downloads/) (`cloudflared tunnel --url http://127.0.0.1:3737`) e escrevem só o nome.
 
 ---
 
@@ -55,7 +86,7 @@ Resumo:
 |---|---|
 | Ligar | Os iniciadores (acima) ou `npm run servidor`. Deixe a janela aberta: fechá-la fecha a mesa. |
 | Mestre | Só entra pelo computador do servidor, em `http://127.0.0.1:3737/`. A 1ª conta criada lá é a do mestre. |
-| Amigos fora de casa | Túnel do cloudflared (passo a passo no `LEIA-ME.txt`). O endereço muda a cada vez. |
+| Amigos fora de casa | Túnel do [cloudflared](https://developers.cloudflare.com/tunnel/downloads/) ([GitHub](https://github.com/cloudflare/cloudflared); passo a passo no `LEIA-ME.txt`). O endereço muda a cada vez. |
 | Amigos na mesma rede | `HOST=0.0.0.0 npm run servidor`; eles abrem `http://IP-DO-PC:3737/`. |
 | Senha da mesa | `senha_da_mesa=...` em `dados/config.txt` (a mesma para todos). Use sempre com o túnel. |
 | Senha do mestre | Opcional. Pôr, trocar ou tirar: aba **Contas** do site (cartão "Senha do mestre"). Esqueceu? Servidor desligado: `npm run mestre -- senha`. |

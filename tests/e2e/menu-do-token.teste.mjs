@@ -37,7 +37,7 @@ await p.waitForSelector(`${painel}:not([hidden])`, { timeout: 3000 });
 const lista = await caixa(painel), eng = await caixa("#engrenagem");
 {
     const itens = (await p.locator(`${painel} > button`).allTextContents()).map((t) => t.trim());
-    ok("1a) o painel tem as ações da mesa (Dano, Cura), 'Add condição ▾' e, para o mestre, 'Adicionar à iniciativa' e '+ Nova ação'", itens.includes("Dano") && itens.includes("Cura") && itens.includes("Add condição ▾") && itens.includes("Adicionar à iniciativa") && itens.includes("+ Nova ação"), itens.join("|"));
+    ok("1a) o painel tem as ações da mesa (Dano, Cura), 'Add condição ▸' e, para o mestre, 'Adicionar à iniciativa' (sem '+ Nova ação' desde 11/12/2026)", itens.includes("Dano") && itens.includes("Cura") && itens.includes("Add condição ▸") && itens.includes("Adicionar à iniciativa") && !itens.includes("+ Nova ação"), itens.join("|"));
 }
 ok("1b) o título do painel é o NOME do token (um token só)", (await p.locator(`${painel} h1`).innerText()).trim() !== "" && !/tokens selecionados/.test(await p.locator(`${painel} h1`).innerText()));
 ok("1c) a lista antiga NÃO abre mais (#acoes-token escondida)", !(await vis("#acoes-token")));
@@ -48,9 +48,9 @@ await p.screenshot({ path: `${S}/m2_roxo.png`, clip: { x: 760, y: 280, width: 56
 
 // "Add condição ▾": a grade das condições dentro do painel; clicar numa liga no token
 await p.locator(`${painel} > button`, { hasText: "Add condição" }).click();
-ok("2a) 'Add condição ▾' abre a grade das 18 condições dentro do painel", (await p.locator(`${painel} .condicao-grupo`).count()) === 18);
-ok("2b) ...e o painel continua dentro da janela", dentro(await caixa(painel)));
-await p.locator(`${painel} .condicao-grupo`, { hasText: "Caído" }).first().click();
+ok("2a) 'Add condição ▸' abre a grade das 18 condições num PAINEL AO LADO (11/12/2026)", (await p.locator("#menu-grupo-lado .condicao-grupo").count()) === 18 && (await p.locator(`${painel} .condicao-grupo`).count()) === 0);
+ok("2b) ...e o painel ao lado fica dentro da janela, sem cobrir o menu", dentro(await caixa("#menu-grupo-lado")) && !cruza(await caixa("#menu-grupo-lado"), await caixa(painel)));
+await p.locator("#menu-grupo-lado .condicao-grupo", { hasText: "Caído" }).first().click();
 ok("2c) clicar na condição a liga no token e o painel CONTINUA aberto (dá para escolher várias)", (await tokenDe(5)).condicoes.includes("Caido") && (await vis(painel)));
 await p.keyboard.press("Escape");
 

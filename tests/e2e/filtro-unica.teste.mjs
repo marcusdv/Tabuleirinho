@@ -21,7 +21,7 @@ await p.evaluate((b) => {
     t.semear([]);
 }, base);
 
-await p.click("#bolsa-gerenciar"); // (a tela cheia: é onde os chips de filtro aparecem; na bolsa pequena os filtros ficam no menu "Grupos")
+await p.click("#lateral-abrir-bolsona"); // (a tela cheia: é onde os chips de filtro aparecem; na bolsa pequena os filtros ficam no menu "Grupos")
 const nomesDosTokens = () => p.locator("#bolsa-itens .ficha .ficha-nome").allInnerTexts();
 const nomesDasFichas = () => p.locator("#bolsa-fichas-lista .bolsa-doc .bolsa-doc-nome").allInnerTexts();
 

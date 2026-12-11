@@ -21,7 +21,7 @@ const visivel = (p, seletor) => p.locator(seletor).first().isVisible();
 const m = await abrirComo("");
 // (a aba CONTAS, a antiga "Jogadores", só existe na bolsa em TELA CHEIA desde 06/12/2026: na bolsinha o mestre vê Mapas, e Contas aparece ao abrir a bolsona)
 ok("1a) o mestre vê a aba Mapas na bolsinha (e não Contas, que é só da tela cheia)", (await visivel(m, "#bolsa-aba-mapas")) && !(await visivel(m, "#bolsa-aba-jogadores")));
-await m.click("#bolsa-gerenciar");
+await m.click("#lateral-abrir-bolsona");
 ok("1a2) na bolsa em tela cheia aparece a aba Contas", await visivel(m, "#bolsa-aba-jogadores"));
 ok("1b) ...as seções Colunas, Linhas e Mapa da barra", (await visivel(m, "#colunas-menos")) && (await visivel(m, "#linhas-menos")) && (await visivel(m, "#mapa-escolher")));
 ok("1c) ...e a classe 'jogador' NÃO está ligada", !(await m.evaluate(() => document.body.classList.contains("jogador"))));

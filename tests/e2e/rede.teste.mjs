@@ -85,14 +85,15 @@ try {
 
     // ================= 5) dados: o SERVIDOR sorteia
     await B.evaluate(() => { Math.random = () => 0; }); // se o navegador sorteasse, todo d20 sairia 1
-    await abrirDados(B); await B.fill("#dados-formula", "1d20"); // (o painel de Dados da pilha, 08/12/2026: a fórmula escrita, como o "/r")
+    await abrirDados(B); await B.click("#dados-limpar"); // (o painel de Dados da pilha, 08/12/2026; desde 11/12/2026 o botão grande mostra a conta: Limpar = 1d20)
     for (let i = 0; i < 25; i++) { await B.click("#dados-rolar"); await B.waitForTimeout(40); }
     await A.waitForTimeout(600);
     const totais = new Set((await cartoes(A)).filter((c) => /^1d20 \[/.test(c.detalhe ?? "")).map((c) => c.total));
     ok("5a) 25 rolagens de d20 com o Math.random do navegador travado em 0: valores variados (o servidor sorteou)", totais.size >= 5, "valores distintos: " + totais.size);
     ok("5b) o cartão de rolagem é igual nas duas páginas", JSON.stringify((await cartoes(A))[0]) === JSON.stringify((await cartoes(B))[0]) && (await cartoes(A))[0].autor === "Beto");
-    await B.fill("#dados-formula", "2d6+1");
-    await B.click("#dados-rolar"); await A.waitForTimeout(500);
+    await B.fill("#dados-qtd", "2"); await B.press("#dados-qtd", "Tab");
+    await B.fill("#dados-mod", "1"); await B.press("#dados-mod", "Tab");
+    await B.click('#dados-rapidos [data-lados="6"]'); await A.waitForTimeout(500); // (o dado rápido rola 2d6+1 na hora)
     const r2 = (await cartoes(A))[0];
     ok("5c) 2d6+1 chega a Ana com a fórmula certa e um total de 3 a 13", /^2d6 \[\d+, \d+\] \+ 1$/.test(r2.detalhe ?? "") && Number(r2.total) >= 3 && Number(r2.total) <= 13, JSON.stringify(r2));
 

@@ -2,7 +2,8 @@
 // PAINEL DE AÇÕES DOS TOKENS NO TABULEIRO (HTML): abre no clique direito, para UM token ou para VÁRIOS selecionados (pedido do dono, 17/11/2026). Só oferece o que TODOS os tokens
 // podem receber: se todos têm o status de uma ação (Dano, Cura...), a ação aparece. Clicar numa ação abre um CAMPO dentro do próprio painel (sem janela): digite um número ou dados
 // (ex.: 7, 2d6+3), veja a conta logo abaixo e aperte Enter. Com vários tokens os dados são rolados UMA vez (o mesmo total para todos). "Add condição" liga a condição escolhida em todos.
-// Um token só também ganha a LUZ ("Luz ▾", etapa 2 da visão, 07/12/2026: tocha, vela, magia Luz; só para quem edita o token) e as "extras" (Adicionar à iniciativa, + Nova ação). O "Remover do tabuleiro" de vários continua no cartão de aviso EMBAIXO, como antes.
+// Um token só também ganha a LUZ ("Luz ▸", etapa 2 da visão, 07/12/2026: tocha, vela, magia Luz; só para quem edita o token) e as "extras" (Adicionar à iniciativa).
+// A LUZ e as CONDIÇÕES abrem num PAINEL AO LADO (#menu-grupo-lado; 11/12/2026, pedido do dono: "uma janela ao lado em vez da mesma janela"). O "Remover do tabuleiro" de vários continua no cartão de aviso EMBAIXO, como antes.
 // Fecha com Esc, com um clique fora ou ao aplicar. Os nomes entram por textContent (nunca como HTML).
 // =====================================================================
 
@@ -43,6 +44,10 @@ export interface MenuGrupoMapa {
 
 export function criarMenuGrupoMapa(opcoes: OpcoesMenuGrupoMapa): MenuGrupoMapa {
     const menu = document.getElementById("menu-grupo-mapa") as HTMLElement;
+    // O PAINEL AO LADO (11/12/2026): a lista de luzes ou a grade de condições, encostado no menu (à direita; à esquerda se não couber), na altura do botão que o abriu.
+    const lado = document.getElementById("menu-grupo-lado") as HTMLElement;
+    let ladoDe: "luz" | "condicoes" | null = null;
+    let botaoDoLado: HTMLElement | null = null;
     let alvos: Token[] = [];
     let ponto = { x: 0, y: 0 }; // onde o painel foi aberto (para o re-encaixe quando ele CRESCE: o campo de valor e a grade de condições)
 
@@ -51,16 +56,53 @@ export function criarMenuGrupoMapa(opcoes: OpcoesMenuGrupoMapa): MenuGrupoMapa {
         const caixa = menu.getBoundingClientRect();
         menu.style.left = `${Math.max(4, Math.min(ponto.x, window.innerWidth - caixa.width - 4))}px`;
         menu.style.top = `${Math.max(4, Math.min(ponto.y, window.innerHeight - caixa.height - 4))}px`;
+        posicionarLado();
+    }
+
+    /** O painel ao lado: à DIREITA do menu (à esquerda, se não couber), com o topo na altura do botão que o abriu, sempre dentro da janela. */
+    function posicionarLado(): void {
+        if (lado.hidden) return;
+        const m = menu.getBoundingClientRect();
+        const origem = botaoDoLado?.getBoundingClientRect() ?? m;
+        const c = lado.getBoundingClientRect();
+        let x = m.right + 6;
+        if (x + c.width > window.innerWidth - 4) x = m.left - c.width - 6;
+        lado.style.left = `${Math.max(4, x)}px`;
+        lado.style.top = `${Math.max(4, Math.min(origem.top - 8, window.innerHeight - c.height - 4))}px`;
+    }
+    function fecharLado(): void {
+        lado.hidden = true;
+        lado.replaceChildren();
+        ladoDe = null;
+        botaoDoLado?.classList.remove("aberta");
+        botaoDoLado = null;
+    }
+    /** Abre `conteudo` no painel ao lado (clicar de novo no mesmo botão FECHA; abrir o outro troca o conteúdo). */
+    function abrirAoLado(qual: "luz" | "condicoes", titulo: string, conteudo: HTMLElement, origem: HTMLElement): void {
+        const mesmo = ladoDe === qual;
+        fecharLado();
+        if (mesmo) return;
+        menu.querySelector(".linha-valor-grupo")?.remove(); // (o campo de uma ação fecha: um assunto por vez)
+        menu.querySelectorAll("button.aberta").forEach((b) => b.classList.remove("aberta"));
+        const cabecalho = document.createElement("h1");
+        cabecalho.textContent = titulo;
+        lado.replaceChildren(cabecalho, conteudo);
+        lado.hidden = false;
+        ladoDe = qual;
+        botaoDoLado = origem;
+        origem.classList.add("aberta");
+        posicionarLado();
     }
 
     function fechar(): void {
+        fecharLado();
         menu.hidden = true;
         alvos = [];
         document.removeEventListener("pointerdown", aoApertarFora, true);
         document.removeEventListener("keydown", aoTeclar, true);
     }
     function aoApertarFora(e: PointerEvent): void {
-        if (!menu.contains(e.target as Node)) fechar();
+        if (!menu.contains(e.target as Node) && !lado.contains(e.target as Node)) fechar();
     }
     function aoTeclar(e: KeyboardEvent): void {
         if (e.key !== "Escape") return;
@@ -99,6 +141,7 @@ export function criarMenuGrupoMapa(opcoes: OpcoesMenuGrupoMapa): MenuGrupoMapa {
 
     /** O CAMPO que abre dentro do painel, logo abaixo do botão da ação clicada (só um por vez). */
     function abrirCampo(acao: AcaoDaMesa, depoisDe: HTMLElement): void {
+        fecharLado();
         menu.querySelector(".linha-valor-grupo")?.remove();
         menu.querySelectorAll("button.aberta").forEach((b) => b.classList.remove("aberta"));
         depoisDe.classList.add("aberta");
@@ -152,10 +195,8 @@ export function criarMenuGrupoMapa(opcoes: OpcoesMenuGrupoMapa): MenuGrupoMapa {
      * A ORDEM (pedido do dono, 19/11/2026): o "Morto" SEMPRE em primeiro (acesso rápido), depois as condições LIGADAS (as escolhidas sobem), depois as outras, cada grupo na ordem da lista da mesa.
      * Ao ligar ou desligar uma condição a grade se reordena na hora.
      */
-    /** "Luz ▾": abre a lista de luzes logo abaixo (a acesa fica marcada; botões rápidos e um campo para outro valor); escolher acende e fecha o painel. */
-    function desenharLuzes(token: Token, luz: NonNullable<OpcoesMenuGrupoMapa["luz"]>): void {
-        const existente = menu.querySelector(".grade-luzes-grupo");
-        if (existente) return void existente.remove(); // (clicar de novo em "Luz ▾" fecha a lista)
+    /** "Luz ▸": abre a lista de luzes no PAINEL AO LADO (a acesa fica marcada; botões rápidos e um campo para outro valor); escolher acende e fecha tudo. */
+    function desenharLuzes(token: Token, luz: NonNullable<OpcoesMenuGrupoMapa["luz"]>, origem: HTMLElement): void {
         const lista = criarListaDeLuz({
             atual: luz.atual(token),
             textoApagar: "Apagar a luz",
@@ -164,12 +205,10 @@ export function criarMenuGrupoMapa(opcoes: OpcoesMenuGrupoMapa): MenuGrupoMapa {
                 luz.aoEscolher(token, metros);
             },
         });
-        menu.querySelector(".grade-condicoes-grupo")?.remove();
-        menu.append(lista);
-        caber();
+        abrirAoLado("luz", "Luz", lista, origem);
     }
 
-    function desenharCondicoes(): void {
+    function desenharCondicoes(origem: HTMLElement): void {
         const grade = document.createElement("div");
         grade.className = "grade-condicoes-grupo";
         const itensDaGrade: { id: string; botao: HTMLButtonElement; posicao: number }[] = [];
@@ -202,14 +241,12 @@ export function criarMenuGrupoMapa(opcoes: OpcoesMenuGrupoMapa): MenuGrupoMapa {
             itensDaGrade.push({ id: condicao.id, botao: b, posicao: itensDaGrade.length });
         }
         reordenar();
-        menu.querySelector(".grade-condicoes-grupo")?.remove();
-        menu.querySelector(".grade-luzes-grupo")?.remove(); // (abrir as condições FECHA a lista de luzes, como a Luz fecha as condições: só uma aberta; bug apontado pelo dono, 08/12/2026)
-        menu.append(grade);
-        caber();
+        abrirAoLado("condicoes", "Condições", grade, origem); // (só um assunto no painel ao lado: abrir as condições troca a lista de luzes, e vice-versa)
     }
 
     return {
         abrir(x, y, tokens, extras = []) {
+            fecharLado();
             alvos = [...tokens];
             const titulo = document.createElement("h1");
             titulo.textContent = alvos.length === 1 ? alvos[0].nome : `${alvos.length} tokens selecionados`;
@@ -235,9 +272,11 @@ export function criarMenuGrupoMapa(opcoes: OpcoesMenuGrupoMapa): MenuGrupoMapa {
             const sozinho = alvos[0];
             if (luz && alvos.length === 1 && sozinho && luz.podeUsar(sozinho)) {
                 const acesa = luz.atual(sozinho);
-                itens.push(botao(acesa > 0 ? `Luz: ${String(acesa).replace(".", ",")} m ▾` : "Luz ▾", () => desenharLuzes(sozinho, luz), "Acender ou apagar uma luz no token (tocha, vela, magia Luz): dura enquanto ele estiver no tabuleiro"));
+                const bLuz = botao(acesa > 0 ? `Luz: ${String(acesa).replace(".", ",")} m ▸` : "Luz ▸", () => desenharLuzes(sozinho, luz, bLuz), "Acender ou apagar uma luz no token (tocha, vela, magia Luz): dura enquanto ele estiver no tabuleiro. Abre ao lado");
+                itens.push(bLuz);
             }
-            itens.push(botao("Add condição ▾", () => desenharCondicoes(), alvos.length === 1 ? "Colocar ou tirar uma condição" : "Colocar uma condição em todos os selecionados"));
+            const bCondicao = botao("Add condição ▸", () => desenharCondicoes(bCondicao), alvos.length === 1 ? "Colocar ou tirar uma condição (abre ao lado)" : "Colocar uma condição em todos os selecionados (abre ao lado)");
+            itens.push(bCondicao);
             for (const extra of extras) {
                 const item = botao(extra.texto, () => {
                     fechar();

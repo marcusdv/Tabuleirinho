@@ -1,0 +1,6 @@
+# Quebras de linha por tipo de arquivo (10/12/2026).
+# O Windows lê mal um .bat com quebras de linha do Linux (LF): os saltos (goto) falham e a janela fecha na hora.
+# Por isso o git sempre entrega os .bat com CRLF (no clone, no "Download ZIP" e no GitHub Actions que monta o pacote),
+# e os .sh sempre com LF (no Linux e no macOS, um .sh com CRLF não roda).
+*.bat text eol=crlf
+*.sh  text eol=lf
