@@ -60,12 +60,14 @@ export const TIPOS_DE_DANO: readonly { id: string; nome: string; grupo: string; 
     { id: "corte-horizontal", nome: "Corte horizontal", grupo: "Físico: cortante", cor: 0xff3b3b, dica: "Um corte de lado a lado, com a piscada vermelha e o tremor" },
     { id: "corte-diagonal", nome: "Corte diagonal", grupo: "Físico: cortante", cor: 0xff3b3b, dica: "Um corte na diagonal, do alto à direita para baixo à esquerda" },
     { id: "corte-duplo", nome: "Corte duplo", grupo: "Físico: cortante", cor: 0xff3b3b, dica: "Dois cortes em X, com a piscada vermelha e o tremor" },
-    { id: "corte-aleatorio", nome: "Corte aleatório", grupo: "Físico: cortante", cor: 0xff3b3b, dica: "Sorteia um dos cortes (vertical, horizontal, diagonal ou duplo) a cada golpe" },
+    { id: "corte-alto-e-baixo", nome: "Corte alto e baixo", grupo: "Físico: cortante", cor: 0xff3b3b, dica: "Dois cortes na diagonal: um no alto do token e, logo depois, outro embaixo" },
+    { id: "dilacerar", nome: "Dilacerar", grupo: "Físico: cortante", cor: 0xff3b3b, dica: "Duas lâminas saem juntas do meio do token e abrem para os lados, como duas adagas" },
+    { id: "corte-em-cruz", nome: "Corte em cruz", grupo: "Físico: cortante", cor: 0xff3b3b, dica: "Um corte de cima a baixo e, logo depois, um de lado a lado no meio: uma cruz" },
     { id: "garras", nome: "Garras", grupo: "Físico: cortante", cor: 0xd01818, dica: "Três garras rasgam o token na diagonal, uma depois da outra" },
     { id: "sangramento", nome: "Sangramento", grupo: "Físico: cortante", cor: 0xc4101c, dica: "Três feridas abrem no token e jorram sangue a cada pulso; o sangue escorre e forma uma poça embaixo" },
     // Físico: perfurante
-    { id: "lanca", nome: "Lança", grupo: "Físico: perfurante", cor: 0xff3b3b, dica: "Uma lança estoca o token de lado, rápido, e volta" },
-    { id: "estocada", nome: "Estocada", grupo: "Físico: perfurante", cor: 0xff3b3b, dica: "Uma espada estoca o token em linha reta, com um rastro branco" },
+    { id: "lanca", nome: "Lança", grupo: "Físico: perfurante", cor: 0xff3b3b, dica: "Uma lâmina de luz longa e fina atravessa o token de lado a lado, como uma lança, e sai" },
+    { id: "estocada", nome: "Estocada", grupo: "Físico: perfurante", cor: 0xff3b3b, dica: "Uma lâmina de luz entra pela borda e perfura o token em linha reta, como uma estocada, e sai" },
     { id: "facada-nas-costas", nome: "Facada nas costas", grupo: "Físico: perfurante", cor: 0xb0001a, dica: "Uma fumaça escura surge atrás do token e uma adaga crava pelas costas; o token dá um tranco para a frente" },
     { id: "mordida", nome: "Mordida", grupo: "Físico: perfurante", cor: 0xd62020, dica: "Duas fileiras de dentes fecham no token e deixam a marca" },
     { id: "flecha", nome: "Flecha", grupo: "Físico: perfurante", cor: 0xff3b3b, dica: "Uma flecha voa até o token e crava; o token treme" },
@@ -76,9 +78,9 @@ export const TIPOS_DE_DANO: readonly { id: string; nome: string; grupo: string; 
     { id: "soco", nome: "Soco", grupo: "Físico: impacto", cor: 0xff3b3b, dica: "Um cruzado: um arco curto vem do lado de quem lançou, curva até o meio do token e uma estrela de impacto estoura; o token gira" },
     { id: "chute", nome: "Chute", grupo: "Físico: impacto", cor: 0xff3b3b, dica: "Um arco varre o token de baixo para cima e uma estrela de impacto estoura na ponta; o token gira e treme" },
     { id: "concussao", nome: "Concussão", grupo: "Físico: impacto", cor: 0xff5a3b, dica: "Uma onda de impacto, o token balança amassando e estrelas giram em cima dele" },
-    { id: "esmagamento", nome: "Esmagamento", grupo: "Físico: impacto", cor: 0xff4a3b, dica: "O token é achatado contra o chão, levanta poeira e volta pulando" },
+    { id: "esmagamento", nome: "Esmagamento", grupo: "Físico: impacto", cor: 0xff4a3b, dica: "Quem lança desce um golpe pesado de cima para baixo; o token é achatado contra o chão, levanta poeira e volta pulando" },
     { id: "pedra", nome: "Pedra", grupo: "Físico: impacto", cor: 0x9a8f80, dica: "Uma pedra cai em arco sobre o token e se quebra em pedaços; o token achata" },
-    { id: "atropelamento", nome: "Atropelamento", grupo: "Físico: impacto", cor: 0xc08a50, dica: "Uma roda de carroça passa por cima do token, que fica achatado, com a marca da roda e poeira" },
+    { id: "trombada", nome: "Trombada", grupo: "Físico: impacto", cor: 0xc08a50, dica: "Quem lança toma distância e dá uma trombada com o corpo: o token é empurrado para o outro lado, tomba, escorrega levantando poeira e fica tonto" },
     // Elemental
     { id: "fogo", nome: "Fogo", grupo: "Elemental", cor: 0xff7a1a, dica: "Um clarão e chamas grandes acendem em volta e por cima do token, com brasas; ele termina chamuscado" },
     { id: "magma", nome: "Magma", grupo: "Elemental", cor: 0xff5a1a, dica: "O chão racha em brasa, gotas de lava saltam, a lava sobe pelo token e esfria numa crosta rachada" },
@@ -109,7 +111,7 @@ export const TIPOS_DE_DANO: readonly { id: string; nome: string; grupo: string; 
     { id: "caos", nome: "Caos", grupo: "Mágico", cor: 0xff3bd0, dica: "O raio do caos: um raio de cores trocando bate no token, pedaços de vários elementos giram num redemoinho e o raio salta para fora" },
     { id: "vacuo", nome: "Vácuo", grupo: "Mágico", cor: 0x9fa8ff, dica: "Um ponto escuro no meio do token suga tudo para dentro: o token se contrai e volta num estalo" },
     { id: "desintegracao", nome: "Desintegração", grupo: "Mágico", cor: 0x6bff5a, dica: "Um raio verde atravessa o token; pedacinhos quadrados se soltam dele e somem no ar" },
-    { id: "beijo", nome: "Beijo", grupo: "Mágico", cor: 0xff4f8a, dica: "Uns lábios estalam um beijo no token, deixando a marca de batom; um coração aparece e parte ao meio" },
+    { id: "beijo", nome: "Beijo", grupo: "Mágico", cor: 0xff4f8a, dica: "Um beijão do tamanho do token estala nele e deixa a marca de batom; ele fica corado e tonto" },
     // Sagrado
     { id: "radiante", nome: "Radiante", grupo: "Sagrado", cor: 0xffe680, dica: "Um pilar de luz cai sobre o token, com um clarão e faíscas" },
     { id: "divino", nome: "Divino", grupo: "Sagrado", cor: 0xffd34a, dica: "Uma espada de luz dourada desce do alto e crava no token; raios dourados" },
@@ -139,7 +141,7 @@ export const TIPOS_DE_CURA: readonly { id: string; nome: string; grupo: string; 
     { id: "planta", nome: "Planta", grupo: "Natureza e elementos", cor: 0x5fd35f, dica: "Trepadeiras sobem pelos lados do token com folhas brotando, e um brilho verde cobre o token" },
     { id: "flores", nome: "Flores", grupo: "Natureza e elementos", cor: 0xff8fc8, dica: "Flores desabrocham em volta do token e soltam pétalas" },
     { id: "terra", nome: "Terra", grupo: "Natureza e elementos", cor: 0xb08850, dica: "O chão racha e um monte de terra ergue o token; cristais brotam em volta e viram luz que entra nele" },
-    { id: "primal", nome: "Primal", grupo: "Natureza e elementos", cor: 0xe0a030, dica: "Um anel âmbar no chão, chamas verdes sobem e o token cresce de força" },
+    { id: "primal", nome: "Primal", grupo: "Natureza e elementos", cor: 0xe0a030, dica: "Um anel âmbar acende no chão e dele sobe o espírito de um cervo, que abaixa a cabeça sobre o token e se desfaz em luzes que o curam" },
     { id: "agua", nome: "Água", grupo: "Natureza e elementos", cor: 0x5ab8ff, dica: "Duas correntes de água giram em volta do token, cada vez mais rápido, e entram nele" },
     { id: "fogo", nome: "Fogo", grupo: "Natureza e elementos", cor: 0xffa03a, dica: "Chamas mornas e douradas sobem pelo token, com brasas e um calor que acolhe" },
     { id: "folego", nome: "Fôlego", grupo: "Natureza e elementos", cor: 0xc8f4ff, dica: "Uma mão passa pela testa do token e volta, as gotas de suor voam e uma brisa passa; o token respira fundo" },
@@ -151,12 +153,12 @@ export const TIPOS_DE_CURA: readonly { id: string; nome: string; grupo: string; 
     { id: "temporal", nome: "Temporal", grupo: "Mágica", cor: 0xe0c070, dica: "Um relógio volta no tempo: os ponteiros giram ao contrário e a areia sobe de volta para o token" },
     { id: "musica", nome: "Música", grupo: "Mágica", cor: 0x6be0d5, dica: "Uma pauta gira em volta do token com notas; a cada batida uma onda de som se abre e o token pula" },
     // Cuidados
-    { id: "medicina", nome: "Medicina", grupo: "Cuidados", cor: 0x5fd38f, dica: "Uma atadura envolve o token e cruzes verdes sobem (quem lança puxa de si um esparadrapo e um serrote)" },
+    { id: "medicina", nome: "Medicina", grupo: "Cuidados", cor: 0x5fd38f, dica: "Uma atadura envolve o token e cruzes verdes sobem (quem lança puxa um serrote numa mão e um esparadrapo na outra)" },
     { id: "pocao", nome: "Poção", grupo: "Cuidados", cor: 0xff3b5c, dica: "O token bebe a poção: o frasco inclina na boca, o líquido baixa a cada gole e o token brilha" },
     { id: "culinaria", nome: "Culinária", grupo: "Cuidados", cor: 0xf0b060, dica: "Uma tigela fumegante aparece acima do token; ele dá uma mordida e se anima" },
     { id: "descanso", nome: "Descanso", grupo: "Cuidados", cor: 0x9ab8ff, dica: "Letras Z sobem devagar e o token respira fundo, tranquilo" },
     { id: "energia-vital", nome: "Energia vital", grupo: "Cuidados", cor: 0xff4f7a, dica: "Um coração bate duas vezes sobre o token, com a linha do batimento" },
-    { id: "beijo", nome: "Beijo", grupo: "Cuidados", cor: 0xff7ab0, dica: "Um beijo estala no token, deixando a marca de batom; corações sobem e ele brilha rosado" },
+    { id: "beijo", nome: "Beijo", grupo: "Cuidados", cor: 0xff7ab0, dica: "Um beijão do tamanho do token estala nele e deixa a marca de batom; ele brilha rosado e fica contente" },
     // Sombria
     { id: "demoniaco", nome: "Demoníaco", grupo: "Sombria", cor: 0xc4142c, dica: "Fumaça vermelho-escura entra girando no token, com um selo vermelho embaixo" },
     { id: "necromantica", nome: "Necromântica", grupo: "Sombria", cor: 0xb8f03a, dica: "Fumaça escura e chamas verde-limão sobem; um crânio com chifres e olhos acesos solta energia verde que entra no token" },
@@ -166,8 +168,25 @@ export const TIPOS_DE_CURA: readonly { id: string; nome: string; grupo: string; 
 // A ANIMAÇÃO DE QUEM LANÇA (11/12/2026, pedido do dono): quando o número arrastado sai da rolagem de um token e cai em OUTRO, o token que rolou faz o GESTO do tipo
 // (tabuleiro/animacoesDeLancamento.ts: cada tipo tem o seu). A duração de cada gesto é um múltiplo desta.
 export const MS_ANIMACAO_LANCAMENTO = 560;
-/** Os cortes que o "corte-aleatorio" sorteia (um a cada golpe; quem lança e o alvo usam o MESMO): ver `sortearTipo` em tabuleiro/animacoesBase.ts. */
-export const CORTES_DO_ALEATORIO: readonly string[] = ["corte-vertical", "corte-horizontal", "corte-diagonal", "corte-duplo"];
+/**
+ * As armas FÍSICAS cujo golpe chega no alvo do TAMANHO DE QUEM LANÇOU (11/12/2026, pedido do dono: "uma flechada de um 1x1 num 4x4 seria pequena"). A flecha, o
+ * dardo, a bala, a lança e a pedra são desenhados com o raio do atirador; a borda colorida e o brilho continuam do tamanho do alvo. As mágicas (fogo,
+ * choque, maldição...) ficam do tamanho do alvo. A proporção fica entre os dois limites (um 1×1 num 4×4 dá 0,25: a flecha seria um risco).
+ */
+export const TIPOS_NO_TAMANHO_DE_QUEM_LANCA: readonly string[] = ["flecha", "virote", "bala", "zarabatana", "lanca", "estocada", "pedra"];
+export const ESCALA_MIN_TAMANHO_DE_QUEM_LANCA = 0.4;
+export const ESCALA_MAX_TAMANHO_DE_QUEM_LANCA = 2;
+// O PALCO DA PÁGINA TAGS das Instruções (ui/exemplosDeTags.ts): os dois tokens LADO A LADO numa GRADE, cada um num quadrado (pedido do dono, 11/12/2026). Os botões
+// − e + mudam a DISTÂNCIA, de 1 (colados, quadrados vizinhos) a 5 quadrados; o palco não muda de tamanho: quando não cabe, a CASA (e os tokens) diminui.
+export const LARGURA_PALCO_TAGS = 400; // px de CSS
+export const ALTURA_PALCO_TAGS = 250;
+export const PX_CASA_MAX_PALCO_TAGS = 96; // o lado de uma casa com os tokens perto (o maior tamanho)
+export const PX_MARGEM_PALCO_TAGS = 36; // o espaço livre à esquerda e à direita (para os gestos de quem lança, que às vezes vão para trás)
+export const FRACAO_ALTURA_TOKENS_PALCO_TAGS = 0.62; // a altura do centro dos tokens (o espaço maior fica EM CIMA, para as animações que sobem)
+export const DISTANCIA_MIN_PALCO_TAGS = 1; // em quadrados (1 = colados)
+export const DISTANCIA_MAX_PALCO_TAGS = 5;
+export const DISTANCIA_INICIAL_PALCO_TAGS = 1;
+
 export const MS_ANTECEDENCIA_LANCAMENTO = 200; // o gesto de quem lança começa ANTES do dano/cura no alvo (4ª rodada, 11/12/2026, pedido do dono: "para indicar que ele fez antes")
 export const AVANCO_GOLPE_LANCAMENTO = 0.35; // quanto o token avança até o alvo no golpe, em raios
 export const COICE_DISPARO_LANCAMENTO = 0.15; // quanto o token recua no disparo, em raios
@@ -372,7 +391,7 @@ export const ALFA_MAX_EMANACAO = 1; // ...até 0% (opaca)
 export const EMANACAO_INICIAL_TOKEN = { casas: 2, cor: 0x42a5f5, alfa: 0.25 }; // ao ligar a emanação num token: 3 m, azul, bem leve
 export const MAX_TAMANHO_AREA = 40; // o maior tamanho de uma área, em casas (60 m)
 export const MAX_TAMANHO_DA_CRIATURA_NA_AREA = 4; // o corpo de uma emanação vai de 1×1 a 4×4 casas (como os tokens)
-export const ALFA_PREENCHIMENTO_AREA = 0.34; // a opacidade de abertura das casas pintadas de uma área (a pessoa a muda no painel, de ALFA_MIN_AREA a ALFA_MAX_AREA)
+export const ALFA_PREENCHIMENTO_AREA = 0.15; // a opacidade de abertura das casas pintadas de uma área = 85% de TRANSPARÊNCIA no painel (era 0,34; pedido do dono, 11/12/2026). A pessoa a muda no painel, de ALFA_MIN_AREA a ALFA_MAX_AREA; quem já mudou fica com a dela (guardada no navegador)
 export const ALFA_MIN_AREA = 0.01; // a mais transparente (99% de transparência)
 export const ALFA_MAX_AREA = 1; // a mais opaca (0% de transparência)
 export const ALFA_PREVIA_AREA = 0.5; // a das casas de uma área ainda sendo posicionada (um pouco mais forte, para se ver bem)

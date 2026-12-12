@@ -53,7 +53,7 @@ ok("1c) as [expressões] de dentro NÃO viram rolagens soltas (a lista da págin
 // 2) clicar no nome manda o cartão ao chat
 await p.locator(".cartao-previa-nome").click();
 await p.waitForTimeout(500);
-ok("2a) clicar no nome avisa que foi ao chat", /enviado ao chat/.test(await p.locator("#editor-ficha-aviso").textContent()), await p.locator("#editor-ficha-aviso").textContent());
+ok("2a) clicar no nome NÃO mostra aviso de sucesso na ficha (saiu a pedido do dono, 12/12/2026: o cartão aparece no chat)", !/enviado ao chat/.test((await p.locator("#editor-ficha-aviso").textContent()) ?? ""), await p.locator("#editor-ficha-aviso").textContent());
 await p.locator("#editor-ficha-x").click();
 await p.waitForTimeout(300);
 await p.click("#lateral-aba-chat");

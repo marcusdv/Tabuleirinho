@@ -36,7 +36,7 @@ export function criarAjudaFichas(): void {
     // (o TÍTULO do topo saiu em 11/12/2026, pedido do dono; o nome de cada página continua no texto copiado)
     type Pagina = "fichas" | "tags" | "ia";
     const nomeDaPagina = (qual: Pagina): string => (qual === "fichas" ? "Instruções: variáveis e rolagens\n\n" : qual === "tags" ? "Instruções: tags, cores e cartões\n\n" : ""); // (a skill da IA vai sem título)
-    const exemplos = criarExemplosDeTags(pegar("ajuda-tags-dano"), pegar("ajuda-tags-cura"), pegar("ajuda-tags-palco"), pegar("ajuda-tags-legenda"));
+    const exemplos = criarExemplosDeTags(pegar("ajuda-tags-dano"), pegar("ajuda-tags-cura"), pegar("ajuda-tags-palco"));
     criarExemplosDeCartoes(pegar("ajuda-cartoes-cores"), pegar("ajuda-cartoes-modelos"), pegar("ajuda-cartoes-previa"), pegar("ajuda-cartoes-codigo"));
     let pagina: Pagina = "fichas";
     function mostrarPagina(qual: Pagina): void {

@@ -857,6 +857,27 @@ export interface SeguinteDaRolagem {
 export function rolarDaAnalise(analise: AnaliseDaFicha, indice: number, nomeDaFicha: string, sortear: () => number): Resultado<RolagemDeFicha> {
     const rolagem = Number.isSafeInteger(indice) ? analise.rolagens[indice] : undefined;
     if (!rolagem) return falha("Essa rolagem não existe.");
+    return rolarFormulaDaAnalise(rolagem, analise, nomeDaFicha, sortear);
+}
+
+/**
+ * Rola SÓ UMA [expressão] de dentro de um CARTÃO (11/12/2026, pedido do dono: as rolagens do cartão viram botões, como as da ficha): o resultado é o de uma
+ * rolagem comum (o mesmo cartão no chat, o número que se arrasta até o token, a tag de dano ou de cura), com o NOME do cartão. Mesmas regras de `rolarDaAnalise`.
+ */
+export function rolarExpressaoDoCartao(analise: AnaliseDaFicha, indiceDoCartao: number, indiceDaExpressao: number, nomeDaFicha: string, sortear: () => number): Resultado<RolagemDeFicha> {
+    const cartao = Number.isSafeInteger(indiceDoCartao) ? analise.cartoes[indiceDoCartao] : undefined;
+    const expressao = cartao && Number.isSafeInteger(indiceDaExpressao) ? cartao.expressoes[indiceDaExpressao] : undefined;
+    if (!cartao || !expressao) return falha("Essa rolagem do cartão não existe.");
+    return rolarFormulaDaAnalise({ nome: cartao.nome, ...expressao }, analise, nomeDaFicha, sortear);
+}
+
+/** O miolo das duas: rola uma fórmula já analisada (`resolvida` = com as variáveis trocadas pelos valores) e monta o resultado para o chat. */
+function rolarFormulaDaAnalise(
+    rolagem: { nome: string; formula: string; resolvida: string | null; erro: string | null; efeito: EfeitoDeRolagem | null; tipoDoEfeito: string | null },
+    analise: AnaliseDaFicha,
+    nomeDaFicha: string,
+    sortear: () => number,
+): Resultado<RolagemDeFicha> {
     if (rolagem.erro !== null || rolagem.resolvida === null) return falha(rolagem.erro ?? "Essa rolagem tem um erro.");
     const arvore = analisarConta(rolagem.formula);
     if (!arvore.ok) return arvore;

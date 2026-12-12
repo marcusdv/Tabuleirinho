@@ -1,7 +1,7 @@
 // Testes RÁPIDOS (sem navegador) das fórmulas das fichas e do "/r" do chat. Rodar: npm run test:unidade
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { analisarAbas, analisarFicha, calcularConta, rolarConta } from "../../src/formulas.ts";
+import { analisarAbas, analisarFicha, calcularConta, rolarConta, rolarExpressaoDoCartao } from "../../src/formulas.ts";
 
 /** Um "sorteador" previsível: devolve os valores dados, em ordem (0 = sai 1; 0,999 = sai o maior lado). */
 const sorteios = (...valores: number[]): (() => number) => {
@@ -57,4 +57,20 @@ test("a marca de cor de um cartão numa página que não é a 1ª tem a posiçã
     assert.ok(cartao.posCor);
     assert.equal(pagina2.slice(cartao.posCor.inicio, cartao.posCor.fim), "{ciano}");
     assert.equal(pagina2.slice(cartao.posNome.inicio, cartao.posNome.fim), "(Alerta)");
+});
+
+test("rolarExpressaoDoCartao (11/12/2026): rola SÓ uma [expressão] de dentro do cartão, com o nome do cartão e a tag dela", () => {
+    const texto = 'MOD:: 3\n(Bola de Fogo)"""\nCD [8 + MOD]. Dano: [2d6 + MOD]{dano:fogo}.\n"""';
+    const analise = analisarAbas([texto])[0];
+    const r = rolarExpressaoDoCartao(analise, 0, 1, "Maga", sorteios(0, 0.999)); // (1 e 6)
+    assert.ok(r.ok);
+    if (!r.ok) return;
+    assert.equal(r.valor.nome, "Bola de Fogo");
+    assert.equal(r.valor.total, 1 + 6 + 3);
+    assert.equal(r.valor.efeito, "dano");
+    assert.equal(r.valor.tipoDoEfeito, "fogo");
+    const conta = rolarExpressaoDoCartao(analise, 0, 0, "Maga", sorteios(0)); // (a conta sem dado também "rola": dá o valor)
+    assert.ok(conta.ok && conta.valor.total === 11);
+    assert.equal(rolarExpressaoDoCartao(analise, 0, 5, "Maga", sorteios(0)).ok, false); // (não existe)
+    assert.equal(rolarExpressaoDoCartao(analise, 3, 0, "Maga", sorteios(0)).ok, false);
 });

@@ -17,7 +17,7 @@ import { Assets, Container, FederatedPointerEvent, Graphics, PointData, Sprite, 
 import { buscarCondicao } from "../condicoes";
 import { ALPHA_RETANGULO_SELECAO, ALTURA_BARRA_STATUS, COR_SELECAO, FOLGA_TOKEN, ALPHA_TILE_SELECAO, LARGURA_BORDA_TOKEN, MS_DUPLO_CLIQUE, PX_DUPLO_CLIQUE, TAMANHO_CASA, TAMANHO_NUMERO_BARRA, VAO_BARRA_STATUS, VAO_BARRA_TOKEN, ANEL_VEZ, COR_ANEL_VEZ, MS_ANTECEDENCIA_LANCAMENTO, MS_BARRA_RESPOSTA, MS_BARRA_EFEITO, MS_BARRA_CLARAO, COR_BARRA_DANO, COR_BARRA_CURA } from "../config";
 import { areaDaEmanacao } from "../areas";
-import { aplicarDeformacao, criarEfeitoDeVida, sortearTipo, type EfeitoDeVida } from "./animacoesDeVida";
+import { aplicarDeformacao, criarEfeitoDeVida, type EfeitoDeVida } from "./animacoesDeVida";
 import { criarEfeitoDeLancamento } from "./animacoesDeLancamento";
 import { freiando, misturar } from "./animacoesBase";
 import { pintarArea } from "./formaDeArea";
@@ -260,7 +260,7 @@ export function criarTokens(
      * raiz do token (anda com ele) e some sozinho no fim.
      */
     function animarVida(token: Token, view: ViewToken, tipo: "dano" | "cura", tipoPedido: string | null = null, lancador: Token | null = null): void {
-        const tipoDoEfeito = sortearTipo(tipoPedido) ?? null; // (o "corte-aleatorio" sorteia AQUI, uma vez: quem lança e o alvo fazem o mesmo corte)
+        const tipoDoEfeito = tipoPedido ?? null;
         // QUEM LANÇOU (outro token à vista): faz o gesto JÁ, e o dano/cura no alvo começa MS_ANTECEDENCIA_LANCAMENTO depois, chegando do lado dele (4ª rodada, 11/12/2026).
         const comLancador = lancador && lancador.id !== token.id && naCenaAtual(lancador) && views.has(lancador.id) ? lancador : null;
         if (comLancador) animarLancamento(comLancador, token, tipo, tipoDoEfeito);
@@ -275,7 +275,7 @@ export function criarTokens(
                 animacoesAtivas.delete(token.id);
                 return;
             }
-            rodarEfeito(view, criarEfeitoDeVida(tipo, tipoDoEfeito, raio, origem), raio, () => animacoesAtivas.delete(token.id));
+            rodarEfeito(view, criarEfeitoDeVida(tipo, tipoDoEfeito, raio, origem, comLancador ? raioDoToken(comLancador.size) : undefined), raio, () => animacoesAtivas.delete(token.id)); // (a flecha de um 1×1 num 4×4 chega pequena)
         };
         if (comLancador) window.setTimeout(comecar, MS_ANTECEDENCIA_LANCAMENTO);
         else comecar();

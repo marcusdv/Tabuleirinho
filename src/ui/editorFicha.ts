@@ -54,7 +54,7 @@ import {
     type Token,
     valoresAtuaisDaFicha,
 } from "../estado";
-import { analisarAbas, calcularConta, trechosDoTexto, type AnaliseDaFicha, type CartaoFicha, type EfeitoDeRolagem, type Resultado, type VariavelFicha } from "../formulas";
+import { analisarAbas, calcularConta, trechosDoTexto, type AnaliseDaFicha, type CartaoFicha, type EfeitoDeRolagem, type ExpressaoDoCartao, type Resultado, type RolagemFicha, type VariavelFicha } from "../formulas";
 import { ehLinhaDeVariavel, formatarTexto, lerPedacos } from "../formatacao";
 import { formaDoDado } from "./formaDado";
 
@@ -80,7 +80,7 @@ export interface OpcoesEditorFicha {
      * `versao` (a SALVA: o servidor é quem sabe o texto e sorteia). Devolve uma mensagem de erro para mostrar na janela, ou null se deu certo (o
      * resultado aparece no chat; online, um erro do servidor volta depois por `recusada`). `secreta` = MODO MESTRE (escolhido no clique direito): só o(s) mestre(s) e quem rolou veem.
      */
-    aoRolar(id: number, versao: number, aba: number, indice: number, token: number | null, secreta?: boolean): string | null;
+    aoRolar(id: number, versao: number, aba: number, indice: number, token: number | null, secreta?: boolean, cartao?: number): string | null; // (`cartao`: `indice` é uma rolagem de DENTRO desse cartão)
     /** ACESSO RÁPIDO (06/12/2026): esta rolagem (ficha, página, nome) já está lá? */
     estaNoAcessoRapido(ficha: number, aba: number, nome: string, cartao?: boolean): boolean;
     /** Põe (`colocar`) ou tira a rolagem do acesso rápido (pelo clique direito nela). */
@@ -98,6 +98,11 @@ export interface OpcoesEditorFicha {
 
 /** O que cada JANELA recebe: tudo o que o editor recebe, menos o aviso das fichas abertas (quem junta as janelas é o gerente). */
 type OpcoesJanela = Omit<OpcoesEditorFicha, "aoMudarAbertas">;
+/** O que recebe um TIPO de dano ou de cura pelo clique direito: uma rolagem solta ou uma [expressão] de dentro de um cartão (`chave` = qual troca ela é, na fila de trocas). */
+interface AlvoDoTipo {
+    ler(): RolagemFicha | ExpressaoDoCartao | undefined;
+    chave: string;
+}
 
 export interface EditorFicha {
     /**
@@ -780,7 +785,11 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
                 span.title = trecho.erro ? trecho.dica : `Clique para mandar o cartão ao chat: ${trecho.dica}`;
                 if (trecho.cartao !== null) span.dataset.cartao = String(trecho.cartao);
             }
-            if (trecho.tipo === "cartao-formula") span.title = trecho.dica; // (a conta já resolvida, ou o erro)
+            if (trecho.tipo === "cartao-formula") {
+                span.title = trecho.dica; // (a conta já resolvida, ou o erro)
+                const indice = trecho.cartao === null ? -1 : (analise.cartoes[trecho.cartao]?.expressoes.findIndex((x) => x.pos.inicio === trecho.inicio) ?? -1);
+                if (indice >= 0) span.dataset.expressaoCartao = `${trecho.cartao}:${indice}`; // (o clique direito escolhe o tipo de dano ou de cura dela)
+            }
             pedacos.append(span);
             posicao = trecho.fim;
         }
@@ -909,8 +918,26 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         if (rolagem.erro !== null) return mostrarAviso(`Não dá para rolar "${rolagem.nome}": ${rolagem.erro}`, true);
         const erro = opcoes.aoRolar(base.id, base.versao, abaAtual, indice, tokenDaAbertura?.id ?? null, secreta);
         if (erro) return mostrarAviso(erro, true);
-        mostrarAviso(`"${rolagem.nome}" rolada: veja o resultado no chat.`);
+        // (sem aviso de sucesso: o "rolada: veja o resultado no chat" saiu a pedido do dono, 12/12/2026; os avisos de ERRO continuam)
         aguardandoRolagem = true; // (online, um erro do servidor nos próximos instantes é desta rolagem)
+        setTimeout(() => (aguardandoRolagem = false), 3000);
+    }
+
+    /**
+     * Rola SÓ UMA rolagem de dentro de um CARTÃO (11/12/2026, pedido do dono: as rolagens do cartão viram botões, como as da ficha). Mesmas regras do `rolar`; no chat
+     * sai uma rolagem comum com o nome do cartão (o número se arrasta até o token, com a tag dela).
+     */
+    function rolarExpressao(indiceDoCartao: number, indiceDaExpressao: number, secreta = false): void {
+        if (!base) return;
+        const cartao = ultimaAnalise?.cartoes[indiceDoCartao];
+        const expressao = cartao?.expressoes[indiceDaExpressao];
+        if (!cartao || !expressao) return;
+        if (excluida || maisNova !== null) return mostrarAviso("Esta ficha foi alterada por outra pessoa. Carregue a versão atual para rolar.", true);
+        if (sujo()) return mostrarAviso("Salve a ficha (Ctrl+S) para rolar com as mudanças que você fez.", true);
+        if (expressao.erro !== null) return mostrarAviso(`Não dá para rolar [${expressao.formula}]: ${expressao.erro}`, true);
+        const erro = opcoes.aoRolar(base.id, base.versao, abaAtual, indiceDaExpressao, tokenDaAbertura?.id ?? null, secreta, indiceDoCartao);
+        if (erro) return mostrarAviso(erro, true);
+        aguardandoRolagem = true;
         setTimeout(() => (aguardandoRolagem = false), 3000);
     }
 
@@ -924,7 +951,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
         if (cartao.erro !== null) return mostrarAviso(`Não dá para usar "${cartao.nome}": ${cartao.erro}`, true);
         const erro = opcoes.aoUsarCartao(base.id, base.versao, abaAtual, indice, tokenDaAbertura?.id ?? null, secreta);
         if (erro) return mostrarAviso(erro, true);
-        mostrarAviso(`"${cartao.nome}" enviado ao chat.`);
+        // (sem aviso de sucesso: o "enviado ao chat" saiu a pedido do dono, 12/12/2026)
         aguardandoRolagem = true; // (online, um erro do servidor nos próximos instantes é deste cartão)
         setTimeout(() => (aguardandoRolagem = false), 3000);
     }
@@ -1211,6 +1238,40 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
                     bloco.append(trecho);
                 }
             };
+            // As [EXPRESSÕES] DE CARTÃO deste pedaço da linha (11/12/2026): continuam com a mesma cara, mas dentro de um span marcado, para o clique direito escolher o
+            // tipo de dano ou de cura de cada uma (rolarComMenu).
+            const expressoesDoCartao = (ultimaAnalise?.cartoes ?? []).flatMap((c, ci) => c.expressoes.map((x, ei) => ({ ci, ei, x, ini: x.pos.inicio - deslocamento, fim: x.pos.fim - deslocamento })));
+            const acrescentarComExpressoes = (de: number, ate: number): void => {
+                let posicao = de;
+                for (const x of expressoesDoCartao) {
+                    if (x.ini < posicao || x.fim > ate) continue;
+                    acrescentarTexto(linha.slice(posicao, x.ini));
+                    const marca = document.createElement("span");
+                    marca.dataset.expressaoCartao = `${x.ci}:${x.ei}`;
+                    if (x.x.temDado) {
+                        // Com DADO: um BOTÃO de rolagem, igual ao de uma rolagem sem nome da ficha (11/12/2026, pedido do dono): clicar rola só ela; o clique direito escolhe o tipo.
+                        marca.className = "rolagem-previa" + (x.x.erro ? " com-erro" : "");
+                        marca.dataset.rolarExpressao = "";
+                        marca.setAttribute("role", "button");
+                        const principal = dadoPrincipal(x.x.formula);
+                        if (principal !== null) marca.dataset.lados = String(principal);
+                        marca.title = x.x.erro ?? `Clique para rolar: ${x.x.resolvida ?? x.x.formula} (o cartão inteiro vai pelo nome dele)`;
+                        // (o BOTÃO é a conta só, sem os colchetes nem a {tag}, com o fundo na cor do dado, como o nome de uma rolagem; a tag aparece no ícone de espada ou coração)
+                        const nome = document.createElement("span");
+                        nome.className = "rolagem-previa-nome";
+                        nome.append(...pecasDaFormula(x.x.formula.trim()));
+                        marca.append(nome);
+                        const efeito = iconeDoEfeito(x.x.efeito);
+                        if (efeito) marca.append(efeito);
+                    } else {
+                        marca.className = "cartao-expressao-previa"; // (uma CONTA sem dado, como [CD_MAGIA]: continua texto; o clique direito ainda escolhe a tag)
+                        marca.textContent = linha.slice(x.ini, x.fim);
+                    }
+                    bloco.append(marca);
+                    posicao = x.fim;
+                }
+                acrescentarTexto(linha.slice(posicao, ate));
+            };
             // Variáveis NÃO têm formatação (nem rolagem): texto puro. Se o valor é uma CONTA, na leitura o texto da conta é TROCADO pelo RESULTADO ("FOR:: 10 + 2" aparece "FOR:: 12"); na edição
             // continua a conta (pedido do dono, 23/11/2026; antes o resultado aparecia ao lado, "= 12").
             if (ehLinhaDeVariavel(linha)) {
@@ -1245,7 +1306,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
             let cursor = prefixo;
             for (const { rolagem, indice, ini, fim } of naLinha) {
                 if (ini < cursor) continue; // (trechos que se encostam: ignora o segundo)
-                acrescentarTexto(linha.slice(cursor, ini));
+                acrescentarComExpressoes(cursor, ini);
                 const botao = document.createElement("span");
                 botao.className = "rolagem-previa" + (rolagem.erro ? " com-erro" : "");
                 const principal = dadoPrincipal(rolagem.formula);
@@ -1273,7 +1334,7 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
                 bloco.append(botao);
                 cursor = fim;
             }
-            acrescentarTexto(linha.slice(cursor));
+            acrescentarComExpressoes(cursor, linha.length);
             return bloco;
         });
     }
@@ -1487,11 +1548,16 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
     previa.addEventListener("click", (e) => {
         const botao = (e.target as HTMLElement).closest<HTMLElement>("[data-rolagem]");
         if (botao) return rolar(Number(botao.dataset.rolagem)); // clicar numa ROLAGEM rola (e a leitura continua)
+        const daCartao = (e.target as HTMLElement).closest<HTMLElement>("[data-rolar-expressao]");
+        if (daCartao) {
+            const [ci, ei] = (daCartao.dataset.expressaoCartao ?? "").split(":").map(Number);
+            return rolarExpressao(ci, ei); // clicar numa rolagem de DENTRO de um cartão rola só ela
+        }
         const cartao = (e.target as HTMLElement).closest<HTMLElement>("[data-cartao]");
         if (cartao) usarCartao(Number(cartao.dataset.cartao)); // clicar no nome de um CARTÃO o manda ao chat (e a leitura continua)
     });
     previa.addEventListener("dblclick", (e) => {
-        if ((e.target as HTMLElement).closest("[data-rolagem], [data-cartao], [data-alternar-cartao]")) return; // (o duplo clique numa rolagem ou num cartão não sai da leitura)
+        if ((e.target as HTMLElement).closest("[data-rolagem], [data-cartao], [data-alternar-cartao], [data-rolar-expressao]")) return; // (o duplo clique numa rolagem ou num cartão não sai da leitura)
         mostrarPrevia(false);
     });
 
@@ -1826,6 +1892,18 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
     const rolarComMenu = (e: MouseEvent): void => {
         const alvo = e.target as HTMLElement;
         const rolagem = alvo.closest<HTMLElement>("[data-rolagem]");
+        // Uma [EXPRESSÃO] DENTRO de um cartão (11/12/2026): o menu do cartão + o tipo de dano ou de cura DESTA expressão.
+        const expressao = alvo.closest<HTMLElement>("[data-expressao-cartao]");
+        if (!rolagem && expressao) {
+            const [indiceDoCartao, indiceDaExpressao] = (expressao.dataset.expressaoCartao ?? "").split(":").map(Number);
+            if (ultimaAnalise?.cartoes[indiceDoCartao]?.expressoes[indiceDaExpressao]) {
+                e.preventDefault();
+                // (um BOTÃO de rolagem do cartão: o menu rola só ela, de mestre ou livre, e escolhe o tipo dela; uma conta sem dado: o menu do cartão + o tipo)
+                if (expressao.dataset.rolarExpressao !== undefined) abrirMenuDeRolagem(e.clientX, e.clientY, (secreta) => rolarExpressao(indiceDoCartao, indiceDaExpressao, secreta), itensDeTipoDaExpressao(indiceDoCartao, indiceDaExpressao));
+                else abrirMenuDeRolagem(e.clientX, e.clientY, (secreta) => usarCartao(indiceDoCartao, secreta), [...extrasDoCartao(indiceDoCartao), ...itensDeTipoDaExpressao(indiceDoCartao, indiceDaExpressao)], somenteLeitura ? undefined : linhaDeCoresDoCartao(indiceDoCartao));
+                return;
+            }
+        }
         // O CARTÃO: o nome dele ou QUALQUER PARTE da caixa (o texto, o botão de esconder; 11/12/2026, pedido do dono: antes só o nome abria o menu).
         const cartao = rolagem ? null : (alvo.closest<HTMLElement>("[data-cartao]") ?? alvo.closest(".cartao-previa")?.querySelector<HTMLElement>("[data-cartao]") ?? null);
         if (!rolagem && !cartao) return; // (fora de uma rolagem ou de um cartão, o clique direito continua o do navegador: copiar, colar...)
@@ -1853,19 +1931,19 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
             const indice = Number(cartao.dataset.cartao);
             // A COR do cartão (08/12/2026, pedido do dono): a linha de cores embaixo do menu (as da barra rápida). Só quem pode editar a ficha.
             // O ACESSO RÁPIDO (08/12/2026, pedido do dono): o cartão também vai para a barra do pé do mapa (teclas 1 a 9), como uma rolagem.
-            const nome = ultimaAnalise?.cartoes[indice]?.nome;
-            const extras =
-                base && nome !== undefined
-                    ? (() => {
-                          const item = { ficha: base.id, aba: abaAtual, indice, nome, token: tokenDaAbertura?.id ?? null, cartao: true };
-                          return opcoes.estaNoAcessoRapido(base.id, abaAtual, nome, true)
-                              ? [{ titulo: "Tirar do acesso rápido", acao: () => opcoes.aoAlternarAcessoRapido(item, false) }]
-                              : [{ titulo: "Adicionar ao acesso rápido", dica: "Um espaço na barra do pé do mapa (teclas 1 a 9)", acao: () => opcoes.aoAlternarAcessoRapido(item, true) }];
-                      })()
-                    : [];
-            abrirMenuDeRolagem(e.clientX, e.clientY, (secreta) => usarCartao(indice, secreta), extras, somenteLeitura ? undefined : linhaDeCoresDoCartao(indice));
+            abrirMenuDeRolagem(e.clientX, e.clientY, (secreta) => usarCartao(indice, secreta), extrasDoCartao(indice), somenteLeitura ? undefined : linhaDeCoresDoCartao(indice));
         }
     };
+
+    /** Os itens do ACESSO RÁPIDO no menu de um cartão (o cartão também vai para a barra do pé do mapa, teclas 1 a 9). */
+    function extrasDoCartao(indice: number): ItemExtraDoMenuDeRolagem[] {
+        const nome = ultimaAnalise?.cartoes[indice]?.nome;
+        if (!base || nome === undefined) return [];
+        const item = { ficha: base.id, aba: abaAtual, indice, nome, token: tokenDaAbertura?.id ?? null, cartao: true };
+        return opcoes.estaNoAcessoRapido(base.id, abaAtual, nome, true)
+            ? [{ titulo: "Tirar do acesso rápido", acao: () => opcoes.aoAlternarAcessoRapido(item, false) }]
+            : [{ titulo: "Adicionar ao acesso rápido", dica: "Um espaço na barra do pé do mapa (teclas 1 a 9)", acao: () => opcoes.aoAlternarAcessoRapido(item, true) }];
+    }
 
     /**
      * As CORES do menu do clique direito de um cartão: a PALETA_DE_CORES, "sem cor" (o verde-água) e "Outra cor" (o seletor livre; 10/12/2026, pedido do dono: "mais cores e
@@ -1898,20 +1976,30 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
      * "igual ao das instruções"), na ordem de GRUPOS_DE_DANO / GRUPOS_DE_CURA.
      */
     function itensDeTipoDaRolagem(indice: number): ItemExtraDoMenuDeRolagem[] {
-        const rolagem = ultimaAnalise?.rolagens[indice];
+        return itensDeTipo({ ler: () => ultimaAnalise?.rolagens[indice], chave: `tipo:${indice}` });
+    }
+    /**
+     * O MESMO menu de tipo para uma [expressão] DENTRO DE UM CARTÃO (11/12/2026, pedido do dono: "cartões podem ter rolagens de dano"): o clique direito numa
+     * expressão do cartão abre o menu do cartão com "Tipo de dano ▸" e "Tipo de cura ▸" dessa expressão.
+     */
+    function itensDeTipoDaExpressao(cartao: number, expressao: number): ItemExtraDoMenuDeRolagem[] {
+        return itensDeTipo({ ler: () => ultimaAnalise?.cartoes[cartao]?.expressoes[expressao], chave: `tipo:${cartao}:${expressao}` });
+    }
+    function itensDeTipo(alvo: AlvoDoTipo): ItemExtraDoMenuDeRolagem[] {
+        const rolagem = alvo.ler();
         if (!rolagem || somenteLeitura) return [];
         const opcoes = (efeito: EfeitoDeRolagem, grupos: readonly string[], lista: readonly { id: string; nome: string; dica: string; grupo: string }[]): OpcaoDoLado[] => [
-            { titulo: "Comum", dica: efeito === "dano" ? "Dano sem tipo: {dano}" : "Cura sem tipo: {cura}", marcado: rolagem.efeito === efeito && rolagem.tipoDoEfeito === null, acao: () => mudarTipoDaRolagem(indice, efeito, null) },
+            { titulo: "Comum", dica: efeito === "dano" ? "Dano sem tipo: {dano}" : "Cura sem tipo: {cura}", marcado: rolagem.efeito === efeito && rolagem.tipoDoEfeito === null, acao: () => mudarTipo(alvo, efeito, null) },
             ...grupos.flatMap((g) =>
                 lista
                     .filter((x) => x.grupo === g)
-                    .map((x) => ({ titulo: x.nome, grupo: g, dica: `${x.dica}: {${efeito}:${x.id}}`, marcado: rolagem.efeito === efeito && rolagem.tipoDoEfeito === x.id, acao: () => mudarTipoDaRolagem(indice, efeito, x.id) })),
+                    .map((x) => ({ titulo: x.nome, grupo: g, dica: `${x.dica}: {${efeito}:${x.id}}`, marcado: rolagem.efeito === efeito && rolagem.tipoDoEfeito === x.id, acao: () => mudarTipo(alvo, efeito, x.id) })),
             ),
         ];
         return [
-            { titulo: "Tipo de dano ▸", dica: "A animação no token quando este número tira vida", lado: { titulo: "Tipo de dano", opcoes: opcoes("dano", GRUPOS_DE_DANO, TIPOS_DE_DANO) } },
-            { titulo: "Tipo de cura ▸", dica: "A animação no token quando este número cura", lado: { titulo: "Tipo de cura", opcoes: opcoes("cura", GRUPOS_DE_CURA, TIPOS_DE_CURA) } },
-            ...(rolagem.efeito !== null ? [{ titulo: "Tirar o efeito", dica: "Sem tag: o número arrastado tira vida, com a animação comum", acao: () => mudarTipoDaRolagem(indice, null, null) }] : []),
+            { titulo: "Tipo de dano ▸", dica: "A animação no token quando este número tira vida. Use na rolagem de DANO, não na de ataque", lado: { titulo: "Tipo de dano", opcoes: opcoes("dano", GRUPOS_DE_DANO, TIPOS_DE_DANO) } },
+            { titulo: "Tipo de cura ▸", dica: "A animação no token quando este número cura. Use na rolagem de CURA, não na de ataque", lado: { titulo: "Tipo de cura", opcoes: opcoes("cura", GRUPOS_DE_CURA, TIPOS_DE_CURA) } },
+            ...(rolagem.efeito !== null ? [{ titulo: "Tirar o efeito", dica: "Sem tag: o número arrastado tira vida, com a animação comum", acao: () => mudarTipo(alvo, null, null) }] : []),
         ];
     }
 
@@ -1919,20 +2007,20 @@ function criarJanelaFicha(raiz: HTMLElement, opcoes: OpcoesJanela, gancho: Ganch
      * Muda o TIPO DO EFEITO de uma rolagem: troca a etiqueta logo depois do "]" no TEXTO da ficha (`{dano:fogo}`, `{cura}`, ou nada). Como a cor do cartão: se a ficha
      * não tinha outras mudanças, SALVA na hora; durante um salvamento, a troca entra na FILA.
      */
-    function mudarTipoDaRolagem(indice: number, efeito: EfeitoDeRolagem | null, tipo: string | null, salvarDepois = true): void {
-        const rolagem = ultimaAnalise?.rolagens[indice];
+    function mudarTipo(alvo: AlvoDoTipo, efeito: EfeitoDeRolagem | null, tipo: string | null, salvarDepois = true): void {
+        const rolagem = alvo.ler();
         if (!rolagem || somenteLeitura) return;
         const estavaSalva = !sujo();
         const texto = campoTexto.value;
-        const { inicio, fim } = rolagem.posFormula; // (do "[" até o fim da etiqueta, se havia)
+        const { inicio, fim } = "posFormula" in rolagem ? rolagem.posFormula : rolagem.pos; // (do "[" até o fim da etiqueta, se havia: igual na rolagem e na expressão do cartão)
         const fecha = texto.lastIndexOf("]", fim - 1); // (a etiqueta nunca tem "]": o último "]" é o que fecha a fórmula)
         if (fecha < inicio) return;
         const etiqueta = efeito === null ? "" : `{${efeito}${tipo ? `:${tipo}` : ""}}`;
         campoTexto.value = texto.slice(0, fecha + 1) + etiqueta + texto.slice(fim);
         campoTexto.dispatchEvent(new Event("input")); // (o rascunho, a análise e a leitura se refazem como numa digitação)
         if (salvando) {
-            trocasNaFila = trocasNaFila.filter((x) => x.aba !== abaAtual || x.chave !== `tipo:${indice}`);
-            trocasNaFila.push({ aba: abaAtual, chave: `tipo:${indice}`, refazer: () => mudarTipoDaRolagem(indice, efeito, tipo, false) });
+            trocasNaFila = trocasNaFila.filter((x) => x.aba !== abaAtual || x.chave !== alvo.chave);
+            trocasNaFila.push({ aba: abaAtual, chave: alvo.chave, refazer: () => mudarTipo(alvo, efeito, tipo, false) });
             return;
         }
         if (estavaSalva && salvarDepois) salvar(!previa.hidden);

@@ -1,4 +1,4 @@
-// AS ANIMAÇÕES DE DANO E CURA DA 8ª LEVA (11/12/2026, pedido do dono): zarabatana, atropelamento, pedra elemental, sísmico, putrefação, vácuo, desintegração, beijo,
+// AS ANIMAÇÕES DE DANO E CURA DA 8ª LEVA (11/12/2026, pedido do dono): zarabatana, trombada, pedra elemental, sísmico, putrefação, vácuo, desintegração, beijo,
 // infernal e sombras (dano); beijo e infernal (cura). Seguem o formato de animacoesBase.ts (`EfeitoDeVida`): `passo(t)` desenha o instante t (0 a 1), `vibracao` treme
 // o token, `deformacao` achata/estica/desloca o desenho dele. animacoesDeVida.ts consulta `montarEfeitoExtra` antes das outras.
 //
@@ -7,7 +7,7 @@
 import { Container, Graphics } from "pixi.js";
 import { COR_CURA, COR_DANO, MS_ANIMACAO_CURA_TIPO, MS_ANIMACAO_DANO_LONGA, TIPOS_DE_CURA, TIPOS_DE_DANO } from "../config";
 import { type Deformacao, type EfeitoDeVida, cor, disco, entre, freiando, lamina, misturar, parado, piscada, sorteio, tremor, vinheta } from "./animacoesBase";
-import { chama, gota, nuvem, pedraIrregular } from "./animacoesDeVidaMais";
+import { chama, estrelaDeImpacto, gota, nuvem, pedraIrregular } from "./animacoesDeVidaMais";
 
 const PI = Math.PI;
 
@@ -23,7 +23,7 @@ function noMundo(g: Container, d: Deformacao, raio: number, x: number, y: number
 }
 
 // ---------------------------------------------------------------------
-// DESENHOS (os lábios e o coração também servem a quem lança: animacoesDeLancamento.ts)
+// DESENHOS (os lábios também servem a quem lança: animacoesDeLancamento.ts)
 // ---------------------------------------------------------------------
 
 /** OS LÁBIOS (o beijo): o de cima com o "arco do cupido", o de baixo cheio, a linha da boca e um brilho. Medida 1 = metade da largura. */
@@ -46,39 +46,6 @@ export function labios(corDoBatom: number, alpha = 1): Graphics {
         .fill({ color: 0xffffff, alpha: 0.45 * alpha });
 }
 
-/** Os pontos do contorno de um CORAÇÃO (a ponta embaixo), de `de` a `ate` na volta (0 a 2π; π a 2π = a metade da esquerda). Medida 1 ≈ a metade da largura. */
-function pontosDoCoracao(de = 0, ate = PI * 2, n = 28): number[] {
-    const pontos: number[] = [];
-    for (let i = 0; i <= n; i++) {
-        const u = de + ((ate - de) * i) / n;
-        pontos.push((16 * Math.pow(Math.sin(u), 3)) / 16, -(13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u)) / 16);
-    }
-    return pontos;
-}
-/** Um CORAÇÃO inteiro, com um brilho. */
-export function coracaoDeBeijo(corDoCoracao: number): Graphics {
-    return new Graphics().poly(pontosDoCoracao()).fill(corDoCoracao).stroke({ width: 0.08, color: 0xffffff, alpha: 0.8 }).ellipse(-0.42, -0.35, 0.16, 0.1).fill({ color: 0xffffff, alpha: 0.6 });
-}
-/** A METADE de um coração partido (`lado` −1 = esquerda, 1 = direita), cortada em zigue-zague no meio. */
-function metadeDoCoracao(corDoCoracao: number, lado: number): Graphics {
-    // (a volta do coração: de 0 a π é a metade da DIREITA, do vão de cima até a ponta de baixo; de π a 2π, a da esquerda, da ponta até o vão)
-    const racha = [0, -0.31, 0.1, -0.05, -0.08, 0.3, 0.12, 0.6, 0, 1.06]; // (o zigue-zague, do vão de cima até a ponta: o MESMO nas duas metades)
-    const deBaixoParaCima: number[] = [];
-    for (let i = racha.length - 2; i >= 0; i -= 2) deBaixoParaCima.push(racha[i], racha[i + 1]);
-    const contorno = lado > 0 ? [...pontosDoCoracao(0, PI), ...deBaixoParaCima] : [...pontosDoCoracao(PI, PI * 2), ...racha];
-    return new Graphics().poly(contorno).fill(corDoCoracao).stroke({ width: 0.07, color: 0x2a0010, alpha: 0.8 });
-}
-/** Uma RODA de carroça: o aro de madeira com a borda de ferro, oito raios e o cubo. Medida 1 = o raio. */
-function rodaDeCarroca(): Graphics {
-    const g = new Graphics();
-    for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * PI * 2;
-        g.moveTo(Math.cos(a) * 0.18, Math.sin(a) * 0.18).lineTo(Math.cos(a) * 0.86, Math.sin(a) * 0.86);
-    }
-    g.stroke({ width: 0.1, color: 0x8a5a2b });
-    g.circle(0, 0, 0.88).stroke({ width: 0.16, color: 0x8a5a2b }).circle(0, 0, 0.97).stroke({ width: 0.08, color: 0x3a3a40 }).circle(0, 0, 0.2).fill(0x5a3a1a).stroke({ width: 0.05, color: 0x2a1a0a });
-    return g;
-}
 
 // ---------------------------------------------------------------------
 // DANO
@@ -147,57 +114,78 @@ function danoDeZarabatana(raio: number, corDoVeneno: number): EfeitoDeVida {
     };
 }
 
-/** ATROPELAMENTO: uma RODA DE CARROÇA vem rolando (do lado de quem lançou) e passa POR CIMA do token, que fica achatado; fica a marca da roda e poeira; ele volta ao normal balançando. */
-function danoDeAtropelamento(raio: number, corDaPoeira: number): EfeitoDeVida {
+/**
+ * TROMBADA (era "atropelamento" até 11/12/2026; pedido do dono: "é com o próprio corpo, não com uma roda: o token um dá uma trombada no token dois"). Riscos
+ * de velocidade chegam do lado de quem lançou e, no TRANCO, uma estrela de impacto estoura na borda; o token é EMPURRADO para o outro lado (achatado de lado
+ * e tombando), escorrega levantando poeira, volta balançando e fica tonto (estrelinhas girando sobre a cabeça).
+ */
+function danoDeTrombada(raio: number, corDoTranco: number): EfeitoDeVida {
     const fx = new Container();
     const atras = new Container();
-    const marca = new Graphics();
-    const roda = rodaDeCarroca();
-    const suporte = new Container(); // (desfaz o achatado do token; só a roda de dentro GIRA: girar e achatar na mesma peça entortava a roda)
-    suporte.addChild(roda);
-    fx.addChild(marca, suporte);
-    const poeiras = Array.from({ length: 6 }, (_, i) => {
-        const g = nuvem(misturar(corDaPoeira, 0xe8dcc0, 0.4), 0.75);
+    const borda = vinheta(raio, corDoTranco, 0.5);
+    const riscos = new Graphics();
+    const impacto = estrelaDeImpacto(corDoTranco);
+    const tonto = new Graphics();
+    fx.addChild(borda, riscos, impacto, tonto);
+    const BATE = 0.1;
+    const empurra = (t: number): number => (t < BATE ? 0 : t < 0.32 ? freiando(entre(t, BATE, 0.32)) : 1 - freiando(entre(t, 0.45, 0.85)));
+    const poeiras = Array.from({ length: 5 }, (_, i) => {
+        const g = nuvem(misturar(corDoTranco, 0xe0d4bc, 0.5), 0.7);
         (i % 2 ? fx : atras).addChild(g);
-        return { g, quando: 0.08 + i * 0.07, x: 0, lado: sorteio(-0.3, 0.3) };
+        return { g, quando: BATE + 0.03 + i * 0.04 };
     });
-    const RR = raio * 0.9;
-    const X = (t: number): number => -raio * 3.3 + raio * 6.6 * entre(t, 0.04, 0.52);
-    const MEIO = 0.28; // (a roda passa pelo meio do token)
-    const achatado = (t: number): number => (t < MEIO ? Math.max(0, 1 - Math.abs(X(t)) / (raio * 1.3)) : t < 0.5 ? 1 : 1 - freiando(entre(t, 0.5, 0.78)));
+    const linhas = Array.from({ length: 5 }, (_, i) => ({ y: (i - 2) * raio * 0.32 + sorteio(-0.06, 0.06) * raio, atraso: sorteio(0, 0.03), largo: sorteio(0.8, 1.3) }));
     const deformacao = (t: number): Deformacao => {
-        const f = achatado(t);
-        const u = entre(t, 0.5, 0.95);
-        const balanca = t > 0.5 ? Math.sin(u * PI * 4) * (1 - u) * 0.1 : 0;
-        return { sx: 1 + 0.38 * f - balanca, sy: 1 - 0.62 * f + balanca, giro: 0 };
+        const tranco = piscada(entre(t, BATE - 0.02, BATE + 0.2));
+        const u = entre(t, 0.55, 1);
+        const balanca = t > 0.55 ? Math.sin(u * PI * 3) * (1 - u) * 0.12 : 0;
+        return { sx: 1 - 0.26 * tranco, sy: 1 + 0.12 * tranco, giro: 0.3 * empurra(t) + balanca, dx: raio * 0.6 * empurra(t) };
     };
     return {
         fx,
         atras,
-        duracao: MS_ANIMACAO_DANO_LONGA * 1.4,
+        duracao: MS_ANIMACAO_DANO_LONGA * 1.3,
         passo(t) {
             const d = deformacao(t);
-            const x = X(t);
-            const perto = Math.max(0, 1 - Math.pow(x / (raio * 1.2), 2));
-            const sobe = 2 * raio * d.sy * Math.sqrt(perto); // (a roda sobe por cima do token)
-            noMundo(suporte, d, raio, x, raio - RR - sobe, RR);
-            roda.rotation = x / RR;
-            suporte.visible = t > 0.03 && t < 0.53;
-            marca.clear();
-            const apaga = 1 - entre(t, 0.55, 0.9);
-            if (t > MEIO && apaga > 0) {
-                const h = raio * 0.32;
-                marca.rect(-raio * 0.95, -h / 2, raio * 1.9, h).fill({ color: 0x2a1e14, alpha: 0.55 * apaga });
-                for (let i = -4; i <= 4; i++) marca.moveTo(i * raio * 0.2 - raio * 0.05, -h / 2).lineTo(i * raio * 0.2 + raio * 0.05, h / 2).stroke({ width: raio * 0.05, color: 0x120c08, alpha: 0.6 * apaga });
+            // Os RISCOS de velocidade, parados no mundo, chegando até a borda de quem lança.
+            riscos.clear();
+            for (const l of linhas) {
+                const u = entre(t, l.atraso, BATE + 0.12);
+                if (u <= 0 || u >= 1) continue;
+                const ponta = -raio * 3 + raio * 2.1 * Math.min(1, u * 1.6);
+                const [x1, y1] = paraOToken(d, raio, ponta - raio * l.largo, l.y);
+                const [x2, y2] = paraOToken(d, raio, ponta, l.y);
+                riscos.moveTo(x1, y1).lineTo(x2, y2).stroke({ width: raio * 0.07, color: misturar(corDoTranco, 0xffffff, 0.6), alpha: 1 - u, cap: "round" });
             }
+            const e = entre(t, BATE, BATE + 0.22);
+            noMundo(impacto, d, raio, -raio * 0.85, -raio * 0.05, raio * (0.35 + 0.55 * freiando(e)));
+            impacto.alpha = e <= 0 || e >= 1 ? 0 : 1 - entre(e, 0.5, 1);
+            impacto.rotation = e * 0.6;
             for (const p of poeiras) {
-                const u = entre(t, p.quando, p.quando + 0.4);
-                if (u <= 0) p.x = X(p.quando) - RR * 0.6;
-                noMundo(p.g, d, raio, p.x - u * raio * 0.4, raio * (0.85 + p.lado * 0.3) - u * raio * 0.3, raio * (0.3 + 0.35 * u));
-                p.g.alpha = u <= 0 || u >= 1 ? 0 : 0.8 * piscada(u);
+                const u = entre(t, p.quando, p.quando + 0.35);
+                noMundo(p.g, d, raio, raio * 0.6 * empurra(p.quando) - raio * 0.35 - u * raio * 0.3, raio * 0.88 - u * raio * 0.25, raio * (0.22 + 0.3 * u));
+                p.g.alpha = u <= 0 || u >= 1 ? 0 : 0.85 * piscada(u);
             }
+            // TONTO: três estrelinhas girando sobre a cabeça.
+            tonto.clear();
+            const tz = entre(t, 0.35, 0.95);
+            if (tz > 0 && tz < 1)
+                for (let i = 0; i < 3; i++) {
+                    const a = tz * PI * 4 + (i * PI * 2) / 3;
+                    const x = Math.cos(a) * raio * 0.5;
+                    const y = -raio * 1.12 + Math.sin(a) * raio * 0.14;
+                    const r = raio * 0.11;
+                    const pontos: number[] = [];
+                    for (let n = 0; n < 10; n++) {
+                        const b = (n / 10) * PI * 2 - PI / 2;
+                        const rr = n % 2 ? r * 0.45 : r;
+                        pontos.push(x + Math.cos(b) * rr, y + Math.sin(b) * rr);
+                    }
+                    tonto.poly(pontos).fill({ color: 0xffe066, alpha: piscada(tz) });
+                }
+            borda.alpha = t < BATE ? 0 : 0.85 * piscada(entre(t, BATE, 0.9));
         },
-        vibracao: (t) => (t > 0.18 && t < 0.4 ? raio * 0.03 * Math.sin(t * 140) : 0),
+        vibracao: tremor(raio, BATE, 0.3),
         deformacao,
     };
 }
@@ -472,58 +460,12 @@ function danoDeDesintegracao(raio: number, corDoRaio: number): EfeitoDeVida {
     };
 }
 
-/** BEIJO (dano): uns LÁBIOS grandes chegam e ESTALAM um beijo no token, deixando a marca de batom; um CORAÇÃO aparece sobre ele e PARTE ao meio; o token fica corado e tonto. */
+/**
+ * BEIJO (dano; 2ª versão, 11/12/2026, pedido do dono: "tire o coração, deixe só um beijão do tamanho do token"): uns LÁBIOS do tamanho do token chegam
+ * (do alto, de lado), ESTALAM no meio dele com uma onda, e ficam como uma grande marca de batom que vai sumindo; o token fica corado, amassa no estalo e balança tonto.
+ */
 function danoDeBeijo(raio: number, corDoBatom: number): EfeitoDeVida {
-    const fx = new Container();
-    const corado = new Graphics().ellipse(-0.45, 0.2, 0.22, 0.12).ellipse(0.45, 0.2, 0.22, 0.12).fill({ color: 0xff6a8a, alpha: 0.55 });
-    corado.scale.set(raio);
-    const marca = labios(corDoBatom, 0.75);
-    const boca = labios(corDoBatom);
-    const onda = new Graphics().circle(0, 0, 1).stroke({ width: 0.07, color: 0xff9ac0 });
-    const esquerda = metadeDoCoracao(0xff2a5a, -1);
-    const direita = metadeDoCoracao(0xff2a5a, 1);
-    fx.addChild(corado, marca, onda, boca, esquerda, direita);
-    const BEIJA = 0.2;
-    const PARTE = 0.5;
-    const ONDE = { x: raio * 0.22, y: raio * 0.12 };
-    return {
-        fx,
-        duracao: MS_ANIMACAO_DANO_LONGA * 1.5,
-        passo(t) {
-            const chega = freiando(entre(t, 0.02, BEIJA));
-            boca.position.set(ONDE.x + raio * 0.9 * (1 - chega), ONDE.y - raio * 0.7 * (1 - chega));
-            boca.scale.set(raio * (0.9 - 0.45 * chega) * (1 + 0.15 * piscada(entre(t, BEIJA - 0.04, BEIJA + 0.06))));
-            boca.rotation = -0.3;
-            boca.alpha = Math.min(1, chega * 3) * (1 - entre(t, BEIJA + 0.02, BEIJA + 0.12));
-            marca.position.set(ONDE.x, ONDE.y);
-            marca.rotation = -0.3;
-            marca.scale.set(raio * 0.45);
-            marca.alpha = t < BEIJA ? 0 : 1 - entre(t, 0.8, 1);
-            const o = entre(t, BEIJA, BEIJA + 0.2);
-            onda.position.set(ONDE.x, ONDE.y);
-            onda.scale.set(raio * (0.2 + 0.8 * o));
-            onda.alpha = o <= 0 || o >= 1 ? 0 : 1 - o;
-            corado.alpha = piscada(entre(t, BEIJA, 1));
-            // O CORAÇÃO: aparece inteiro sobre a cabeça e PARTE em duas metades que caem.
-            const aparece = freiando(entre(t, BEIJA + 0.05, PARTE - 0.1));
-            const cai = entre(t, PARTE, 0.95);
-            for (const [metade, lado] of [
-                [esquerda, -1],
-                [direita, 1],
-            ] as const) {
-                metade.position.set(lado * raio * 0.5 * cai, -raio * 1.35 + raio * 1.2 * cai * cai);
-                metade.rotation = lado * cai * 0.9;
-                metade.scale.set(raio * 0.38 * aparece);
-                metade.alpha = aparece * (1 - entre(cai, 0.6, 1));
-            }
-        },
-        vibracao: tremor(raio, BEIJA, 0.45),
-        deformacao(t) {
-            const tonto = entre(t, PARTE, 1);
-            const estalo = piscada(entre(t, BEIJA - 0.02, BEIJA + 0.1));
-            return { sx: 1 - 0.06 * estalo, sy: 1 + 0.04 * estalo, giro: 0.12 * Math.sin(tonto * PI * 4) * (1 - tonto) };
-        },
-    };
+    return beijao(raio, corDoBatom, "dano");
 }
 
 /** INFERNAL (dano): o chão se abre num CÍRCULO DE BRASA no pé do token e uma COLUNA DE FOGO do inferno sobe e o engole; fumaça preta sobe por cima; o token fica tostado e treme. */
@@ -657,52 +599,53 @@ function danoDeSombras(raio: number, corDosOlhos: number): EfeitoDeVida {
 // CURA
 // ---------------------------------------------------------------------
 
-/** BEIJO (cura): um beijo ESTALA de leve no token, deixando a marca de batom que brilha; CORAÇÕES sobem balançando e o token brilha rosado e fica contente (incha um pouco). */
+/** BEIJO (cura; 2ª versão, pedido do dono: sem os corações): o mesmo BEIJÃO do tamanho do token, mais suave; a marca brilha, o token fica rosado e contente (incha um pouco). */
 function curaDeBeijo(raio: number, corDoBeijo: number): EfeitoDeVida {
+    return beijao(raio, corDoBeijo, "cura");
+}
+
+/** O BEIJÃO das duas animações de beijo: os lábios do tamanho do token estalam no meio dele e deixam a marca. No dano: corado e tonto; na cura: brilho rosado e contente. */
+function beijao(raio: number, corDoTipo: number, efeito: "dano" | "cura"): EfeitoDeVida {
     const fx = new Container();
-    const brilho = disco(raio, corDoBeijo);
+    const dano = efeito === "dano";
+    const batom = dano ? 0xe0204a : 0xff4f8a;
+    const brilho = disco(raio, corDoTipo);
     brilho.blendMode = "add";
-    const marca = labios(0xff3a7a, 0.8);
-    const boca = labios(0xff3a7a);
-    const onda = new Graphics().circle(0, 0, 1).stroke({ width: 0.06, color: 0xffc0dc });
-    fx.addChild(brilho, marca, onda, boca);
-    const coracoes = Array.from({ length: 6 }, (_, i) => {
-        const g = coracaoDeBeijo([0xff4f8a, 0xff8ab8, 0xff2a5a][i % 3]);
-        fx.addChild(g);
-        return { g, x: sorteio(-0.8, 0.8) * raio, atraso: 0.25 + i * 0.07, tamanho: sorteio(0.14, 0.22) * raio };
-    });
-    const BEIJA = 0.18;
-    const ONDE = { x: -raio * 0.25, y: raio * 0.1 };
+    const corado = new Graphics().ellipse(-0.55, 0.28, 0.2, 0.11).ellipse(0.55, 0.28, 0.2, 0.11).fill({ color: 0xff5a7a, alpha: 0.6 });
+    corado.scale.set(raio);
+    const marca = labios(batom, 0.7);
+    const boca = labios(batom);
+    const onda = new Graphics().circle(0, 0, 1).stroke({ width: 0.05, color: misturar(corDoTipo, 0xffffff, 0.5) });
+    fx.addChild(brilho, corado, marca, onda, boca);
+    const BEIJA = 0.22;
+    const TAMANHO = raio * 0.92; // (os lábios do tamanho do token: a medida 1 dos lábios é a metade da largura)
     return {
         fx,
-        duracao: MS_ANIMACAO_CURA_TIPO,
+        duracao: dano ? MS_ANIMACAO_DANO_LONGA * 1.3 : MS_ANIMACAO_CURA_TIPO,
         passo(t) {
             const chega = freiando(entre(t, 0.02, BEIJA));
-            boca.position.set(ONDE.x - raio * 0.6 * (1 - chega), ONDE.y - raio * 0.6 * (1 - chega));
-            boca.scale.set(raio * (0.7 - 0.3 * chega));
-            boca.rotation = 0.25;
-            boca.alpha = Math.min(1, chega * 3) * (1 - entre(t, BEIJA, BEIJA + 0.1));
-            marca.position.set(ONDE.x, ONDE.y);
-            marca.rotation = 0.25;
-            marca.scale.set(raio * 0.4);
-            marca.alpha = t < BEIJA ? 0 : 1 - entre(t, 0.8, 1);
+            const estalo = piscada(entre(t, BEIJA - 0.05, BEIJA + 0.07));
+            boca.position.set(raio * 0.7 * (1 - chega), -raio * 0.8 * (1 - chega));
+            boca.scale.set(TAMANHO * (1.25 - 0.25 * chega) * (1 - 0.18 * estalo), TAMANHO * (1.25 - 0.25 * chega) * (1 + 0.1 * estalo)); // (franze no estalo)
+            boca.rotation = -0.25 * (1 - chega);
+            boca.alpha = Math.min(1, chega * 3) * (1 - entre(t, BEIJA + 0.04, BEIJA + 0.14));
+            marca.scale.set(TAMANHO);
+            marca.alpha = t < BEIJA ? 0 : (dano ? 0.95 : 0.85) * (1 - entre(t, 0.72, 1));
             const o = entre(t, BEIJA, BEIJA + 0.25);
-            onda.position.set(ONDE.x, ONDE.y);
-            onda.scale.set(raio * (0.2 + 0.9 * o));
+            onda.scale.set(raio * (0.5 + 0.9 * o));
             onda.alpha = o <= 0 || o >= 1 ? 0 : 1 - o;
-            for (const c of coracoes) {
-                const u = entre(t, c.atraso, c.atraso + 0.5);
-                c.g.position.set(c.x + Math.sin(u * 7 + c.x) * raio * 0.12, -raio * 0.2 - u * raio * 1.4);
-                c.g.scale.set(c.tamanho * Math.min(1, u * 4));
-                c.g.rotation = Math.sin(u * 7 + c.x) * 0.2;
-                c.g.alpha = u <= 0 || u >= 1 ? 0 : 1 - entre(u, 0.7, 1);
-            }
-            brilho.alpha = 0.4 * piscada(entre(t, BEIJA, 1));
+            corado.alpha = dano ? piscada(entre(t, BEIJA, 1)) : 0.6 * piscada(entre(t, BEIJA, 1));
+            brilho.alpha = dano ? 0 : 0.4 * piscada(entre(t, BEIJA, 1));
         },
-        vibracao: parado,
+        vibracao: dano ? tremor(raio, BEIJA, 0.45) : parado,
         deformacao(t) {
-            const contente = piscada(entre(t, BEIJA, 0.9));
-            return { sx: 1 + 0.06 * contente, sy: 1 + 0.06 * contente + 0.03 * Math.sin(t * 30) * contente, giro: 0 };
+            const estalo = piscada(entre(t, BEIJA - 0.02, BEIJA + 0.12));
+            if (!dano) {
+                const contente = piscada(entre(t, BEIJA, 0.9));
+                return { sx: 1 + 0.06 * contente - 0.05 * estalo, sy: 1 + 0.06 * contente + 0.03 * Math.sin(t * 30) * contente, giro: 0 };
+            }
+            const tonto = entre(t, BEIJA + 0.1, 1);
+            return { sx: 1 - 0.1 * estalo, sy: 1 + 0.05 * estalo, giro: 0.14 * Math.sin(tonto * PI * 4) * (1 - tonto) };
         },
     };
 }
@@ -758,6 +701,100 @@ function curaInfernal(raio: number, corDoFogo: number): EfeitoDeVida {
     };
 }
 
+/** O ESPÍRITO PRIMAL: a cabeça de um CERVO translúcido, de frente, com chifres galhados e os olhos acesos. Medida 1 ≈ a altura da cabeça (o focinho em y = 0,55). */
+function cervoEspiritual(corDoEspirito: number): Container {
+    const c = new Container();
+    const clara = misturar(corDoEspirito, 0xffffff, 0.45);
+    const chifres = new Graphics();
+    for (const lado of [-1, 1]) {
+        chifres
+            .moveTo(lado * 0.22, -0.55)
+            .bezierCurveTo(lado * 0.35, -0.95, lado * 0.6, -1.1, lado * 0.8, -1.45) // (a haste principal)
+            .moveTo(lado * 0.33, -0.85)
+            .lineTo(lado * 0.12, -1.15) // (as pontas)
+            .moveTo(lado * 0.5, -1.05)
+            .lineTo(lado * 0.42, -1.4)
+            .moveTo(lado * 0.66, -1.22)
+            .lineTo(lado * 0.98, -1.25)
+            .moveTo(lado * 0.3, -0.72)
+            .lineTo(lado * 0.62, -0.78);
+    }
+    chifres.stroke({ width: 0.09, color: clara, cap: "round", join: "round" });
+    const orelhas = new Graphics().ellipse(0, 0, 0.22, 0.09).fill({ color: corDoEspirito, alpha: 0.85 });
+    const orelha2 = orelhas.clone();
+    orelhas.position.set(-0.47, -0.47);
+    orelhas.rotation = 0.5;
+    orelha2.position.set(0.47, -0.47);
+    orelha2.rotation = -0.5;
+    const cabeca = new Graphics()
+        .poly([-0.33, -0.62, 0.33, -0.62, 0.3, -0.12, 0.15, 0.45, 0, 0.56, -0.15, 0.45, -0.3, -0.12])
+        .fill({ color: corDoEspirito, alpha: 0.75 })
+        .stroke({ width: 0.05, color: clara })
+        .moveTo(0, -0.55)
+        .lineTo(0, 0.3)
+        .stroke({ width: 0.04, color: clara, alpha: 0.6 }) // (a listra clara da testa ao focinho)
+        .ellipse(0, 0.45, 0.09, 0.06)
+        .fill({ color: 0x1a2a10, alpha: 0.7 });
+    const olhos = new Graphics().ellipse(-0.17, -0.28, 0.08, 0.045).ellipse(0.17, -0.28, 0.08, 0.045).fill(0xffffff);
+    c.addChild(chifres, orelhas, orelha2, cabeca, olhos);
+    for (const g of [chifres, orelhas, orelha2, cabeca, olhos]) g.blendMode = "add";
+    return c;
+}
+
+/**
+ * PRIMAL (cura; 2ª versão, 11/12/2026, pedido do dono: "um espírito primal que cura"): o ANEL ÂMBAR acende no chão; dele SOBE o espírito de um CERVO, translúcido,
+ * maior que o token, atrás dele; o cervo abaixa a cabeça sobre o token (o toque que cura) e se DESFAZ em luzes verdes que entram no token; o token brilha e cresce de força.
+ */
+function curaPrimal(raio: number, corPrimal: number): EfeitoDeVida {
+    const fx = new Container();
+    const atras = new Container();
+    const PE = raio * 0.85;
+    const verde = 0x7fe05a;
+    const anel = new Graphics().ellipse(0, 0, raio * 1.05, raio * 0.32).stroke({ width: 3, color: corPrimal }).ellipse(0, 0, raio * 0.85, raio * 0.24).stroke({ width: 1.5, color: verde });
+    anel.blendMode = "add";
+    anel.position.set(0, PE);
+    const espirito = cervoEspiritual(misturar(verde, corPrimal, 0.3));
+    atras.addChild(anel);
+    const brilho = disco(raio, verde);
+    brilho.blendMode = "add";
+    const luzes = new Graphics();
+    luzes.blendMode = "add";
+    fx.addChild(brilho, espirito, luzes); // (o cervo na FRENTE, translúcido: atrás do token ele sumia)
+    const pontos = Array.from({ length: 22 }, () => ({ a: sorteio(0, PI * 2), d: sorteio(0.5, 1.4), atraso: sorteio(0.52, 0.68) }));
+    const DESFAZ = 0.58;
+    return {
+        fx,
+        atras,
+        duracao: MS_ANIMACAO_CURA_TIPO * 1.45,
+        passo(t) {
+            anel.alpha = entre(t, 0, 0.15) * (1 - entre(t, 0.7, 0.9));
+            anel.scale.set(0.7 + 0.3 * freiando(entre(t, 0, 0.25)));
+            // O CERVO sobe do anel, fica de pé atrás do token, abaixa a cabeça sobre ele e se desfaz.
+            // (a cabeça sobe do anel até ficar ACIMA do token, com os chifres bem à vista; depois desce sobre ele, o focinho tocando o meio do token)
+            const sobe = freiando(entre(t, 0.08, 0.38));
+            const abaixa = freiando(entre(t, 0.42, DESFAZ));
+            const tamanho = raio * (0.6 + 0.5 * sobe);
+            espirito.position.set(0, PE - raio * 2.45 * sobe + raio * 1.0 * abaixa);
+            espirito.scale.set(tamanho, tamanho * (1 - 0.1 * abaixa));
+            espirito.alpha = Math.min(0.9, sobe * 2) * (1 - entre(t, DESFAZ, DESFAZ + 0.12)) * (0.85 + 0.15 * Math.sin(t * 25));
+            // As LUZES do cervo desfeito entram no token.
+            luzes.clear();
+            for (const p of pontos) {
+                const u = entre(t, p.atraso, p.atraso + 0.22);
+                if (u <= 0 || u >= 1) continue;
+                const d = raio * p.d * (1 - u);
+                luzes.circle(Math.cos(p.a) * d, Math.sin(p.a) * d - raio * 0.3 * (1 - u), raio * 0.05).fill({ color: u < 0.5 ? verde : 0xffffff, alpha: piscada(u) });
+            }
+            brilho.alpha = 0.5 * piscada(entre(t, DESFAZ, 1)); // (um brilho só, lento)
+        },
+        vibracao: parado,
+        deformacao(t) {
+            const forca = 0.1 * piscada(entre(t, DESFAZ, 0.95));
+            return { sx: 1 + forca, sy: 1 + forca, giro: 0 };
+        },
+    };
+}
+
 /** Os tipos desta leva (null = não é daqui: animacoesDeVida.ts procura nas outras). */
 export function montarEfeitoExtra(efeito: "dano" | "cura", tipo: string | null | undefined, raio: number): EfeitoDeVida | null {
     if (efeito === "dano") {
@@ -765,8 +802,8 @@ export function montarEfeitoExtra(efeito: "dano" | "cura", tipo: string | null |
         switch (tipo) {
             case "zarabatana":
                 return danoDeZarabatana(raio, c("zarabatana"));
-            case "atropelamento":
-                return danoDeAtropelamento(raio, c("atropelamento"));
+            case "trombada":
+                return danoDeTrombada(raio, c("trombada"));
             case "pedra-elemental":
                 return danoPedraElemental(raio, c("pedra-elemental"));
             case "sismico":
@@ -788,6 +825,8 @@ export function montarEfeitoExtra(efeito: "dano" | "cura", tipo: string | null |
     }
     const c = (id: string): number => cor(TIPOS_DE_CURA, id, COR_CURA);
     switch (tipo) {
+        case "primal":
+            return curaPrimal(raio, c("primal")); // (a 2ª versão, com o espírito; a 1ª saiu do animacoesDeVida.ts)
         case "beijo":
             return curaDeBeijo(raio, c("beijo"));
         case "infernal":

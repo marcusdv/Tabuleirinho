@@ -25,10 +25,13 @@ import {
     MS_EXTRA_ANIMACAO_VIDA,
     TIPOS_DE_CURA,
     TIPOS_DE_DANO,
+    TIPOS_NO_TAMANHO_DE_QUEM_LANCA,
+    ESCALA_MIN_TAMANHO_DE_QUEM_LANCA,
+    ESCALA_MAX_TAMANHO_DE_QUEM_LANCA,
 } from "../config";
 
-export { aplicarDeformacao, sortearTipo, type Deformacao, type EfeitoDeVida } from "./animacoesBase";
-import { type EfeitoDeVida, cor, entre, piscada, freiando, sorteio, misturar, vinheta, disco, tremor, parado, estrela, notaMusical, lamina, sortearTipo } from "./animacoesBase";
+export { aplicarDeformacao, type Deformacao, type EfeitoDeVida } from "./animacoesBase";
+import { type EfeitoDeVida, ROTULO_DO_TAMANHO_DO_TOKEN, cor, entre, piscada, freiando, sorteio, misturar, vinheta, disco, tremor, parado, estrela, notaMusical, lamina } from "./animacoesBase";
 import { montarEfeitoExtra } from "./animacoesDeVidaExtras";
 import { montarEfeitoMais } from "./animacoesDeVidaMais";
 import { montarEfeitoRefeito } from "./animacoesDeVidaRefeitas";
@@ -39,30 +42,56 @@ import { montarEfeitoRefeito } from "./animacoesDeVidaRefeitas";
 
 /** COMUM (sem tipo) e os CORTES: a vinheta vermelha, os cortes (um por ângulo, um depois do outro) e o tremor. */
 function danoDeCorte(raio: number, angulos: readonly number[], corDaBorda: number): EfeitoDeVida {
+    return danoDeCortes(raio, corDaBorda, angulos.map((angulo, i) => ({ angulo, atraso: i * 0.18 })));
+}
+
+/** Um corte do `danoDeCortes`: a direção, o deslocamento para o LADO (em raios, de lado em relação à direção), quando começa, o comprimento (vezes o normal) e se NASCE no centro. */
+interface UmCorte {
+    angulo: number;
+    atraso: number;
+    desvio?: number;
+    comprimento?: number;
+    doCentro?: boolean;
+}
+/**
+ * OS CORTES do alvo, em geral (12/12/2026, para os cortes da 11ª rodada): cada lâmina de luz corre na sua direção, no seu tempo, e some; a vinheta pisca e o token treme.
+ * Sem `doCentro`, o meio da lâmina passa pelo centro (deslocado `desvio` raios para o lado); com ele, a lâmina NASCE no centro e corre para fora (o DILACERAR), e uma
+ * faísca branca marca o ponto de onde as lâminas saem.
+ */
+function danoDeCortes(raio: number, corDaBorda: number, cortes: readonly UmCorte[]): EfeitoDeVida {
     const fx = new Container();
     const borda = vinheta(raio, corDaBorda);
     fx.addChild(borda);
-    const c = raio * COMPRIMENTO_CORTE_DANO;
-    const laminas = angulos.map((angulo) => {
+    const laminas = cortes.map((um) => {
+        const c = raio * COMPRIMENTO_CORTE_DANO * (um.comprimento ?? 1);
         const g = lamina(c, raio * LARGURA_CORTE_DANO, corDaBorda);
-        g.rotation = angulo;
-        g.position.set((-Math.cos(angulo) * c) / 2, (-Math.sin(angulo) * c) / 2); // (o meio da lâmina passa pelo centro)
+        g.rotation = um.angulo;
+        const recua = um.doCentro ? 0 : c / 2;
+        const lado = (um.desvio ?? 0) * raio;
+        g.position.set(-Math.cos(um.angulo) * recua - Math.sin(um.angulo) * lado, -Math.sin(um.angulo) * recua + Math.cos(um.angulo) * lado);
         g.scale.x = 0;
         fx.addChild(g);
-        return g;
+        return { g, inicio: um.atraso };
     });
+    const faisca = cortes.some((um) => um.doCentro) ? estrela(8, 0.45, 0xffffff) : null;
+    if (faisca) fx.addChild(faisca);
+    const fim = Math.max(...cortes.map((um) => um.atraso));
     return {
         fx,
-        duracao: angulos.length > 1 ? MS_ANIMACAO_DANO_LONGA * 0.8 : MS_ANIMACAO_DANO,
+        duracao: cortes.length > 1 ? MS_ANIMACAO_DANO_LONGA * (fim > 0.2 ? 0.9 : 0.8) : MS_ANIMACAO_DANO,
         passo(t) {
             borda.alpha = 0.95 * piscada(t);
-            laminas.forEach((g, i) => {
-                const inicio = i * 0.18;
+            for (const { g, inicio } of laminas) {
                 g.scale.x = freiando(entre(t, inicio, inicio + FRACAO_CORTE_DANO)); // a lâmina "corre"...
                 g.alpha = t < inicio ? 0 : t <= inicio + FRACAO_CORTE_DANO ? 1 : 1 - entre(t, inicio + FRACAO_CORTE_DANO, 1); // ...e depois some
-            });
+            }
+            if (faisca) {
+                const u = entre(t, 0, 0.22);
+                faisca.scale.set(raio * 0.3 * (0.5 + 0.5 * freiando(u)));
+                faisca.alpha = u >= 1 ? 0 : 1 - u;
+            }
         },
-        vibracao: tremor(raio, 0, angulos.length > 1 ? 1.2 : 1),
+        vibracao: tremor(raio, 0, cortes.length > 1 ? 1.2 : 1),
     };
 }
 
@@ -206,6 +235,7 @@ function danoDeEsmagamento(raio: number, corDaBorda: number): EfeitoDeVida {
         fx.addChild(g);
         return { g, lado: i % 2 === 0 ? -1 : 1, velocidade: sorteio(0.7, 1.3), subida: sorteio(0.1, 0.45), tamanho: sorteio(0.1, 0.18) * raio };
     });
+    // (o golpe de cima que chegava a aparecer AQUI saiu a pedido do dono, 12/12/2026: no alvo basta achatar e piscar; o golpe fica em quem lança)
     const ACHATA = 0.12; // (achata bem rápido)
     const SOLTA = 0.32; // (fica achatado até aqui e então volta)
     return {
@@ -1098,80 +1128,46 @@ function curaDePocao(raio: number, corDaPocao: number): EfeitoDeVida {
 // MAIS TIPOS (11/12/2026, 2ª leva do dono)
 // ---------------------------------------------------------------------
 
-/** LANÇA (era "perfurante"): uma LANÇA estoca o token de lado, rápido, e volta; o token amassa no golpe e treme (sem furo: pedido do dono). */
+/**
+ * LANÇA e ESTOCADA (2ª versão, 11/12/2026, pedido do dono: "em vez da espada e da lança, a animação igual à dos cortes"): a mesma LÂMINA DE LUZ dos cortes, mas
+ * num golpe RETO, do lado de quem lançou: ela entra pela borda e perfura (a da estocada para um pouco depois do centro; a da lança, mais fina e comprida, atravessa
+ * o token), fica um instante e SAI pelo mesmo caminho; uma estrela pequena marca a entrada e o token recua no golpe.
+ */
 function danoDeLanca(raio: number, corDaBorda: number): EfeitoDeVida {
-    const fx = new Container();
-    const borda = vinheta(raio, corDaBorda);
-    const lanca = new Graphics()
-        .rect(-raio * 2.2, -raio * 0.035, raio * 2.2, raio * 0.07)
-        .fill(0x8a5a2b) // (a haste)
-        .poly([0, -raio * 0.11, raio * 0.42, 0, 0, raio * 0.11])
-        .fill(0xdcdce6)
-        .stroke({ width: 1, color: 0x6a6a78 }); // (a ponta de metal)
-    fx.addChild(borda, lanca);
-    const BATE = 0.14;
-    return {
-        fx,
-        duracao: MS_ANIMACAO_DANO_LONGA,
-        passo(t) {
-            const vai = Math.pow(entre(t, 0, BATE), 2);
-            const volta = freiando(entre(t, 0.32, 0.55));
-            lanca.x = -raio * 2.4 + raio * 2.3 * vai - raio * 1.6 * volta; // (a ponta para logo depois do centro)
-            lanca.alpha = 1 - entre(t, 0.45, 0.6);
-            borda.alpha = t < BATE ? 0 : 0.95 * piscada(entre(t, BATE, 0.9));
-        },
-        vibracao: tremor(raio, BATE),
-        deformacao(t) {
-            const golpe = piscada(entre(t, BATE - 0.03, 0.32));
-            return { sx: 1 - 0.1 * golpe, sy: 1 + 0.04 * golpe, giro: 0.05 * golpe };
-        },
-    };
+    return danoReto(raio, corDaBorda, { de: 1.9, comprimento: 3.7, largura: 0.7 });
 }
-
-/** ESTOCADA: uma ESPADA (lâmina prateada, guarda dourada e cabo) estoca o token em linha reta, de baixo à esquerda, com um rastro branco (o BRILHO na ponta saiu a pedido do dono, 11/12/2026). */
 function danoDeEstocada(raio: number, corDaBorda: number): EfeitoDeVida {
+    return danoReto(raio, corDaBorda, { de: 1.55, comprimento: 2.1, largura: 1 });
+}
+/** O golpe RETO das duas: `de` = onde a lâmina começa (raios à esquerda do centro), `comprimento` e `largura` em raios e em vezes a largura do corte. */
+function danoReto(raio: number, corDaBorda: number, o: { de: number; comprimento: number; largura: number }): EfeitoDeVida {
     const fx = new Container();
     const borda = vinheta(raio, corDaBorda);
-    const espada = new Container();
-    const lamina = new Graphics()
-        .poly([0, -raio * 0.07, raio * 1.5, -raio * 0.05, raio * 1.75, 0, raio * 1.5, raio * 0.05, 0, raio * 0.07])
-        .fill(0xe4e6ee)
-        .stroke({ width: 1, color: 0x7a7c88 })
-        .moveTo(raio * 0.05, 0)
-        .lineTo(raio * 1.5, 0)
-        .stroke({ width: 1, color: 0xa8aab6 }); // (o sulco no meio da lâmina)
-    const guarda = new Graphics().roundRect(-raio * 0.06, -raio * 0.28, raio * 0.12, raio * 0.56, raio * 0.04).fill(0xd4a72c).stroke({ width: 1, color: 0x8a6a10 });
-    const cabo = new Graphics().rect(-raio * 0.5, -raio * 0.05, raio * 0.44, raio * 0.1).fill(0x5a3a1e).circle(-raio * 0.54, 0, raio * 0.08).fill(0xd4a72c);
-    espada.addChild(cabo, guarda, lamina);
-    const angulo = -Math.PI / 6; // (sobe um pouco: de baixo à esquerda para o centro)
-    espada.rotation = angulo;
-    const rastro = new Graphics();
-    fx.addChild(borda, rastro, espada);
-    const dx = Math.cos(angulo);
-    const dy = Math.sin(angulo);
-    const PONTA = raio * 1.75; // (o comprimento da guarda até a ponta)
-    const BATE = 0.13;
+    const c = raio * o.comprimento;
+    const g = lamina(c, raio * LARGURA_CORTE_DANO * o.largura, corDaBorda);
+    g.position.set(-raio * o.de, 0);
+    g.scale.x = 0;
+    const entrada = estrela(8, 0.45, 0xffffff);
+    entrada.position.set(-raio * 0.92, 0);
+    fx.addChild(borda, g, entrada);
+    const ENTRA = 0.13;
+    const SAI = 0.42;
     return {
         fx,
-        duracao: MS_ANIMACAO_DANO_LONGA,
+        duracao: MS_ANIMACAO_DANO,
         passo(t) {
-            const vai = Math.pow(entre(t, 0, BATE), 2);
-            const volta = freiando(entre(t, 0.35, 0.58));
-            const alcance = -raio * 2.6 + raio * 2.85 * vai - raio * 1.8 * volta; // (onde está a PONTA: vem de longe até um pouco depois do centro e volta)
-            const base = alcance - PONTA;
-            espada.position.set(dx * base, dy * base);
-            espada.alpha = 1 - entre(t, 0.48, 0.62);
-            rastro.clear();
-            if (t < BATE + 0.12) {
-                const a = Math.max(0, 1 - entre(t, BATE, BATE + 0.12));
-                rastro.moveTo(dx * (alcance - raio * 1.4), dy * (alcance - raio * 1.4)).lineTo(dx * alcance, dy * alcance).stroke({ width: raio * 0.14, color: 0xffffff, alpha: 0.35 * a, cap: "round" });
-            }
-            borda.alpha = t < BATE ? 0 : 0.95 * piscada(entre(t, BATE, 0.9));
+            // (entra rápido; sai encolhendo de volta para o começo, como uma lâmina que é puxada)
+            g.scale.x = t < SAI ? freiando(entre(t, 0.02, ENTRA)) : 1 - freiando(entre(t, SAI, SAI + 0.25));
+            g.alpha = t < 0.02 ? 0 : 1 - entre(t, SAI + 0.15, SAI + 0.35);
+            const e = entre(t, ENTRA - 0.03, ENTRA + 0.2);
+            entrada.scale.set(raio * 0.28 * (0.4 + 0.6 * freiando(e)));
+            entrada.alpha = e <= 0 || e >= 1 ? 0 : 1 - e;
+            borda.alpha = 0.95 * piscada(t);
         },
-        vibracao: tremor(raio, BATE),
+        vibracao: tremor(raio, ENTRA, 0.8),
         deformacao(t) {
-            const golpe = piscada(entre(t, BATE - 0.03, 0.3));
-            return { sx: 1 - 0.08 * golpe, sy: 1 + 0.03 * golpe, giro: 0.04 * golpe };
+            const golpe = piscada(entre(t, ENTRA - 0.03, ENTRA + 0.3));
+            return { sx: 1 - 0.08 * golpe, sy: 1 + 0.04 * golpe, giro: 0, dx: raio * 0.12 * golpe };
         },
     };
 }
@@ -1659,49 +1655,6 @@ function curaDeFlores(raio: number, corDaFlor: number): EfeitoDeVida {
     };
 }
 
-/** PRIMAL: um ANEL ÂMBAR com marcas acende no chão, embaixo do token; chamas verdes e âmbar sobem dele e o token CRESCE de força por um instante. */
-function curaPrimal(raio: number, corPrimal: number): EfeitoDeVida {
-    const fx = new Container();
-    const anel = new Graphics().ellipse(0, 0, raio * 1.05, raio * 0.32).stroke({ width: 3, color: corPrimal }).ellipse(0, 0, raio * 0.85, raio * 0.24).stroke({ width: 1.5, color: 0x9bd35a });
-    for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2;
-        anel.moveTo(Math.cos(a) * raio * 0.88, Math.sin(a) * raio * 0.26).lineTo(Math.cos(a) * raio * 1.02, Math.sin(a) * raio * 0.31); // (as marcas)
-    }
-    anel.stroke({ width: 2, color: 0xffe08a });
-    anel.blendMode = "add";
-    anel.position.set(0, raio * 0.85);
-    const brilho = disco(raio, corPrimal);
-    fx.addChild(brilho, anel);
-    const forma = [0, -1, 0.4, -0.2, 0.35, 0.35, 0, 0.6, -0.35, 0.35, -0.4, -0.2];
-    const chamas = Array.from({ length: 16 }, (_, i) => {
-        const g = new Graphics().poly(forma).fill({ color: i % 2 === 0 ? 0x7fd13f : corPrimal, alpha: 0.8 });
-        g.blendMode = "add";
-        fx.addChild(g);
-        const a = sorteio(0, Math.PI * 2);
-        return { g, x: Math.cos(a) * raio * 0.95, y: raio * 0.85 + Math.sin(a) * raio * 0.28, atraso: sorteio(0.1, 0.5), tamanho: sorteio(0.1, 0.18) * raio };
-    });
-    return {
-        fx,
-        duracao: MS_ANIMACAO_CURA_TIPO * 1.2,
-        passo(t) {
-            anel.alpha = entre(t, 0, 0.2) * (1 - entre(t, 0.75, 1));
-            anel.scale.set(0.7 + 0.3 * freiando(entre(t, 0, 0.3)));
-            brilho.alpha = 0.3 * piscada(entre(t, 0.2, 1));
-            for (const c of chamas) {
-                const u = entre(t, c.atraso, c.atraso + 0.45);
-                c.g.position.set(c.x, c.y - u * raio * 1.6);
-                c.g.scale.set(c.tamanho * (1 - 0.5 * u), c.tamanho * 1.8 * (1 - 0.3 * u));
-                c.g.alpha = u <= 0 || u >= 1 ? 0 : piscada(u);
-            }
-        },
-        vibracao: parado,
-        deformacao(t) {
-            const forca = 0.1 * piscada(entre(t, 0.25, 0.85));
-            return { sx: 1 + forca, sy: 1 + forca, giro: 0 };
-        },
-    };
-}
-
 /** ENERGIA: orbes azul-claros (com brilho) GIRAM EM ESPIRAL de fora para dentro e entram no token, que dá um clarão azul e solta um anel. */
 function curaDeEnergia(raio: number, corDaEnergia: number): EfeitoDeVida {
     const fx = new Container();
@@ -1935,9 +1888,18 @@ function curaDemoniaca(raio: number, corInfernal: number): EfeitoDeVida {
 /**
  * Monta a animação de DANO ou CURA do TIPO dado (o `id` de TIPOS_DE_DANO/TIPOS_DE_CURA; null ou um tipo desconhecido = a animação comum) para um token de raio `raio`.
  */
-export function criarEfeitoDeVida(efeito: "dano" | "cura", tipoPedido: string | null | undefined, raio: number, origem?: number): EfeitoDeVida {
-    const tipo = sortearTipo(tipoPedido); // (o "corte-aleatorio" vira um corte de verdade)
-    const montado = montarEfeito(efeito, tipo, raio);
+export function criarEfeitoDeVida(efeito: "dano" | "cura", tipoPedido: string | null | undefined, raio: number, origem?: number, raioDeQuemLanca?: number): EfeitoDeVida {
+    const tipo = tipoPedido;
+    // NO TAMANHO DE QUEM LANÇOU (as armas físicas: TIPOS_NO_TAMANHO_DE_QUEM_LANCA): monta com o raio do atirador e devolve ao tamanho do alvo só a borda e o disco
+    // (as peças com ROTULO_DO_TAMANHO_DO_TOKEN). Custa nada: é só uma escala diferente nas mesmas peças.
+    const proporcao =
+        efeito === "dano" && tipo && raioDeQuemLanca && TIPOS_NO_TAMANHO_DE_QUEM_LANCA.includes(tipo)
+            ? Math.min(ESCALA_MAX_TAMANHO_DE_QUEM_LANCA, Math.max(ESCALA_MIN_TAMANHO_DE_QUEM_LANCA, raioDeQuemLanca / raio))
+            : 1;
+    const montado = montarEfeito(efeito, tipo, raio * proporcao);
+    if (proporcao !== 1)
+        for (const camada of [montado.fx, montado.atras])
+            for (const peca of camada?.children ?? []) if (peca.label === ROTULO_DO_TAMANHO_DO_TOKEN) peca.scale.set(1 / proporcao);
     montado.duracao += MS_EXTRA_ANIMACAO_VIDA; // (todas um pouco mais longas: o tempo de cada parte estica junto, porque tudo anda por `t`, de 0 a 1)
     const direcao = efeito === "dano" && tipo ? DIRECAO_DO_DANO[tipo] : undefined;
     return direcao && origem !== undefined ? orientar(montado, direcao.vem, origem, direcao.jeito) : montado;
@@ -1954,7 +1916,7 @@ const DIRECAO_DO_DANO: Record<string, { vem: number; jeito: "girar" | "espelhar"
     virote: { vem: 0, jeito: "girar" },
     bala: { vem: Math.PI, jeito: "girar" },
     lanca: { vem: Math.PI, jeito: "girar" },
-    estocada: { vem: (Math.PI * 3) / 4, jeito: "girar" },
+    estocada: { vem: Math.PI, jeito: "girar" }, // (a lâmina reta, como a da lança)
     "dreno-de-vida": { vem: -Math.PI / 4, jeito: "girar" }, // (os fios de vida são puxados PARA quem lançou)
     espiritual: { vem: Math.PI, jeito: "girar" }, // (a alma vem de quem lançou e sai do outro lado)
     pedra: { vem: (-Math.PI * 3) / 4, jeito: "espelhar" },
@@ -1964,8 +1926,8 @@ const DIRECAO_DO_DANO: Record<string, { vem: number; jeito: "girar" | "espelhar"
     vento: { vem: Math.PI, jeito: "espelhar" },
     zarabatana: { vem: Math.PI, jeito: "girar" }, // (8ª leva: animacoesDeVidaExtras.ts)
     desintegracao: { vem: Math.PI, jeito: "girar" },
-    atropelamento: { vem: Math.PI, jeito: "espelhar" }, // (a roda e a rachadura andam pelo CHÃO: só espelham)
-    sismico: { vem: Math.PI, jeito: "espelhar" },
+    trombada: { vem: Math.PI, jeito: "espelhar" }, // (o tranco vem do lado de quem lançou e o token tomba para o outro: só espelha, para não tombar de cabeça para baixo)
+    sismico: { vem: Math.PI, jeito: "espelhar" }, // (a rachadura anda pelo CHÃO: só espelha)
 };
 
 /**
@@ -2026,6 +1988,22 @@ function montarEfeito(efeito: "dano" | "cura", tipo: string | null | undefined, 
                 return danoDeCorte(raio, [-Math.PI / 4, (Math.PI * 5) / 4], c("corte-duplo")); // (um X)
             case "corte-diagonal":
                 return danoDeCorte(raio, [(Math.PI * 5) / 4], c("corte-diagonal")); // (a outra diagonal: a do corte comum é −π/4)
+            // (os cortes da 11ª rodada, 12/12/2026)
+            case "corte-alto-e-baixo": // dois cortes diagonais paralelos: o de CIMA e, logo depois, o de BAIXO
+                return danoDeCortes(raio, c("corte-alto-e-baixo"), [
+                    { angulo: Math.PI / 4, atraso: 0, desvio: -0.42, comprimento: 0.82 },
+                    { angulo: Math.PI / 4, atraso: 0.22, desvio: 0.42, comprimento: 0.82 },
+                ]);
+            case "dilacerar": // duas lâminas nascem JUNTAS no meio e abrem para os lados (duas adagas, os braços se abrindo)
+                return danoDeCortes(raio, c("dilacerar"), [
+                    { angulo: Math.PI + 0.22, atraso: 0.04, doCentro: true, comprimento: 0.58 },
+                    { angulo: -0.22, atraso: 0.04, doCentro: true, comprimento: 0.58 },
+                ]);
+            case "corte-em-cruz": // um corte de cima a baixo e, logo depois, um de lado a lado no meio: uma CRUZ
+                return danoDeCortes(raio, c("corte-em-cruz"), [
+                    { angulo: Math.PI / 2, atraso: 0 },
+                    { angulo: Math.PI, atraso: 0.24 },
+                ]);
             case "lanca":
                 return danoDeLanca(raio, c("lanca"));
             case "estocada":
@@ -2086,8 +2064,6 @@ function montarEfeito(efeito: "dano" | "cura", tipo: string | null | undefined, 
             return curaDeMedicina(raio, c("medicina"));
         case "flores":
             return curaDeFlores(raio, c("flores"));
-        case "primal":
-            return curaPrimal(raio, c("primal"));
         case "energia":
             return curaDeEnergia(raio, c("energia"));
         case "energia-vital":

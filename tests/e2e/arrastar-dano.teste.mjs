@@ -60,7 +60,7 @@ const depois = await peca();
 ok("3b) soltar em cima do token tira o valor do HP dele (limitado a 0)", depois.atual === Math.max(0, 10 - total), `${total}: ${JSON.stringify(depois)}`);
 ok("3c) a sombra some ao soltar", (await p.locator(".chat-sombra-dano").count()) === 0);
 const ultima = await p.evaluate(() => window.__tabuleirinho.estado.mensagens.at(-1));
-ok("3d) NENHUMA frase vai ao chat (o registro de dano saiu a pedido do dono, 11/12/2026): a última mensagem é a própria rolagem", !!ultima?.rolagem, JSON.stringify(ultima?.texto));
+ok("3d) NENHUMA frase vai ao chat (o registro de dano saiu a pedido do dono, 11/12/2026): a última mensagem é a própria rolagem (o botão grande dos Dados manda no formato de rolagem de ficha)", !!(ultima?.rolagem || ultima?.rolagemFicha), JSON.stringify(ultima?.texto));
 
 // 4) soltar em lugar nenhum não muda nada: o vazio do mapa, o chat e a bolsa/painéis
 const antes = JSON.stringify(await peca());

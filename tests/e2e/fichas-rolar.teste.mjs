@@ -120,14 +120,14 @@ await p.click('#menu-rolagem button[data-modo="mestre"]');
 await p.waitForTimeout(150);
 const secreta = await ultimaMensagem();
 ok("10b) 'Rolagem de mestre' rola a rolagem certa como SECRETA", secreta.titulo === "Atletismo" && secreta.secreta, JSON.stringify(secreta));
-const ultimoCartao = p.locator(".chat-mensagem").last();
+const ultimoCartao = p.locator("#chat-faixa .chat-mensagem").last();
 ok("10b2) no chat ela tem a cara secreta e o marcador 'Secreta' (sem emoji)", ((await ultimoCartao.getAttribute("class")) ?? "").includes("chat-secreta") && /Secreta/.test(await ultimoCartao.locator(".chat-marca-secreta").textContent()));
 await p.locator("#editor-ficha-rolagens li[data-rolagem]").nth(2).click({ button: "right" });
 await p.waitForTimeout(100);
 await p.click('#menu-rolagem button[data-modo="livre"]');
 await p.waitForTimeout(150);
 const livre = await ultimaMensagem();
-ok("10c) na lista lateral também; 'Rolagem livre' rola para todos (não secreta, sem marcador)", livre.titulo === "Atletismo" && !livre.secreta && (await p.locator(".chat-mensagem").last().locator(".chat-marca-secreta").count()) === 0, JSON.stringify(livre));
+ok("10c) na lista lateral também; 'Rolagem livre' rola para todos (não secreta, sem marcador)", livre.titulo === "Atletismo" && !livre.secreta && (await p.locator("#chat-faixa .chat-mensagem").last().locator(".chat-marca-secreta").count()) === 0, JSON.stringify(livre));
 
 ok("7) nenhum erro de JavaScript", erros.length === 0, erros.join(" | "));
 const codigo = terminar(erros);

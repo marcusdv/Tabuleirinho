@@ -1924,7 +1924,7 @@ function tratarNaCena(c: Conexao, pedido: PedidoDoCliente): void {
                 return erro(c.ws, "Esta ficha foi alterada. Feche e abra de novo para rolar.");
             const analise = analiseDaFicha(ficha, pedido.aba);
             if (!analise) return erro(c.ws, "Essa página não existe.");
-            const resultado = rolarDaFichaComSeguinte(analise, pedido.indice, pedido.nome, ficha, sortear); // o SERVIDOR sorteia (e prepara o botão da rolagem ENCADEADA, se houver)
+            const resultado = rolarDaFichaComSeguinte(analise, pedido.indice, pedido.nome, ficha, sortear, pedido.cartao); // o SERVIDOR sorteia (com `cartao`: só uma rolagem de dentro do cartão) (e prepara o botão da rolagem ENCADEADA, se houver)
             if (!resultado.ok) return erro(c.ws, resultado.erro);
             if (!podeRolar(c)) return erro(c.ws, "Calma! Você está rolando rápido demais."); // (só gasta ficha do balde numa rolagem que de fato vai acontecer)
             // O token que "rolou": só vale se existe e tem ESTA ficha (se não, a mensagem sai sem token e o chat usa o ícone padrão).

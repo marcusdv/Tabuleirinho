@@ -43,7 +43,7 @@ import { COR_STATUS_HP, COR_STATUS_JOGADOR, COR_STATUS_MONSTRO, DADOS_DISPONIVEI
 import { buscarCondicao, CONDICAO_MORTO } from "./condicoes.ts";
 import { limitar } from "./coordenadas.ts";
 import { formulaDosDados, rolarDados, type Rolagem } from "./dados.ts";
-import { analisarAbas, rolarDaAnalise, type AnaliseDaFicha, type CartaoRolado, type EfeitoDeRolagem, type Resultado, type RolagemDeFicha } from "./formulas.ts";
+import { analisarAbas, rolarDaAnalise, rolarExpressaoDoCartao, type AnaliseDaFicha, type CartaoRolado, type EfeitoDeRolagem, type Resultado, type RolagemDeFicha } from "./formulas.ts";
 
 /** Quantas casas (por lado) um token ocupa: 1 = 1x1, 2 = 2x2, 3 = 3x3, 4 = 4x4. */
 export type TamanhoToken = 1 | 2 | 3 | 4;
@@ -286,7 +286,8 @@ export function adicionarRolagemDeFicha(autor: string, rolagemFicha: RolagemDeFi
  * `nome` (opcional) confere que a rolagem ainda é a mesma: vem do botão do chat e do acesso rápido, que guardam onde a rolagem estava. Se ela mudou de lugar (a ficha foi editada),
  * é procurada PELO NOME na mesma página; se não existe mais, erro com o motivo.
  */
-export function rolarDaFichaComSeguinte(analise: AnaliseDaFicha, indice: number, nome: string | undefined, ficha: { id: number; nome: string }, sortear: () => number): Resultado<RolagemDeFicha> {
+export function rolarDaFichaComSeguinte(analise: AnaliseDaFicha, indice: number, nome: string | undefined, ficha: { id: number; nome: string }, sortear: () => number, cartao?: number): Resultado<RolagemDeFicha> {
+    if (cartao !== undefined) return rolarExpressaoDoCartao(analise, cartao, indice, ficha.nome, sortear); // (uma rolagem de DENTRO de um cartão: `indice` é a expressão; sem encadeamento)
     let posicao = indice;
     if (nome !== undefined && analise.rolagens[posicao]?.nome !== nome) {
         posicao = analise.rolagens.findIndex((r) => r.nome === nome);

@@ -1418,44 +1418,73 @@
     position: sticky;
     top: 0;
     flex: none;
-    display: flex; /* (a largura acompanha o canvas: 260 px; ui/exemplosDeTags.ts) */
+    display: flex; /* (a largura acompanha o canvas: 400 px; ui/exemplosDeTags.ts) */
     flex-direction: column;
     align-items: center;
     gap: 8px;
     padding: 10px;
     border: 1px solid #3a3a48;
     border-radius: 12px;
-    background: #2a2a34 radial-gradient(circle at center, #3a3a4a 0, #2a2a34 70%);
+    background: #2a2a34; /* (cor sólida: o gradiente radial saiu a pedido do dono, 11/12/2026) */
 }
 #ajuda-tags-palco .ajuda-tags-canvas {
     display: block;
 }
-#ajuda-tags-legenda {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
+/* A DISTÂNCIA entre os tokens do palco (11/12/2026): − valor + logo abaixo do canvas. */
+#ajuda-tags-distancia {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+#ajuda-tags-distancia button {
+    width: 28px;
+    height: 28px;
+    border: 1px solid #3a3a48;
+    border-radius: 8px;
+    background: #2a2a34;
     color: #e8e8f0;
+    font: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
 }
-/* "Em cima, quem lança; embaixo, o alvo" (11/12/2026): o palco tem dois tokens. */
-#ajuda-tags-palco .ajuda-tags-papeis {
-    margin: 0;
-    font-size: 12px;
-    color: #9a9aab;
+#ajuda-tags-distancia button:hover:not(:disabled) {
+    background: #33333f;
 }
-/* Os GRUPOS (11/12/2026, pedido do dono): "Comum" no topo e depois um TÍTULO e uma GRADE por grupo (Físico: cortante, Elemental...). */
+#ajuda-tags-distancia button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+#ajuda-tags-distancia-valor {
+    min-width: 170px;
+    font-size: 13px;
+    color: #c9c9d4;
+    text-align: center;
+}
+/* Os GRUPOS em COLUNAS (12/12/2026, pedidos do dono): o título de cada grupo ("Comum", "Físico: cortante"...) e os botões dele, um embaixo do outro, são itens da
+   MESMA lista, que desce pelas colunas (quantas couberem, de pelo menos 210 px): um grupo comprido continua no alto da coluna seguinte. O TÍTULO tem a altura de um
+   BOTÃO (`--altura-ajuda-tag`: o botão de duas linhas), então as colunas ficam em linhas iguais; o título não fica sozinho no fim de uma coluna (break-after). */
+.ajuda-tags-grupos {
+    --altura-ajuda-tag: 53px;
+    column-width: 210px;
+    column-gap: 14px;
+}
+.ajuda-tags-grupos > * {
+    break-inside: avoid;
+    margin: 0 0 6px;
+}
 .ajuda-tags-grupo {
-    margin: 14px 0 6px;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: var(--altura-ajuda-tag);
+    padding: 0 2px;
+    break-after: avoid;
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.02em;
     text-transform: uppercase;
     color: #9a9aab;
-}
-.ajuda-tags-lista {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-    gap: 6px;
-    margin-bottom: 8px;
 }
 /* Cada TAG é um botão: o ÍCONE do efeito (espada = dano, coração = cura) e, ao lado, DUAS LINHAS, o NOME em cima e a TAG embaixo (pedidos do dono, 11/12/2026:
    a faixa colorida da esquerda saiu e a borda é igual nos quatro lados). */
@@ -1463,7 +1492,10 @@
     display: flex;
     align-items: center;
     gap: 9px;
+    box-sizing: border-box;
+    width: 100%;
     min-width: 0;
+    min-height: var(--altura-ajuda-tag);
     padding: 6px 10px;
     border: 1px solid #3a3a48;
     border-radius: 8px;
@@ -1493,12 +1525,10 @@
     gap: 1px;
     min-width: 0;
 }
-/* As duas linhas: cada uma numa linha só (uma tag longa termina em "..." em vez de quebrar). */
+/* As duas linhas QUEBRAM quando não cabem (12/12/2026, pedido do dono; antes terminavam em "..."): a tag, que não tem espaços, quebra em qualquer ponto. */
 :is(.ajuda-tag-nome, .ajuda-tag-codigo) {
     max-width: 100%;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
 }
 .ajuda-tag-nome {
     color: #f2f2f6;

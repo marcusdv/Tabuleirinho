@@ -5,16 +5,8 @@
 // =====================================================================
 
 import { Container, Graphics } from "pixi.js";
-import { AMPLITUDE_VIBRACAO_DANO, ANEIS_DA_BORDA_DANO, CORTES_DO_ALEATORIO, PROFUNDIDADE_BORDA_DANO, VIBRACOES_DANO } from "../config";
+import { AMPLITUDE_VIBRACAO_DANO, ANEIS_DA_BORDA_DANO, PROFUNDIDADE_BORDA_DANO, VIBRACOES_DANO } from "../config";
 
-/**
- * Troca um tipo que SORTEIA por um tipo de verdade (11/12/2026, pedido do dono): o "corte-aleatorio" vira um dos CORTES_DO_ALEATORIO. Quem anima um golpe (tokens.ts, a
- * página Tags) sorteia UMA vez e passa o resultado às duas animações, para quem lança e o alvo fazerem o mesmo corte; as fábricas também chamam, por garantia.
- */
-export function sortearTipo(tipo: string | null | undefined): string | null | undefined {
-    if (tipo !== "corte-aleatorio") return tipo;
-    return CORTES_DO_ALEATORIO[Math.floor(Math.random() * CORTES_DO_ALEATORIO.length)] ?? "corte-diagonal";
-}
 
 /** Como o TOKEN se deforma num instante: escala na largura (`sx`) e na altura (`sy`), 1 = normal, e um giro em radianos. O pé do token fica parado no chão. */
 export interface Deformacao {
@@ -66,8 +58,12 @@ export function misturar(a: number, b: number, u: number): number {
 }
 
 /** A VINHETA: anéis finos encostados na borda por dentro, cada um mais fraco que o de fora (o meio do token fica limpo). */
+/** O rótulo das peças que cobrem o TOKEN (a borda e o disco): ficam do tamanho do alvo quando o resto do efeito segue o tamanho de quem lançou. */
+export const ROTULO_DO_TAMANHO_DO_TOKEN = "tamanho-do-token";
+
 export function vinheta(raio: number, corDaBorda: number, profundidade = PROFUNDIDADE_BORDA_DANO): Graphics {
     const g = new Graphics();
+    g.label = ROTULO_DO_TAMANHO_DO_TOKEN; // (fica do tamanho do ALVO mesmo quando a peça é do tamanho de quem lançou: ver criarEfeitoDeVida)
     const passo = (raio * profundidade) / ANEIS_DA_BORDA_DANO;
     for (let i = 0; i < ANEIS_DA_BORDA_DANO; i++) {
         g.circle(0, 0, raio - passo * (i + 0.5)).stroke({ width: passo + 0.5, color: corDaBorda, alpha: Math.pow(1 - i / ANEIS_DA_BORDA_DANO, 1.5) }); // (+0.5: sem frestas)
@@ -78,6 +74,7 @@ export function vinheta(raio: number, corDaBorda: number, profundidade = PROFUND
 /** Um círculo do tamanho do token (para TINGIR o token inteiro de uma cor), começando invisível. */
 export function disco(raio: number, corDoDisco: number): Graphics {
     const g = new Graphics().circle(0, 0, raio).fill(corDoDisco);
+    g.label = ROTULO_DO_TAMANHO_DO_TOKEN;
     g.alpha = 0;
     return g;
 }
@@ -115,6 +112,53 @@ export function notaMusical(corDaNota: number): Graphics {
 }
 
 /** Uma LÂMINA de corte, deitada no eixo x, de 0 a `c`, afinando nas pontas (aura colorida por baixo, miolo branco). */
+/** O ponto `u` de uma curva de Bézier quadrática (p0, controle c, p1). */
+export const bezier = (p0: readonly number[], c: readonly number[], p1: readonly number[], u: number): [number, number] => [
+    (1 - u) * (1 - u) * p0[0] + 2 * (1 - u) * u * c[0] + u * u * p1[0],
+    (1 - u) * (1 - u) * p0[1] + 2 * (1 - u) * u * c[1] + u * u * p1[1],
+];
+
+/**
+ * O RASTRO DE UM GOLPE (o do soco, do chute e do golpe de cima): desenha em `g` o pedaço da curva (p0, c, p1) entre `de` e `ate` (0 a 1) como uma FAIXA LISA, fina
+ * na cauda e com a largura toda na PONTA, que é arredondada: a faixa na cor `cor` (`largura`) e o miolo branco por cima, como as lâminas dos cortes. `apaga` (1 a 0)
+ * some com os dois. Quem chama limpa o `g` antes. (2ª versão, 12/12/2026: a 1ª era feita de pedaços com pontas redondas, que se sobrepunham e, num rastro grosso,
+ * viravam "bolinhas vermelhas"; agora cada camada é UM polígono só.)
+ */
+export function rastroDeGolpe(g: Graphics, p0: readonly number[], c: readonly number[], p1: readonly number[], de: number, ate: number, largura: number, cor: number, apaga = 1): void {
+    if (ate - de <= 0 || apaga <= 0) return;
+    const n = 16;
+    const pontos = Array.from({ length: n + 1 }, (_, i) => bezier(p0, c, p1, de + ((ate - de) * i) / n));
+    /** A direção (unitária) da curva no ponto `i`. */
+    const direcao = (i: number): [number, number] => {
+        const [ax, ay] = pontos[Math.max(0, i - 1)];
+        const [bx, by] = pontos[Math.min(n, i + 1)];
+        const d = Math.hypot(bx - ax, by - ay) || 1;
+        return [(bx - ax) / d, (by - ay) / d];
+    };
+    const faixa = (w: number): number[] => {
+        const esquerda: number[] = [];
+        const direita: number[] = [];
+        for (let i = 0; i <= n; i++) {
+            const [x, y] = pontos[i];
+            const [tx, ty] = direcao(i);
+            const meia = (w / 2) * (i / n); // (fina na cauda, cheia na ponta)
+            esquerda.push(x - ty * meia, y + tx * meia);
+            direita.unshift(x + ty * meia, y - tx * meia);
+        }
+        // A PONTA arredondada: meia-volta da borda esquerda até a direita, passando pela frente.
+        const [hx, hy] = pontos[n];
+        const [tx, ty] = direcao(n);
+        const ponta: number[] = [];
+        for (let k = 1; k < 8; k++) {
+            const a = (k / 8) * Math.PI;
+            ponta.push(hx + (-ty * Math.cos(a) + tx * Math.sin(a)) * (w / 2), hy + (tx * Math.cos(a) + ty * Math.sin(a)) * (w / 2));
+        }
+        return [...esquerda, ...ponta, ...direita];
+    };
+    g.poly(faixa(largura)).fill({ color: cor, alpha: 0.55 * apaga });
+    g.poly(faixa(largura * 0.38)).fill({ color: 0xffffff, alpha: 0.9 * apaga });
+}
+
 export function lamina(c: number, w: number, aura: number): Graphics {
     const pontos = (l: number): number[] => [0, 0, c * 0.35, -l, c * 0.7, -l * 0.8, c, 0, c * 0.7, l * 0.35, c * 0.35, l * 0.45];
     return new Graphics().poly(pontos(w * 2.2)).fill({ color: aura, alpha: 0.55 }).poly(pontos(w)).fill(0xffffff);

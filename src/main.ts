@@ -802,7 +802,7 @@ async function iniciar(): Promise<void> {
      * Rola uma rolagem de FICHA (a janela da ficha, o botão de ENCADEAMENTO do chat e o ACESSO RÁPIDO usam esta mesma função). Online o SERVIDOR sorteia e o cartão chega pelo
      * chat; no modo local, tudo aqui. `nome` (opcional): confere que a rolagem ainda é a mesma (ver `rolarDaFichaComSeguinte`). Devolve o motivo de não rolar, ou null.
      */
-    function rolarRolagemDeFicha(id: number, versao: number, aba: number, indice: number, token: number | null, secreta: boolean, nome?: string): string | null {
+    function rolarRolagemDeFicha(id: number, versao: number, aba: number, indice: number, token: number | null, secreta: boolean, nome?: string, cartao?: number): string | null {
         if (!podeRolarAgora()) return mensagemDeLimite; // (quem chamou mostra o texto)
         if (rede?.ativa) {
             comAtrasoDeRolagem(() =>
@@ -815,6 +815,7 @@ async function iniciar(): Promise<void> {
                     token,
                     ...(secreta && { secreta: true }),
                     ...(nome !== undefined && { nome }),
+                    ...(cartao !== undefined && { cartao }),
                 }),
             ); // o SERVIDOR sorteia e o cartão chega pelo chat (evento "mensagem")
             return null;
@@ -826,7 +827,7 @@ async function iniciar(): Promise<void> {
             valoresAtuaisDaFicha(id),
         )[aba]; // (as variáveis valem para a ficha toda; as rolagens são da aba; as variáveis que mudam valem o valor ATUAL)
         if (!analise) return "Essa página não existe.";
-        const resultado = rolarDaFichaComSeguinte(analise, indice, nome, ficha, Math.random); // modo local: sorteia aqui mesmo (e prepara o botão da rolagem encadeada)
+        const resultado = rolarDaFichaComSeguinte(analise, indice, nome, ficha, Math.random, cartao); // modo local: sorteia aqui mesmo (e prepara o botão da rolagem encadeada)
         if (!resultado.ok) return resultado.erro;
         comAtrasoDeRolagem(() => {
             adicionarRolagemDeFicha(AUTOR_PROVISORIO, resultado.valor, tokenDaRolagem(id, token), secreta);
@@ -911,7 +912,7 @@ async function iniciar(): Promise<void> {
             }
             if (ajustarValorDaFicha(id, nome, delta).ok) aplicarValoresDaFicha(id); // modo local: tudo aqui
         },
-        aoRolar: (id, versao, aba, indice, token, secreta = false) => rolarRolagemDeFicha(id, versao, aba, indice, token, secreta),
+        aoRolar: (id, versao, aba, indice, token, secreta = false, cartao) => rolarRolagemDeFicha(id, versao, aba, indice, token, secreta, undefined, cartao),
         estaNoAcessoRapido: (ficha, aba, nome, cartao) => acessoRapido.tem(ficha, aba, nome, cartao),
         aoAlternarAcessoRapido: (item, colocar) => (colocar ? acessoRapido.adicionar(item) : acessoRapido.tirar(item.ficha, item.aba, item.nome, !!item.cartao)),
         aoUsarCartao: (id, versao, aba, indice, token, secreta = false) => usarCartaoDeFicha(id, versao, aba, indice, token, secreta),

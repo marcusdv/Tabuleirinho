@@ -21,14 +21,14 @@ const ferramentaLigada = () => p.evaluate(() => document.querySelector('#area-fo
 
 // ---------------------------------------------------------------- o painel
 const ordem = await p.evaluate(() => [...document.querySelectorAll("#pilha > .caixa-pilha")].sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((c) => c.id));
-ok("1) a pilha da esquerda tem Desenho, Iniciativa, Área e Fog, nessa ordem (a Área é uma barra PRÓPRIA)", ordem.join(",") === "ferramentas-desenho,iniciativa,area,fog,visao" && (await p.locator("#ferramentas-desenho #area-formas").count()) === 0, ordem.join(","));
+ok("1) a pilha da esquerda tem Desenho, Iniciativa, Área, Dados, Fog e Visão, nessa ordem (a Área é uma barra PRÓPRIA; os Dados entraram na pilha em 08/12/2026)", ordem.join(",") === "ferramentas-desenho,iniciativa,area,dados,fog,visao" && (await p.locator("#ferramentas-desenho #area-formas").count()) === 0, ordem.join(","));
 ok("2) o painel tem as 5 formas", (await p.locator("#area-formas .botao-largo").count()) === 5);
 ok("3) o tamanho de abertura do cone é 4,5 m, e Limpar áreas começa desabilitado", (await p.inputValue("#area-metros")) === "4.5" && (await p.isDisabled("#area-limpar")));
 ok("3a) não há mais a dica de casas embaixo do alcance", (await p.locator("#area-casas").count()) === 0);
 const caixaDe = (sel) => p.locator(sel).first().boundingBox();
 ok("3c) a PRÉVIA fica no topo da caixa (acima das formas)", (await caixaDe("#area-previa")).y < (await caixaDe("#area-formas")).y);
 ok("3d) o valor do campo Alcance fica CENTRALIZADO", (await p.evaluate(() => getComputedStyle(document.getElementById("area-metros")).textAlign)) === "center");
-ok("3b) a transparência de abertura é 66% (preenchimento com 34% de opacidade)", (await p.textContent("#area-transparencia-valor")) === "66%");
+ok("3b) a transparência de abertura é 85% (preenchimento com 15% de opacidade; era 66% até 11/12/2026)", (await p.textContent("#area-transparencia-valor")) === "85%");
 
 await forma("circulo");
 ok("4) escolher a Esfera liga a ferramenta (o botão fica dourado) e o campo vira 'Raio'", (await ferramentaLigada()) === "circulo" && (await p.textContent("#area-medida-titulo")) === "Raio");
@@ -107,7 +107,7 @@ ok("18) com a Emanação sobre um token, o fantasma sai do corpo inteiro dele (c
 await p.mouse.click(q.x, q.y);
 await p.waitForTimeout(200);
 const emana = await estado((e) => e.tokens.find((t) => t.nome === "Token 4").emanacao);
-ok("19) clicar no token o faz EMANAR (alcance, cor e transparência do painel); nenhum desenho de área é criado", emana?.casas === 2 && emana.alfa === 0.34 && (await areas()).length === 3, JSON.stringify(emana));
+ok("19) clicar no token o faz EMANAR (alcance, cor e transparência do painel); nenhum desenho de área é criado", emana?.casas === 2 && emana.alfa === 0.15 && (await areas()).length === 3, JSON.stringify(emana));
 await p.mouse.click(q.x, q.y);
 await p.waitForTimeout(200);
 ok("20) clicar de novo com os mesmos valores o faz PARAR de emanar", (await estado((e) => e.tokens.find((t) => t.nome === "Token 4").emanacao)) === null);

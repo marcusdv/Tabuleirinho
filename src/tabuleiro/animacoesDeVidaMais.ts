@@ -22,13 +22,33 @@ export function gota(corDaGota: number): Graphics {
 
 /** Uma PEDRA irregular (raio ~1, pontos sorteados), cinza com contorno escuro e um reflexo claro. */
 export function pedraIrregular(corDaPedra: number, lados = 8): Graphics {
+    // 2ª versão (11/12/2026, pedido do dono: "as pedras não parecem pedras, parecem cocô"). O que faz parecer ROCHA: contorno ANGULOSO (poucos lados, quinas
+    // vivas, pontas de tamanhos bem diferentes, um pouco achatado), FACES (a de cima e da esquerda mais clara, a de baixo e da direita mais escura, como a luz
+    // vinda de cima), uma rachadura e a cor puxada para o CINZA (o marrom liso e redondo é que lembrava outra coisa).
+    const base = misturar(corDaPedra, 0x8c8a86, 0.45);
+    const n = Math.max(5, Math.min(7, lados));
     const pontos: number[] = [];
-    for (let i = 0; i < lados; i++) {
-        const a = (i / lados) * Math.PI * 2;
-        const r = sorteio(0.75, 1);
-        pontos.push(Math.cos(a) * r, Math.sin(a) * r);
+    const giro = sorteio(0, Math.PI * 2);
+    for (let i = 0; i < n; i++) {
+        const a = giro + ((i + sorteio(-0.25, 0.25)) / n) * Math.PI * 2;
+        const r = sorteio(0.62, 1);
+        pontos.push(Math.cos(a) * r, Math.sin(a) * r * 0.82);
     }
-    return new Graphics().poly(pontos).fill(corDaPedra).stroke({ width: 0.12, color: 0x3a342c }).ellipse(-0.3, -0.35, 0.25, 0.12).fill({ color: 0xffffff, alpha: 0.35 });
+    const g = new Graphics().poly(pontos).fill(base);
+    const [mx, my] = [sorteio(-0.15, 0.1), sorteio(-0.15, 0.05)]; // (o "cume" de onde saem as faces)
+    for (let i = 0; i < n; i++) {
+        const [x1, y1, x2, y2] = [pontos[i * 2], pontos[i * 2 + 1], pontos[((i + 1) % n) * 2], pontos[((i + 1) % n) * 2 + 1]];
+        const luz = -((x1 + x2) / 2) * 0.6 - ((y1 + y2) / 2) * 1.0; // (positivo = virada para cima e para a esquerda)
+        g.poly([mx, my, x1, y1, x2, y2]).fill(luz > 0.15 ? misturar(base, 0xffffff, Math.min(0.35, luz * 0.4)) : luz < -0.15 ? misturar(base, 0x000000, Math.min(0.4, -luz * 0.45)) : base);
+    }
+    const [cx, cy] = [pontos[0] * 0.85, pontos[1] * 0.85];
+    return g
+        .poly(pontos)
+        .stroke({ width: 0.09, color: misturar(base, 0x000000, 0.65), join: "miter" })
+        .moveTo(cx, cy)
+        .lineTo(cx * 0.45 + 0.08, cy * 0.45 - 0.05)
+        .lineTo(cx * 0.15, cy * 0.1 + 0.1)
+        .stroke({ width: 0.05, color: misturar(base, 0x000000, 0.55) });
 }
 
 /** Um RELÓGIO (raio 1): o mostrador com 12 marcas. Os ponteiros vêm à parte, para girarem. */

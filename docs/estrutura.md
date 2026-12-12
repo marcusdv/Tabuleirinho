@@ -17,7 +17,7 @@ notas.ts              (COMPARTILHADO) as NOTAS: o tipo, a limpeza do que vem de 
 desenhos.ts           geometria pura dos desenhos e da régua (os desenhos em si são COMPARTILHADOS: servidor/desenhos.ts guarda `dados/desenhos.json`, um conjunto por mapa; Ctrl+Z e Ctrl+Y no main.ts) (borracha, distância, texto "4 □ = 6 m")
 dados.ts              lógica pura das rolagens (rolarDados, fórmula, detalhe); SEM imports, testável direto no Node
 limite.ts            COMPARTILHADO: o "balde que enche aos poucos" do limite anti-spam (rolagens e chat), valido no servidor
-formulas.ts           COMPARTILHADO: lê o texto de uma ficha e acha as VARIÁVEIS ("FOR:: 16"), as ROLAGENS ("(Ataque)[1d20 + FOR]") e os CARTÕES (`(Nome)"""texto"""`, com [ ] rolados ou calculados), já calculados; sem eval
+formulas.ts           COMPARTILHADO: lê o texto de uma ficha e acha as VARIÁVEIS ("FOR:: 16"), as ROLAGENS ("(Ataque)[1d20 + FOR]") e os CARTÕES (`(Nome)"""texto"""`, com [ ] rolados ou calculados), já calculados; sem eval. Rola uma rolagem (`rolarDaAnalise`), um cartão ou só uma [expressão] de dentro dele (`rolarExpressaoDoCartao`)
 exemplos.ts          COMPARTILHADO: só dados das fichas de EXEMPLO (Goblin Guerreiro e Thorin, 2 páginas) e a imagem do goblin; o servidor as cria uma vez e o modo local toda vez
 iniciativa.ts         COMPARTILHADO: a ORDEM DE COMBATE (entradas, vez, rodada, ordenação) e as regras, com a leitura segura do que vem de fora; o servidor é o dono do estado
 formatacao.ts         só LÊ as marcas de formatação do texto da ficha (# títulos, **negrito**, *itálico*) e devolve dados; sem DOM
@@ -44,11 +44,11 @@ tabuleiro/
   grade.ts            grade quadriculada e destaque da casa de destino
   tokens.ts           desenho e arrasto dos tokens: preenchimento, imagem, borda, X do Morto, ícones de condição
   animacoesDeVida.ts  as animações de DANO e CURA no token, uma por TIPO (`{dano:fogo}`, `{cura:luz}`; `criarEfeitoDeVida`): usada pelo tokens.ts e pela página Tags das Instruções
-  animacoesDeVidaExtras.ts  as animações da 8ª leva (zarabatana, atropelamento, pedra elemental, sísmico, putrefação, vácuo, desintegração, beijo, infernal, sombras; `montarEfeitoExtra`, consultada primeiro pelo animacoesDeVida.ts); exporta também os lábios e o coração usados por quem lança
+  animacoesDeVidaExtras.ts  as animações da 8ª leva (zarabatana, trombada, pedra elemental, sísmico, putrefação, vácuo, desintegração, beijo, infernal, sombras, e a cura primal com o espírito do cervo; `montarEfeitoExtra`, consultada primeiro pelo animacoesDeVida.ts); exporta também os lábios usados por quem lança
   animacoesDeVidaMais.ts  as animações da 3ª leva de tipos (virote, explosivo, gelo que congela, solar, culinária...; `montarEfeitoMais`, chamada pelo animacoesDeVida.ts)
   animacoesDeVidaRefeitas.ts  as animações REFEITAS em 11/12/2026 (fogo, magma, água, primal, sangramento; sanguínea, estelar, planta, fôlego, música; `montarEfeitoRefeito`, chamada ANTES das outras listas)
-  animacoesDeLancamento.ts  a animação de QUEM LANÇA o dano ou a cura em outro token: um GESTO próprio por tipo (corte, arco, besta, jato, frasco arremessado, raio para cima, mãos em oração, tigela oferecida, dança...), montado com peças voltadas para o alvo (`criarEfeitoDeLancamento`; o `tokens.redesenhar` com o lançador o dispara 0,2 s ANTES do dano no alvo, e a página Tags também). As animações de dano com lado (flecha, virote, bala, lança, estocada, dreno, espiritual, pedra, soco, chute, água, vento) chegam do lado de quem lançou: `criarEfeitoDeVida(..., origem)` + `DIRECAO_DO_DANO` em animacoesDeVida.ts
-  animacoesBase.ts  a base de todas: o formato `EfeitoDeVida`, `aplicarDeformacao` (com o deslocamento `dx`/`dy`) e as peças comuns (entre, piscada, vinheta, disco, tremor, estrela...); `sortearTipo` troca o "corte-aleatorio" por um corte de verdade
+  animacoesDeLancamento.ts  a animação de QUEM LANÇA o dano ou a cura em outro token: um GESTO próprio por tipo (corte, arco, besta, jato, frasco arremessado, raio para cima, mãos em oração, tigela oferecida, dança...), montado com peças voltadas para o alvo (`criarEfeitoDeLancamento`; o `tokens.redesenhar` com o lançador o dispara 0,2 s ANTES do dano no alvo, e a página Tags também). As animações de dano com lado (flecha, virote, bala, lança, estocada, dreno, espiritual, pedra, soco, chute, água, vento) chegam do lado de quem lançou: `criarEfeitoDeVida(..., origem)` + `DIRECAO_DO_DANO` em animacoesDeVida.ts A peça `golpeDeCima` (12/12/2026) é o golpe pesado de cima para baixo, sem arma (o do esmagamento), feito para outros tipos reaproveitarem.
+  animacoesBase.ts  a base de todas: o formato `EfeitoDeVida`, `aplicarDeformacao` (com o deslocamento `dx`/`dy`) e as peças comuns (entre, piscada, vinheta, disco, tremor, estrela, `bezier` e `rastroDeGolpe`, o rastro de luz do soco, do chute e do golpe de cima...)
   iconesCondicoes.ts  carrega as imagens das condições (texturas com mipmaps)
   interacao.ts        eventos do mouse no palco: pan e repasse para os tokens
 ui/
@@ -85,7 +85,7 @@ ui/
   modalAcoes.ts       o modal "Ações dos tokens" (criar e excluir ações da mesa)
   editorFicha.ts      a janela da ficha (arrastável, minimizável): nome, páginas, texto colorido, painel de variáveis/recursos/rolagens, tipo da ficha, salvar com versão e conflito
   ajudaFichas.ts      a janela "Instruções" das fichas (variáveis, recursos, rolagens, páginas, formatação, tipos de ficha, status), aberta pelo botão da aba Fichas; duas páginas: Fichas e Tags
-  exemplosDeTags.ts   a página "Tags" das Instruções: a lista de tags de dano e cura (por grupo) e o palco com DOIS tokens, quem lança e o goblin (o alvo), que mostram as animações da tag clicada
+  exemplosDeTags.ts   a página "Tags" das Instruções: a lista de tags de dano e cura (por grupo) e o palco com DOIS tokens LADO A LADO numa grade, quem lança (à esquerda) e o goblin (o alvo, à direita), com os botões − e + da distância (1 a 5 quadrados), que mostram as animações da tag clicada
   exemplosDeCartoes.ts  a área "Personalizar cartões" da página Tags: escolher a cor e o modelo mostra o cartão pronto (como no chat, via `corpoDoCartao` do chat.ts) e o texto da ficha
   confirmar.ts        a caixa de confirmar do jogo, no lugar da do navegador ("Excluir token?", "Fechar sem salvar?")
   aviso.ts            o cartão curto do canto de baixo (com botão de ação opcional: "Desfazer", "Editar token")

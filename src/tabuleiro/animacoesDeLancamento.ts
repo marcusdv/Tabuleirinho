@@ -20,9 +20,9 @@
 
 import { Container, Graphics } from "pixi.js";
 import { AVANCO_GOLPE_LANCAMENTO, COICE_DISPARO_LANCAMENTO, COR_CURA, COR_DANO, LARGURA_CORTE_DANO, MS_ANIMACAO_LANCAMENTO, TIPOS_DE_CURA, TIPOS_DE_DANO } from "../config";
-import { type Deformacao, type EfeitoDeVida, cor, disco, entre, estrela, freiando, lamina, misturar, notaMusical, parado, piscada, sorteio, sortearTipo, tremor } from "./animacoesBase";
+import { type Deformacao, type EfeitoDeVida, bezier, cor, disco, entre, estrela, freiando, lamina, misturar, notaMusical, parado, piscada, rastroDeGolpe, sorteio, tremor } from "./animacoesBase";
 import { coracao, maosEmOracao } from "./animacoesDeVida";
-import { coracaoDeBeijo, labios } from "./animacoesDeVidaExtras";
+import { labios } from "./animacoesDeVidaExtras";
 import { chama, cranioComChifres, estrelaDeImpacto, fantasma, gota, letraZ, mostrador, nuvem, pedraIrregular, ponteiro, tigelaDeComida } from "./animacoesDeVidaMais";
 
 const PI = Math.PI;
@@ -125,11 +125,6 @@ function zigue(x0: number, y0: number, x1: number, y1: number, partes: number, d
     pontos.push(x1, y1);
     return pontos;
 }
-/** O ponto `u` de uma curva de Bézier quadrática (p0, controle c, p1). */
-const bezier = (p0: readonly number[], c: readonly number[], p1: readonly number[], u: number): [number, number] => [
-    (1 - u) * (1 - u) * p0[0] + 2 * (1 - u) * u * c[0] + u * u * p1[0],
-    (1 - u) * (1 - u) * p0[1] + 2 * (1 - u) * u * c[1] + u * u * p1[1],
-];
 
 // ---------------------------------------------------------------------
 // MOVIMENTOS DO CORPO (combinados com `somar`)
@@ -237,13 +232,14 @@ function sombra(k: Kit, c: number, de: number, ate: number, forca = 0.5): Passo 
  * Um CORTE na frente do token: a MESMA lâmina do corte do alvo (animacoesBase.ts `lamina`), na direção `angTela` da tela (a mesma do alvo: π/2 = de cima para baixo),
  * que CORRE entre `de` e `ate` e some. `lado` desloca a lâmina para o lado dela (as três garras).
  */
-function corte(k: Kit, angTela: number, de: number, ate: number, o: { cor?: number; onde?: number; comprimento?: number; lado?: number; largura?: number } = {}): Passo {
+function corte(k: Kit, angTela: number, de: number, ate: number, o: { cor?: number; onde?: number; comprimento?: number; lado?: number; largura?: number; doCentro?: boolean } = {}): Passo {
     const c = k.raio * (o.comprimento ?? 1.7);
     const g = lamina(c, k.raio * LARGURA_CORTE_DANO * (o.largura ?? 1), o.cor ?? k.cor);
     g.rotation = angTela;
     const [cx, cy] = k.frente(o.onde ?? 1.25);
     const lado = (o.lado ?? 0) * k.raio;
-    g.position.set(cx - (Math.cos(angTela) * c) / 2 - Math.sin(angTela) * lado, cy - (Math.sin(angTela) * c) / 2 + Math.cos(angTela) * lado);
+    const recua = o.doCentro ? 0 : c / 2; // (`doCentro`: a lâmina NASCE no ponto e corre para fora, como no DILACERAR; senão o meio dela passa pelo ponto)
+    g.position.set(cx - Math.cos(angTela) * recua - Math.sin(angTela) * lado, cy - Math.sin(angTela) * recua + Math.cos(angTela) * lado);
     g.scale.x = 0;
     k.fx.addChild(g);
     return (t) => {
@@ -278,38 +274,6 @@ function impacto(k: Kit, quando: number, c: number, onde = 1.3, tamanho = 0.32):
     };
 }
 
-/** Uma ARMA que ESTOCA (lança ou espada): sai da frente do token até o alvo (chega em `bate`), com um risco branco, e volta. */
-function estoca(k: Kit, estilo: "lanca" | "espada", de: number, bate: number): Passo {
-    const R = k.raio;
-    const loc = k.local();
-    const risco = new Graphics();
-    const g = new Graphics();
-    if (estilo === "lanca") {
-        g.rect(-R * 1.7, -R * 0.045, R * 1.7, R * 0.09)
-            .fill(0x8a5a2b)
-            .stroke({ width: 1, color: 0x4a2a10 })
-            .poly([0, -R * 0.12, R * 0.4, 0, 0, R * 0.12])
-            .fill(0xd8dae4)
-            .stroke({ width: 1, color: 0x55555f });
-    } else {
-        g.poly([-R * 1.0, -R * 0.055, -R * 0.05, -R * 0.03, R * 0.12, 0, -R * 0.05, R * 0.03, -R * 1.0, R * 0.055])
-            .fill(0xe8eaf2)
-            .stroke({ width: 1, color: 0x6a6c78 })
-            .rect(-R * 1.06, -R * 0.2, R * 0.08, R * 0.4)
-            .fill(0x8a6a2a)
-            .rect(-R * 1.36, -R * 0.045, R * 0.3, R * 0.09)
-            .fill(0x3a2414);
-    }
-    loc.addChild(risco, g);
-    return (t) => {
-        const ext = freiando(entre(t, de, bate)) * (1 - entre(t, bate + 0.12, 0.85));
-        g.x = R * (0.4 + 1.0 * ext);
-        g.alpha = entre(t, de - 0.1, de) * (1 - entre(t, 0.78, 0.92));
-        risco.clear();
-        const r = piscada(entre(t, de + 0.04, bate + 0.14));
-        if (r > 0) risco.moveTo(g.x - R * 1.3, 0).lineTo(g.x, 0).stroke({ width: R * 0.2, color: 0xffffff, alpha: 0.35 * r, cap: "round" });
-    };
-}
 
 /** A MANDÍBULA da mordida: duas fileiras de dentes abrem na frente do token e FECHAM em `fecha`. */
 function mandibula(k: Kit, de: number, fecha: number): Passo {
@@ -383,23 +347,35 @@ function golpeComMembro(k: Kit, estilo: "soco" | "chute", de: number, bate: numb
         membro.position.set(x, y);
         membro.alpha = entre(t, de - 0.08, de) * (1 - entre(t, 0.7, 0.85));
         rastro.clear();
-        const apaga = 1 - entre(t, bate, 0.75);
-        if (u > 0.03 && apaga > 0) {
-            const inicio = Math.max(0, u - 0.7);
-            for (const [largura, c, alpha] of [
-                [R * 0.26, k.cor, 0.5],
-                [R * 0.1, 0xffffff, 0.9],
-            ] as const) {
-                const n = 12;
-                for (let i = 0; i < n; i++) {
-                    const [ax, ay] = bezier(P0, C1, P1, inicio + ((u - inicio) * i) / n);
-                    const [bx, by] = bezier(P0, C1, P1, inicio + ((u - inicio) * (i + 1)) / n);
-                    rastro.moveTo(ax, ay).lineTo(bx, by).stroke({ width: largura * ((i + 1) / n), color: c, alpha: alpha * apaga, cap: "round" });
-                }
-            }
-        }
+        if (u > 0.03) rastroDeGolpe(rastro, P0, C1, P1, Math.max(0, u - 0.7), u, R * 0.26, k.cor, 1 - entre(t, bate, 0.75));
         const e = entre(t, bate - 0.02, bate + 0.3);
         estrelaDoGolpe.scale.set(R * 0.3 * (0.4 + 0.6 * freiando(e)));
+        estrelaDoGolpe.alpha = e <= 0 ? 0 : 1 - entre(e, 0.35, 1);
+    };
+}
+
+/**
+ * O GOLPE DE CIMA (12/12/2026, pedido do dono, o do ESMAGAMENTO; feito para ser REAPROVEITADO): sem arma nenhuma, só o MOVIMENTO, como os cortes. O rastro sai de
+ * ACIMA DA CABEÇA, faz o arco por cima e DESCE PESADO na frente do token (chega em `bate`, acelerando), com a estrela de impacto no chão (a bolinha que juntava
+ * força acima da cabeça saiu: os outros golpes não têm). `o.tamanho` muda o tamanho do arco (1 = o normal), `o.grossura` a largura da ponta do rastro, em raios (0,8: grosso como uma clava), e `o.cor`, a cor (a do tipo, se não vier).
+ */
+function golpeDeCima(k: Kit, de: number, bate: number, o: { cor?: number; tamanho?: number; grossura?: number } = {}): Passo {
+    const R = k.raio * (o.tamanho ?? 1);
+    const tinta = o.cor ?? k.cor;
+    const loc = k.local();
+    const P0 = [-0.25 * R, -1.5 * R]; // (acima e um pouco atrás da cabeça)
+    const C1 = [1.05 * R, -2.5 * R];
+    const P1 = [1.7 * R, 0.3 * R]; // (na frente, no chão)
+    const rastro = new Graphics();
+    const estrelaDoGolpe = estrelaDeImpacto(tinta);
+    estrelaDoGolpe.position.set(P1[0], P1[1]);
+    loc.addChild(rastro, estrelaDoGolpe);
+    return (t) => {
+        const u = Math.pow(entre(t, de, bate), 1.8); // (começa devagar e desce rápido: o PESO do golpe)
+        rastro.clear();
+        if (u > 0.02) rastroDeGolpe(rastro, P0, C1, P1, Math.max(0, u - 0.75), u, R * (o.grossura ?? 0.8), tinta, 1 - entre(t, bate, bate + 0.3)); // (grosso como uma CLAVA: pedido do dono)
+        const e = entre(t, bate - 0.02, bate + 0.3);
+        estrelaDoGolpe.scale.set(R * 0.42 * (0.4 + 0.6 * freiando(e)));
         estrelaDoGolpe.alpha = e <= 0 ? 0 : 1 - entre(e, 0.35, 1);
     };
 }
@@ -1123,7 +1099,7 @@ function zarabatana(k: Kit, solta: number): Passo {
         dardo.alpha = t < solta ? 0 : 1 - v;
     };
 }
-/** POEIRA que levanta ATRÁS do token quando ele arranca (o atropelamento). */
+/** POEIRA que levanta ATRÁS do token quando ele arranca (a trombada). */
 function poeiraAtras(k: Kit, de: number, ate: number): Passo {
     const nuvens = Array.from({ length: 5 }, (_, i) => {
         const g = nuvem(0xc8b490, 0.75);
@@ -1202,9 +1178,14 @@ function serrote(): Graphics {
         .fill(0x2a1a0e);
     return g;
 }
+/** Uma MÃO pequena (luva clara, com o polegar), para o token segurar algo. Medida 1 = o raio da mão. */
+function maozinha(): Graphics {
+    return new Graphics().circle(0, 0, 1).fill(0xf3e3cf).stroke({ width: 0.18, color: 0x8a6a4a }).ellipse(0.55, -0.6, 0.38, 0.28).fill(0xf3e3cf).stroke({ width: 0.14, color: 0x8a6a4a });
+}
 /**
- * O MÉDICO PUXA AS FERRAMENTAS (cura de medicina, pedido do dono): de dentro do token saem um ROLO DE ESPARADRAPO (na frente, do lado do alvo) e um SERROTE (atrás,
- * no alto); o serrote SERRA no ar e o esparadrapo DESENROLA uma fita até o alvo. Tudo some no fim.
+ * O MÉDICO PUXA AS FERRAMENTAS (cura de medicina; 2ª versão, 11/12/2026, pedido do dono: "o serrote de um lado e o esparadrapo de outro, um em cada mão"): duas
+ * MÃOS saem do corpo, uma de cada lado. A de TRÁS (longe do alvo) ergue o SERROTE pelo cabo e serra no ar; a da FRENTE segura o ROLO DE ESPARADRAPO, que
+ * desenrola uma fita até o alvo. Tudo some no fim.
  */
 function ferramentasDeMedico(k: Kit, de: number, ate: number): Passo {
     const R = k.raio;
@@ -1212,33 +1193,42 @@ function ferramentasDeMedico(k: Kit, de: number, ate: number): Passo {
     const fita = new Graphics();
     const oRolo = rolo();
     const oSerrote = serrote();
-    loc.addChild(fita, oSerrote, oRolo);
+    const maoDoSerrote = maozinha();
+    const maoDoRolo = maozinha();
+    loc.addChild(fita, oSerrote, maoDoSerrote, oRolo, maoDoRolo);
+    const S = R * 1.15; // (o comprimento da lâmina)
     return (t) => {
-        const puxa = freiando(entre(t, de, de + 0.25)); // (saem de dentro dele)
+        const puxa = freiando(entre(t, de, de + 0.25)); // (as mãos saem de dentro dele, uma para cada lado)
         const apaga = 1 - entre(t, ate - 0.12, ate);
         const visivel = t < de ? 0 : Math.min(1, puxa * 3) * apaga;
-        // O SERROTE: sobe para trás e para cima, inclinado para a frente, e serra (vai e vem ao longo da lâmina).
-        const serra = Math.sin(entre(t, de + 0.25, ate - 0.1) * PI * 9) * R * 0.14 * (t > de + 0.25 ? 1 : 0);
-        const inclina = 0.35;
-        oSerrote.scale.set(R * 1.4 * (0.25 + 0.75 * puxa));
-        oSerrote.rotation = inclina - 0.6 * (1 - puxa);
-        oSerrote.position.set(-R * 0.75 * puxa + Math.cos(inclina) * serra, -R * 1.45 * puxa + Math.sin(inclina) * serra);
-        oSerrote.alpha = visivel;
-        // O ROLO: sai para a frente e um pouco para cima; depois rola soltando a fita até o alvo.
+        // A MÃO DE TRÁS e o SERROTE: a lâmina para cima e para trás; serrar = ir e vir ao longo da lâmina.
+        const serra = Math.sin(entre(t, de + 0.25, ate - 0.1) * PI * 4) * R * 0.16 * (t > de + 0.25 ? 1 : 0); // (2 vaivéns largos: com 4,5 ficava frenético; pedido do dono, 11/12/2026)
+        const giro = -PI / 2 - 0.45 + 0.5 * (1 - puxa);
+        const [ux, uy] = [Math.cos(giro), Math.sin(giro)];
+        const mx = -R * 1.05 * puxa + ux * serra;
+        const my = R * 0.05 + uy * serra;
+        maoDoSerrote.position.set(mx, my);
+        maoDoSerrote.scale.set(R * 0.17 * (0.4 + 0.6 * puxa));
+        oSerrote.rotation = giro;
+        oSerrote.scale.set(S * (0.3 + 0.7 * puxa));
+        oSerrote.position.set(mx + ux * 0.15 * S * (0.3 + 0.7 * puxa), my + uy * 0.15 * S * (0.3 + 0.7 * puxa)); // (o buraco do cabo, em x = −0,15, fica na mão)
+        // A MÃO DA FRENTE e o ROLO: o rolo na mão; depois ele gira soltando a fita até o alvo.
         const solta = freiando(entre(t, de + 0.3, ate - 0.15));
-        const rx = R * 0.85 * puxa;
-        const ry = -R * 0.35 * puxa;
+        const rx = R * 1.05 * puxa;
+        const ry = R * 0.05;
+        maoDoRolo.position.set(rx - R * 0.08, ry + R * 0.2);
+        maoDoRolo.scale.set(R * 0.17 * (0.4 + 0.6 * puxa));
         oRolo.position.set(rx, ry);
-        oRolo.scale.set(R * 0.3 * (0.3 + 0.7 * puxa) * (1 - 0.3 * solta));
+        oRolo.scale.set(R * 0.28 * (0.3 + 0.7 * puxa) * (1 - 0.3 * solta));
         oRolo.rotation = solta * 9;
-        oRolo.alpha = visivel;
+        for (const g of [oSerrote, maoDoSerrote, oRolo, maoDoRolo]) g.alpha = visivel;
         fita.clear();
         if (solta > 0.01 && visivel > 0) {
             const x1 = rx + R * 1.5 * solta;
             const pontos: number[] = [];
-            for (let i = 0; i <= 12; i++) {
-                const u = i / 12;
-                pontos.push(rx + (x1 - rx) * u, ry + R * 0.28 + (R * 0.05 - R * 0.28) * u + Math.sin(u * 7 + t * 12) * R * 0.035);
+            for (let n = 0; n <= 12; n++) {
+                const u = n / 12;
+                pontos.push(rx + (x1 - rx) * u, ry + R * 0.26 + (R * 0.05 - R * 0.26) * u + Math.sin(u * 7 + t * 12) * R * 0.035);
             }
             fita.poly(pontos, false).stroke({ width: R * 0.2, color: 0xf2eee2, alpha: visivel }).poly(pontos, false).stroke({ width: 1, color: 0xb8b2a4, alpha: visivel });
         }
@@ -1425,11 +1415,32 @@ const GESTOS_DE_DANO: Record<string, Gesto> = {
         };
     },
     "corte-duplo": golpeDeCorte([-PI / 4, (PI * 5) / 4]),
+    // OS CORTES DA 11ª RODADA (12/12/2026, pedido do dono):
+    // ALTO E BAIXO: dois cortes diagonais paralelos, o de cima e logo depois o de baixo (o corpo avança e estica no 1º).
+    "corte-alto-e-baixo": (k) => ({
+        passos: [corte(k, PI / 4, 0.26, 0.4, { lado: -0.38, comprimento: 1.6 }), corte(k, PI / 4, 0.42, 0.56, { lado: 0.38, comprimento: 1.6 })],
+        corpo: somar(avanco(k, 0.42, 0.18), estica(0.02, 0.3, 0.08)),
+        vezes: 1.2,
+    }),
+    // DILACERAR (3ª versão, 12/12/2026, pedido do dono): as duas lâminas nascem na FRENTE do token (do lado do alvo) e correm para as COSTAS dele, uma de cada lado
+    // do corpo, como quem PUXA duas adagas para trás no golpe (o corpo avança e recua nessa hora). (1ª versão: abria para cima e para baixo; 2ª: para os lados.)
+    dilacerar: (k) => ({
+        passos: [-1, 1].map((l) => corte(k, k.angulo + PI + l * 0.14, 0.34, 0.5, { doCentro: true, onde: 1.15, lado: l * 0.8, comprimento: 2.4 })), // (rente às bordas do corpo, abrindo um pouco atrás)
+        corpo: somar(avanco(k, 0.36, 0.16), coice(k, 0.44, 0.12), enche(0.34, 0.62, 0.08)),
+        vezes: 1.15,
+    }),
+    // EM CRUZ: um PULINHO cortando de cima para baixo e, ao cair, um corte de lado a lado no meio.
+    "corte-em-cruz": (k) => ({
+        passos: [corte(k, PI / 2, 0.26, 0.4, { comprimento: 1.8 }), corte(k, PI, 0.46, 0.58, { comprimento: 1.8 })],
+        corpo: somar(pulo(k, 0.04, 0.4, 0.45), avanco(k, 0.46, 0.14)),
+        vezes: 1.25,
+    }),
     garras: (k) => ({ passos: [-1, 0, 1].map((l, i) => corte(k, -PI / 3, 0.28 + i * 0.05, 0.42 + i * 0.05, { lado: l * 0.3, comprimento: 1.4, largura: 0.7 })), corpo: avanco(k, 0.42) }),
     sangramento: (k) => ({ passos: [corte(k, (PI * 5) / 4, 0.28, 0.44), respingos(k, 0.4, k.cor, 12)], corpo: avanco(k, 0.42) }),
     // ---- perfurante
-    lanca: (k) => ({ passos: [estoca(k, "lanca", 0.2, 0.42)], corpo: avanco(k, 0.42, 0.22), vezes: 1.1 }),
-    estocada: (k) => ({ passos: [estoca(k, "espada", 0.22, 0.42)], corpo: avanco(k, 0.42, 0.42) }),
+    // LANÇA e ESTOCADA (2ª versão, pedido do dono: "igual aos cortes"): a LÂMINA DE LUZ dos cortes num golpe reto para o alvo, no lugar da lança e da espada.
+    lanca: (k) => ({ passos: [corte(k, k.angulo, 0.3, 0.42, { onde: 1.75, comprimento: 2.3, largura: 0.7 })], corpo: avanco(k, 0.42, 0.22), vezes: 1.1 }),
+    estocada: (k) => ({ passos: [corte(k, k.angulo, 0.3, 0.42, { onde: 1.5, comprimento: 1.5 })], corpo: avanco(k, 0.42, 0.42) }),
     "facada-nas-costas": (k) => ({
         // (o token SOME na fumaça: a adaga aparece pelas costas do alvo)
         passos: [jato(k, { de: 0.02, ate: 0.4, quantas: 14, abre: PI, alcance: 0.6, vida: 0.45, tamanho: [0.25, 0.5], cor: () => 0x1a0f24, forma: "nuvem", desde: 0.2, sobe: 0.5, alpha: 0.9 })],
@@ -1444,10 +1455,12 @@ const GESTOS_DE_DANO: Record<string, Gesto> = {
     soco: (k) => ({ passos: [golpeComMembro(k, "soco", 0.15, 0.45)], corpo: avanco(k, 0.45, 0.25) }),
     chute: (k) => ({ passos: [golpeComMembro(k, "chute", 0.15, 0.45)], corpo: somar(avanco(k, 0.45, 0.2), (t) => ({ giro: -0.25 * (Math.cos(k.angulo) < 0 ? -1 : 1) * piscada(entre(t, 0.2, 0.7)) })) }),
     concussao: (k) => ({ passos: [ondas(k, k.cor, [0.42, 0.5], { abre: 0.8, ate: 2.4 }), impacto(k, 0.42, k.cor, 1.25, 0.36)], corpo: somar(pulo(k, 0.08, 0.42, 0.35), avanco(k, 0.42, 0.15)), vezes: 1.15 }),
+    // ESMAGAMENTO (2ª versão, 12/12/2026, pedido do dono): o GOLPE DE CIMA (`golpeDeCima`, sem arma: só o movimento): o corpo se ESTICA erguendo a força acima da cabeça,
+    // o arco desce pesado na frente e o corpo AGACHA no impacto; a poeira sobe do chão onde bateu.
     esmagamento: (k) => ({
-        passos: [jato(k, { de: 0.55, ate: 0.62, quantas: 10, abre: PI, alcance: 0.9, vida: 0.4, tamanho: [0.18, 0.35], cor: () => 0xa08c70, forma: "nuvem", desde: 0.85, alpha: 0.8 }), ondas(k, 0xc8b8a0, [0.55], { abre: PI, desde: 0.9, ate: 2.0 })],
-        corpo: pulo(k, 0.05, 0.55, 1.0),
-        vezes: 1.3,
+        passos: [golpeDeCima(k, 0.24, 0.44), jato(k, { de: 0.44, ate: 0.5, quantas: 10, abre: PI, alcance: 0.9, vida: 0.4, tamanho: [0.18, 0.35], cor: () => 0xa08c70, forma: "nuvem", desde: 1.6, alpha: 0.8 })],
+        corpo: somar(estica(0.0, 0.42, 0.16), agacha(0.42, 0.7, 0.16), avanco(k, 0.44, 0.16)),
+        vezes: 1.25,
     }),
     pedra: (k) => ({ passos: [funda(k, 0.5)], corpo: somar(agacha(0, 0.45, 0.06), coice(k, 0.5, 0.06)), vezes: 1.35 }),
     // ---- elemental
@@ -1580,7 +1593,17 @@ const GESTOS_DE_DANO: Record<string, Gesto> = {
     necrotico: (k) => ({ passos: [circuloNoChao(k, "runas", k.cor, 0, 0.85), sombra(k, 0x0a1406, 0.05, 0.6, 0.35), sobem(k, () => chama(k.cor, 0.7), { quantas: 6, de: 0.05, ate: 0.6, tamanho: 0.22 }), projetil(k, orbe(k.cor), { aparece: 0.1, de: 0.4, chega: 0.7, tamanho: 0.32, desde: 1.2 })], corpo: agacha(0.05, 0.45, 0.06), vezes: 1.3 }),
     // A 8ª LEVA (pedido do dono, 11/12/2026): cada uma casa com a animação do alvo (animacoesDeVidaExtras.ts).
     zarabatana: (k) => ({ passos: [zarabatana(k, 0.35)], corpo: somar(enche(0.05, 0.36, 0.1), coice(k, 0.36, 0.08)), vezes: 1.1 }), // (enche as bochechas e sopra)
-    atropelamento: (k) => ({ passos: [poeiraAtras(k, 0.22, 0.55)], corpo: somar(agacha(0.02, 0.24, 0.12), avanco(k, 0.45, 0.6)), vezes: 1.2 }), // (toma impulso e ARRANCA para cima do alvo)
+    // TROMBADA (era "atropelamento"; pedido do dono): toma distância agachado, ARRANCA inclinado para o alvo (o corpo esticado na corrida), amassa no tranco e volta.
+    trombada: (k) => ({
+        passos: [poeiraAtras(k, 0.3, 0.6)],
+        corpo: somar(agacha(0.02, 0.34, 0.14), avanco(k, 0.46, 1.1), (t) => {
+            const lado = Math.cos(k.angulo) < 0 ? -1 : 1; // (inclina para o lado do alvo)
+            const corre = piscada(entre(t, 0.28, 0.62));
+            const tranco = piscada(entre(t, 0.44, 0.58));
+            return { giro: lado * 0.3 * corre, sx: 1 - 0.12 * tranco, sy: 1 + 0.06 * tranco };
+        }),
+        vezes: 1.2,
+    }),
     "pedra-elemental": (k) => ({
         passos: [
             espiral(k, () => pedraIrregular(k.cor), { quantas: 5, de: 0.03, ate: 0.5, tamanho: 0.2, voltas: 1.5 }),
@@ -1601,7 +1624,7 @@ const GESTOS_DE_DANO: Record<string, Gesto> = {
         vezes: 1.35,
     }), // (o ar é SUGADO para ele, que encolhe, e ele solta a bola de vácuo)
     desintegracao: (k) => ({ passos: [aura(k, k.cor, 0.02, 0.6, 0.3), feixe(k, k.cor, 0.3, 0.62)], corpo: somar(enche(0.02, 0.3, 0.06), coice(k, 0.32, 0.1)), vezes: 1.25 }),
-    beijo: (k) => ({ passos: [beijoSoprado(k, 0xff3a6a, 0.05, 0.3), projetil(k, coracaoDeBeijo(k.cor), { de: 0.32, chega: 0.62, tamanho: 0.3, altura: 0.25, desde: 1.0 })], corpo: somar(estica(0.02, 0.3, 0.06), avanco(k, 0.32, 0.08)), vezes: 1.25 }), // (manda um beijo)
+    beijo: (k) => ({ passos: [beijoSoprado(k, 0xe0204a, 0.05, 0.3), projetil(k, labios(0xe0204a), { de: 0.32, chega: 0.6, tamanho: 0.32, altura: 0.25, desde: 1.0 })], corpo: somar(estica(0.02, 0.3, 0.06), avanco(k, 0.32, 0.08)), vezes: 1.25 }), // (manda um beijo: os lábios voam até o alvo; sem coração, pedido do dono)
     infernal: (k) => ({
         passos: [circuloNoChao(k, "selo", k.cor, 0, 0.9), sobem(k, (i) => chama(i % 2 ? k.cor : 0x9a1008, 0.85), { quantas: 10, de: 0.03, ate: 0.6, tamanho: 0.3, largura: 1.0 }), peloChao(k, "racha", 0.35, 0.95)],
         corpo: somar(estica(0.02, 0.35, 0.12), agacha(0.33, 0.62, 0.12)),
@@ -1842,9 +1865,9 @@ const GESTOS_DE_CURA: Record<string, Gesto> = {
             vezes: 1.5,
         };
     },
-    // BEIJO e INFERNAL (8ª leva): manda um beijo com corações; chamas do inferno sobem em volta e uma brasa vai até o alvo.
+    // BEIJO e INFERNAL (8ª leva): manda um beijo (os lábios voam até o alvo); chamas do inferno sobem em volta e uma brasa vai até o alvo.
     beijo: (k) => ({
-        passos: [beijoSoprado(k, 0xff3a7a, 0.05, 0.28), saem(k, (i) => coracaoDeBeijo([0xff4f8a, 0xff8ab8, 0xff2a5a][i % 3]), { quantas: 4, de: 0.3, ate: 0.85, tamanho: 0.26, abre: 0.4, alcance: 2.0, desde: 1.0, sobe: 0.2 })],
+        passos: [beijoSoprado(k, 0xff4f8a, 0.05, 0.28), aura(k, k.cor, 0.05, 0.6, 0.25), projetil(k, labios(0xff4f8a), { de: 0.3, chega: 0.62, tamanho: 0.32, altura: 0.3, desde: 1.0 })], // (sem corações: pedido do dono)
         corpo: somar(estica(0.02, 0.3, 0.06), avanco(k, 0.3, 0.06)),
         vezes: 1.35,
     }),
@@ -1872,7 +1895,7 @@ const danoComum: Gesto = golpeDeCorte([-PI / 4]);
 
 /** A animação de quem LANÇA um dano ou uma cura do TIPO dado (null = comum) em outro token, na direção `angulo` (radianos, do lançador até o alvo). */
 export function criarEfeitoDeLancamento(efeito: "dano" | "cura", tipoPedido: string | null | undefined, raio: number, angulo: number): EfeitoDeVida {
-    const tipo = sortearTipo(tipoPedido); // (o "corte-aleatorio" vira um corte de verdade)
+    const tipo = tipoPedido;
     const lista = efeito === "dano" ? TIPOS_DE_DANO : TIPOS_DE_CURA;
     const padrao = efeito === "dano" ? COR_DANO : COR_CURA;
     const gestos = efeito === "dano" ? GESTOS_DE_DANO : GESTOS_DE_CURA;

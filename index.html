@@ -1285,7 +1285,7 @@
                         <div id="editor-ficha-previa" hidden aria-label="Texto formatado"></div>
                         <!-- A BARRA DE ROLAGEM do texto (e da leitura): numa faixa à direita, FORA do texto (a nativa, dentro do campo, ficava com o cursor de texto). -->
                         <div id="editor-ficha-barra" hidden aria-hidden="true"><div id="editor-ficha-barra-polegar"></div></div>
-                        <!-- O AVISO da ficha ("rolada: veja no chat", "Ficha salva.", erros) é um TOAST: aparece flutuando no pé do texto e some sozinho
+                        <!-- O AVISO da ficha ("Ficha salva.", erros) é um TOAST: aparece flutuando no pé do texto e some sozinho
                              (08/12/2026, pedido do dono: antes ficava no rodapé, ao lado dos botões). Quem mostra e esconde é `mostrarAviso` (editorFicha.ts). -->
                         <span id="editor-ficha-aviso" role="status" aria-live="polite"></span>
                     </div>
@@ -1434,6 +1434,9 @@
 
                     <h4 id="ajuda-sec-cura-e-dano">Cura, dano e outras tags</h4>
                     <p>As tags entre chaves (<code>{cura}</code>, <code>{dano}</code>, os tipos de animação como <code>{dano:fogo}</code> e as cores dos cartões) estão explicadas na página <b>Tags</b>, com o exemplo de cada animação e de cada cor.</p>
+                    <p class="ajuda-dica"><b>Atenção:</b> a tag vai na rolagem de <b>dano</b> ou de <b>cura</b>, nunca na de <b>ataque</b>. O número do ataque (o 1d20) só diz se acertou; quem tira ou soma vida é o número do dano ou da cura.</p>
+<pre><span class="trecho rolagem-nome">(Ataque com espada)</span><span class="trecho rolagem-formula">[1d20 + MOD_FOR + PROF]</span><span class="trecho rolagem-nome">(Dano da espada)</span><span class="trecho rolagem-formula">[1d8 + MOD_FOR]{dano:corte-diagonal}</span>   &lt;- certo: a tag no dano
+<span class="trecho rolagem-nome">(Ataque com espada)</span><span class="trecho rolagem-formula">[1d20 + MOD_FOR + PROF]{dano}</span>   &lt;- errado: arrastar o 1d20 tiraria vida</pre>
                     <p><button type="button" class="ajuda-ir-tags" data-pagina-ajuda="tags">Abrir a página Tags</button></p>
 
                     <!-- ROLAGENS ENCADEADAS (06/12/2026, pedido do dono; formulas.ts `encadearRolagens`, botão no chat em ui/chat.ts). -->
@@ -1442,7 +1445,7 @@
                     <ul>
                         <li>O <code>(</code> do nome da próxima vem <b>colado</b> no <code>]</code> da anterior (ou no <code>}</code> da etiqueta). Com um espaço no meio, elas ficam separadas.</li>
                         <li>Dá para encadear quantas quiser: cada rolagem tem o botão da que vem depois dela.</li>
-                        <li>As etiquetas <code>{dano}</code> e <code>{cura}</code> podem ficar entre elas, ou ser omitidas.</li>
+                        <li>As etiquetas <code>{dano}</code> e <code>{cura}</code> podem ficar entre elas, ou ser omitidas. Quando houver, ponha a etiqueta só na rolagem de <b>dano</b> ou de <b>cura</b>, não na de ataque.</li>
                         <li>Clicar numa rolagem do meio rola só ela, e o encadeamento segue dali para a direita. Ex.: clicar no dano rola só o dano.</li>
                         <li>O botão do chat rola com o mesmo token e do mesmo jeito (de mestre ou livre) da rolagem de onde veio.</li>
                     </ul>
@@ -1585,10 +1588,11 @@ Uma vez por descanso, ilumina 9 m de raio por 1 hora.
                         <ul>
                             <li><code>{dano}</code>: o número ganha uma <b>espada</b> no chat e <b>tira</b> vida. Uma rolagem sem tag também tira vida.</li>
                             <li><code>{cura}</code>: o número fica dentro de um <b>coração</b> verde no chat e <b>soma</b> à vida (nunca passa do máximo).</li>
+                            <li><b>Só nas rolagens de dano ou de cura:</b> não ponha a tag na rolagem de <b>ataque</b> (o 1d20 que diz se acertou). Ex.: <code>(Ataque)[1d20 + 5](Dano)[1d8 + 3]{dano:corte-diagonal}</code>: a tag fica no dano.</li>
                             <li><b>Tipo</b>, depois de dois-pontos: escolhe a animação no token. Ex.: <code>[2d6]{dano:fogo}</code>, <code>[1d8]{cura:luz}</code>. Sem tipo, vale a animação comum.</li>
                             <li>Maiúsculas e acentos não importam, e o espaço vale como hífen: <code>{dano:Psíquico}</code> é o mesmo que <code>{dano:psiquico}</code>, e <code>{dano:corte vertical}</code> o mesmo que <code>{dano:corte-vertical}</code>. Um tipo que não existe mostra a animação comum.</li>
                             <li><b>Pelo botão direito do mouse:</b> na ficha, clique com o botão direito numa rolagem e escolha "Tipo de dano" ou "Tipo de cura". A tag é escrita sozinha no texto. "Tirar o efeito" apaga a tag.</li>
-                            <li>Dentro de um cartão também vale: <code>Dano: [2d6]{dano:fogo}</code>.</li>
+                            <li>Dentro de um cartão também vale: <code>Dano: [2d6]{dano:fogo}</code>. Na ficha, o botão direito numa expressão do cartão escolhe o tipo dela, como numa rolagem.</li>
                             <li>A criatura que recebe a cura precisa ter uma barra de vida (a variável <span class="trecho variavel-nome">PV</span>).</li>
                         </ul>
 <pre><span class="trecho rolagem-nome">(Curar Ferimentos)</span><span class="trecho rolagem-formula">[1d8 + MOD_SAB + 3]{cura:luz}</span>
@@ -1607,8 +1611,11 @@ Todos recuperam <span class="trecho cartao-formula">[2d6 + MOD_SAB]{cura}</span>
                                 <p class="ajuda-tags-nota">Mais tipos serão adicionados.</p>
                             </div>
                             <div id="ajuda-tags-palco">
-                                <p id="ajuda-tags-legenda">Clique numa tag</p>
-                                <p class="ajuda-tags-papeis">Em cima, quem lança; embaixo, o alvo.</p>
+                                <div id="ajuda-tags-distancia" role="group" aria-label="Distância entre os tokens">
+                                    <button type="button" id="ajuda-tags-perto" aria-label="Aproximar os tokens" title="Aproximar 1 quadrado (1,5 m)">−</button>
+                                    <span id="ajuda-tags-distancia-valor" aria-live="polite"></span>
+                                    <button type="button" id="ajuda-tags-longe" aria-label="Afastar os tokens" title="Afastar 1 quadrado (1,5 m)">+</button>
+                                </div>
                             </div>
                         </div>
 
@@ -1678,7 +1685,7 @@ PÁGINAS
 3. Habilidades: características de classe, espécie e talentos, uma por cartão.
 4. Magias: no alto, as rolagens rápidas (ataque, dano e cura das magias mais usadas); embaixo, uma magia por cartão, agrupadas por nível ("## Truques", "## 1º nível"...).
 5. Inventário: ouro e itens contáveis como recursos; o equipamento em texto; itens com efeito como cartões.
-Um monstro simples cabe numa página só (Ficha, com os testes e os ataques nela).
+Um monstro simples tem duas páginas: Ficha (atributos, PV e ataques) e Testes (Iniciativa, perícias e salvaguardas).
 
 VARIÁVEIS
 - NOME:: valor   (uma por linha; nome em MAIÚSCULAS, sem acento e sem espaço: use _)
@@ -1697,14 +1704,15 @@ ROLAGENS
 - (Nome)[fórmula]   nome e fórmula colados. A fórmula tem pelo menos um dado (1d20, 2d6...) e pode usar variáveis.
 - Ex.: (Ataque com espada)[1d20 + MOD_FOR + PROF]
 - Nada de formatação na linha nem dentro da rolagem.
-- Encadeadas: a próxima colada na anterior, sem espaço, faz o chat oferecer a rolagem seguinte: (Ataque)[1d20 + MOD_FOR + PROF](Dano)[1d8 + MOD_FOR]{dano:corte-aleatorio}
-- Crítico: dobre os dados, não o modificador: (Dano crítico)[2d8 + MOD_FOR]{dano:corte-aleatorio}
+- Encadeadas: a próxima colada na anterior, sem espaço, faz o chat oferecer a rolagem seguinte: (Ataque)[1d20 + MOD_FOR + PROF](Dano)[1d8 + MOD_FOR]{dano:corte-diagonal}
+- Crítico: dobre os dados, não o modificador: (Dano crítico)[2d8 + MOD_FOR]{dano:corte-diagonal}
 
 DANO E CURA
 - {dano} logo depois do colchete: o número tira vida ao ser arrastado até um token. {cura}: soma vida.
+- A tag vai SÓ na rolagem de dano ou de cura, NUNCA na de ataque (o 1d20 que diz se acertou). Certo: (Ataque)[1d20 + 5](Dano)[1d8 + 3]{dano:corte-diagonal}. Errado: (Ataque)[1d20 + 5]{dano}
 - Com tipo, escolhe a animação no token: [2d6]{dano:fogo}   [1d8]{cura:luz}. Use só tipos desta lista (escreva o tipo exatamente assim):
 <span id="ajuda-ia-tipos"></span>
-- Escolha o tipo que combina com a arma ou a magia (espada: corte-aleatorio; maça: concussao; arco: flecha; bola de fogo: fogo; poção: pocao).
+- Escolha o tipo que combina com a arma ou a magia (espada: corte-diagonal; maça: concussao; arco: flecha; bola de fogo: fogo; poção: pocao).
 
 CARTÕES (magias, habilidades, itens)
 (Nome)"""
@@ -1772,7 +1780,7 @@ Cota de Malha, Escudo, Maça, Símbolo Sagrado.
 
 ANTES DE RESPONDER, CONFIRA
 - Cada variável numa linha, sem formatação; toda variável usada numa conta foi definida.
-- Nenhuma rolagem formatada; todo tipo de dano e cura é da lista.
+- Nenhuma rolagem formatada; todo tipo de dano e cura é da lista; nenhuma rolagem de ataque (1d20) tem tag.
 - A ficha tem PV e a rolagem (Iniciativa).
 Se faltar informação sobre o personagem, pergunte ao usuário antes de escrever a ficha.</pre>
                 </div>

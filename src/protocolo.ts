@@ -122,7 +122,7 @@ export type PedidoDoCliente =
     | { tipo: "criar_grupo"; nome: string; cor: number } // o SERVIDOR dá o id e cria o arquivo em dados/grupos/
     | { tipo: "editar_grupo"; id: number; nome?: string; cor?: number }
     | { tipo: "excluir_grupo"; id: number } // apaga o grupo E a marca dele em todos os tokens e fichas (os itens ficam)
-    | { tipo: "rolar_ficha"; id: number; versao: number; aba: number; indice: number; token?: number | null; secreta?: boolean; nome?: string } // `nome` (06/12/2026): o botão de ENCADEAMENTO do chat e o ACESSO RÁPIDO mandam o nome, e o servidor confere (ou acha a rolagem pelo nome, se ela mudou de lugar) // rola a rolagem de posição `indice` da ABA `aba` da ficha SALVA (na versão `versao`)
+    | { tipo: "rolar_ficha"; id: number; versao: number; aba: number; indice: number; token?: number | null; secreta?: boolean; nome?: string; cartao?: number } // `cartao` (11/12/2026): rola só a [expressão] `indice` de DENTRO do cartão `cartao` // `nome` (06/12/2026): o botão de ENCADEAMENTO do chat e o ACESSO RÁPIDO mandam o nome, e o servidor confere (ou acha a rolagem pelo nome, se ela mudou de lugar) // rola a rolagem de posição `indice` da ABA `aba` da ficha SALVA (na versão `versao`)
     | { tipo: "definir_mapa"; id: string | null; colunas?: number; linhas?: number } // o MESTRE troca o mapa atual (null = nenhum); o servidor confere que ele existe e avisa todos
     | { tipo: "desenhar"; desenho: NovoDesenho; ref?: string } // um desenho novo (lápis ou forma) no mapa atual; o SERVIDOR confere, dá o id e o autor e avisa todos (`ref` volta junto, para quem desenhou reconhecer o seu)
     | { tipo: "apagar_desenhos"; ids: number[] } // apagar desenhos (a borracha, o Ctrl+Z, "Apagar tudo"): o servidor apaga só os que a pessoa pode (o mestre, todos; os outros, os próprios)
@@ -630,8 +630,8 @@ export function lerPedido(bruto: unknown): PedidoDoCliente | null {
         case "excluir_ficha":
             return eInteiro(p.id) ? { tipo: "excluir_ficha", id: p.id } : null;
         case "rolar_ficha":
-            return eInteiro(p.id) && eInteiro(p.versao) && eInteiro(p.aba) && eInteiro(p.indice) && (p.token === undefined || p.token === null || eInteiro(p.token)) && eSecretaValida(p.secreta)
-                ? { tipo: "rolar_ficha", id: p.id, versao: p.versao, aba: p.aba, indice: p.indice, ...(p.token !== undefined && { token: p.token }), ...(p.secreta === true && { secreta: true }), ...(eTexto(p.nome, MAX_CARACTERES_NOME_ROLAGEM) && { nome: p.nome }) }
+            return eInteiro(p.id) && eInteiro(p.versao) && eInteiro(p.aba) && eInteiro(p.indice) && (p.token === undefined || p.token === null || eInteiro(p.token)) && eSecretaValida(p.secreta) && (p.cartao === undefined || eInteiro(p.cartao))
+                ? { tipo: "rolar_ficha", id: p.id, versao: p.versao, aba: p.aba, indice: p.indice, ...(p.token !== undefined && { token: p.token }), ...(p.secreta === true && { secreta: true }), ...(eTexto(p.nome, MAX_CARACTERES_NOME_ROLAGEM) && { nome: p.nome }), ...(p.cartao !== undefined && { cartao: p.cartao }) }
                 : null;
         case "usar_cartao":
             return eInteiro(p.id) && eInteiro(p.versao) && eInteiro(p.aba) && eInteiro(p.indice) && (p.token === undefined || p.token === null || eInteiro(p.token)) && eSecretaValida(p.secreta)
